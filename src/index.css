@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Dana";
+  src: url("/fonts/woff2/Dana-Regular.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "Dana";
+  src: url("/fonts/woff2/Dana-DemiBold.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 600 900;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-primary: var(--app-primary);
+  --color-primary-light: var(--app-primary-light);
+  --color-background: var(--app-background);
+  --color-surface: var(--app-surface);
+  --color-sidebar: var(--app-sidebar);
+  --color-text-primary: var(--app-text-primary);
+  --color-text-secondary: var(--app-text-secondary);
+  --color-border: var(--app-border);
+  --color-success: var(--app-success);
+  --color-warning: var(--app-warning);
+  --color-danger: var(--app-danger);
+}
+
+:root {
+  color-scheme: light;
+  --app-primary: #2563eb;
+  --app-primary-light: #dbeafe;
+  --app-background: #f8fafc;
+  --app-surface: #ffffff;
+  --app-sidebar: #f1f5f9;
+  --app-text-primary: #0f172a;
+  --app-text-secondary: #64748b;
+  --app-border: #e2e8f0;
+  --app-success: #10b981;
+  --app-warning: #f59e0b;
+  --app-danger: #ef4444;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --app-primary: #3b82f6;
+  --app-primary-light: #1e3a8a;
+  --app-background: #0f172a;
+  --app-surface: #1e293b;
+  --app-sidebar: #111827;
+  --app-text-primary: #ffffff;
+  --app-text-secondary: #e4e7ec;
+  --app-border: #334155;
+  --app-success: #34d399;
+  --app-warning: #fbbf24;
+  --app-danger: #f87171;
+}
+
+body {
+  @apply bg-background text-text-primary;
+  font-family: "Dana", sans-serif;
+  overflow-x: hidden;
+}
+
+/* Hide scrollbar but keep scrolling enabled */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+button:focus {
+  outline: none;
+}
+
+button:not(:disabled),
+a[href],
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"]:not([aria-disabled="true"]),
+input[type="button"]:not(:disabled),
+input[type="submit"]:not(:disabled),
+input[type="reset"]:not(:disabled),
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled,
+[role="button"][aria-disabled="true"],
+[role="tab"][aria-disabled="true"],
+input[type="button"]:disabled,
+input[type="submit"]:disabled,
+input[type="reset"]:disabled,
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+  cursor: not-allowed;
+}
+
+/* هماهنگ‌سازی نوار اسکرول با تم پروژه */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-border) var(--app-background);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--app-background);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--app-border);
+  border: 2px solid var(--app-background);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--app-text-secondary);
+}
+
+*::-webkit-scrollbar-corner {
+  background: var(--app-background);
+}

@@ -1,0 +1,36 @@
+Light Theme
+نام	HEX
+Primary	#2563EB
+Primary Light	#DBEAFE
+Background	#F8FAFC
+Surface	#FFFFFF
+Sidebar	#F1F5F9
+Text Primary	#0F172A
+Text Secondary	#64748B
+Border	#E2E8F0
+Success	#10B981
+Warning	#F59E0B
+Danger	#EF4444
+
+Dark Theme
+نام	HEX
+Primary	#3B82F6
+Primary Light	#1E3A8A
+Background	#0F172A
+Surface	#1E293B
+Sidebar	#111827
+Text Primary	#F8FAFC
+Text Secondary	#94A3B8
+Border	#334155
+Success	#34D399
+Warning	#FBBF24
+Danger	#F87171
+
+{
+  "identifier": "ali.mohammadi",
+  "password": "Ali@12345"
+}
+{
+  "identifier": "ali.rezaei",
+  "password": "12345"
+}

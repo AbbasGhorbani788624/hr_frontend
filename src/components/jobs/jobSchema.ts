@@ -1,0 +1,69 @@
+import * as yup from "yup";
+
+export type JobStatus = "ACTIVE" | "INACTIVE";
+
+export type JobFormValues = {
+  title: string;
+  description: string;
+  purpose: string;
+  employmentCategory: string;
+  minimumExperience: string;
+  parentJobId: string;
+  status: JobStatus;
+};
+
+export type JobPayload = {
+  title: string;
+  description: string | null;
+  purpose: string | null;
+  employmentCategory: string | null;
+  minimumExperience: number | null;
+  parentJobId: string | null;
+  status: JobStatus;
+};
+
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const jobSchema = yup.object({
+  title: yup
+    .string()
+    .trim()
+    .required("عنوان شغل الزامی است.")
+    .max(150, "عنوان شغل حداکثر ۱۵۰ نویسه باشد."),
+  description: yup.string().max(2000, "توضیحات حداکثر ۲۰۰۰ نویسه باشد."),
+  purpose: yup.string().max(2000, "هدف شغل حداکثر ۲۰۰۰ نویسه باشد."),
+  employmentCategory: yup
+    .string()
+    .trim()
+    .max(100, "دسته استخدامی حداکثر ۱۰۰ نویسه باشد."),
+  minimumExperience: yup
+    .string()
+    .test(
+      "integer-experience",
+      "حداقل سابقه باید عدد صحیح بین ‎-۹۹۹۹۹۹۹۹ و ۱۰۰ باشد.",
+      (value) => {
+        if (!value) {
+          return true;
+        }
+
+        const experience = Number(value);
+        return (
+          Number.isInteger(experience) &&
+          experience >= -99999999 &&
+          experience <= 100
+        );
+      },
+    ),
+  parentJobId: yup
+    .string()
+    .test(
+      "parent-job-id",
+      "شغل والد انتخاب‌شده معتبر نیست.",
+      (value) => !value || uuidPattern.test(value),
+    ),
+  status: yup
+    .mixed<JobStatus>()
+    .oneOf(["ACTIVE", "INACTIVE"], "وضعیت شغل معتبر نیست.")
+    .required(),
+});

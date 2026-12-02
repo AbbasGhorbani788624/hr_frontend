@@ -1,0 +1,108 @@
+## APIهای مدیر شرکت
+
+مسیرهای زیر در `app.js` ثبت شده‌اند. APIهای مدیریتی با احراز هویت و دسترسی `COMPANY_ADMIN` کار می‌کنند.
+
+| بخش | APIها | کاربرد |
+|---|---|---|
+| پروفایل شرکت — `companyProfile.route.js` | `GET/PATCH /api/company/profile` | مشاهده و ویرایش اطلاعات شرکت |
+| ایجاد کارمند — `employee.route.js` | `POST /api/companies/:companyId/employees` | ساخت کارمند، شخص و حساب کاربری؛ فعلاً فقط ایجاد دارد |
+| دسته‌بندی شایستگی — `competency-category.routes.js` | `GET/POST /api/company/competency-categories`، `PATCH/DELETE /api/company/competency-categories/:id` | مدیریت دسته‌بندی‌های درختی |
+| بانک شایستگی — `competency.routes.js` | `GET/POST /api/companies/:companyId/competencies`، `PATCH/DELETE /api/companies/:companyId/competencies/:id` | جست‌وجو و مدیریت شایستگی‌های شرکت؛ DELETE غیرفعال می‌کند |
+| سطوح شایستگی — `competencyLevel.routes.js` | `GET/POST /api/company/competencies/:id/levels`، `PATCH/DELETE /api/company/competencies/:id/levels/:levelId` | تعریف سطح‌ها و شاخص‌های رفتاری؛ سطحِ استفاده‌شده حذف نمی‌شود |
+| مشاغل — `job.routes.js` | `GET/POST /api/company/jobs`، `PATCH/DELETE /api/company/jobs/:id` | مدیریت فهرست مشاغل؛ DELETE غیرفعال می‌کند |
+| شایستگی‌های موردنیاز Job — `job.routes.js` | `GET/PUT /api/company/jobs/:jobId/competencies` | مشاهده و جایگزینی کامل شایستگی‌ها، سطح موردنیاز، اهمیت، وزن و توضیح |
+| پست‌ها — `position.routes.js` | `GET/POST /api/company/positions`، `PATCH/DELETE /api/company/positions/:id` | مدیریت پست‌های سازمانی؛ DELETE غیرفعال می‌کند |
+| شایستگی‌های موردنیاز Position — `position.routes.js` | `GET/PUT /api/company/positions/:id/competencies` | مشاهده و جایگزینی کامل شایستگی‌های موردنیاز پست |
+
+در هر دو API تنظیم شایستگی، `PUT` کل مجموعه را جایگزین می‌کند؛ برای پاک‌کردن همهٔ موارد، `{"competencies":[]}` بفرستید.
+
+## اولویت پیشنهادی ساخت UI
+
+1. **پروفایل شرکت** — مستقل و ساده؛ فرم دریافت و ویرایش اطلاعات.
+2. **ثبت کارمند** — فرم ایجاد قابل اتصال است، اما برای فهرست، مشاهده، ویرایش و غیرفعال‌سازی کارمند API وجود ندارد.
+3. **بانک شایستگی** — به‌ترتیب دسته‌بندی، شایستگی، سپس سطح شایستگی؛ این اطلاعات برای انتخاب شایستگی در Job و Position لازم‌اند.
+4. **مشاغل و شایستگی‌های Job** — فهرست و فرم Job، سپس تب «شایستگی‌های موردنیاز» با GET/PUT. برای `jobFamilyId` و `jobLevelId` API گزینه‌ها نداریم؛ فعلاً این فیلدها را کنار بگذارید یا خالی بفرستید.
+5. **پست‌ها و شایستگی‌های Position** — پس از آماده‌شدن بانک شایستگی و سطوح. `departmentId` اختیاری است، ولی API دپارتمان در حال حاضر وجود ندارد.
+
+**پیش‌نیاز مهم:** بعضی APIها شرکت را از اطلاعات مدیر استخراج می‌کنند و اگر مدیر بیش از یک شرکت داشته باشد، شرکت جاری نامشخص می‌شود و پاسخ `409` می‌گیرد. همچنین `companyId` در APIهای کارکنان و بانک شایستگی صریحاً در URL است. **API ساخت شرکت** مخصوص Super Admin است، نه مدیر شرکت.
+
+
+//////////////////
+
+## تحلیل ساختار فعلی
+
+صفحهٔ `/profile` موجود است و تب‌های «پروفایل شخصی» و «پروفایل شرکتی» دارد. بخش شخصی فعلی فقط نام، ایمیل و تلفن داخل `AuthUser` را نمایش می‌دهد و فعلاً APIهای پروفایل کارمند را فراخوانی نمی‌کند. بنابراین پیشنهاد می‌کنم تب شرکتی دست‌نخورده بماند و داخل تب شخصی سه بخش مستقل «شخص»، «شغل» و «پست» اضافه شود. `ProfilePage.tsx`، `PersonalProfileSection.tsx`
+
+درخواست‌ها باید از `api` مرکزی پروژه استفاده کنند: این Client با `withCredentials` کار می‌کند، 401 را با refresh مدیریت می‌کند و خطاهای Backend را از طریق `getApiErrorMessage` قابل نمایش می‌کند. مسیر صفحه هم باید زیر `RequireAuth` باقی بماند. `api.ts`، `AuthContext.tsx`، `routes.jsx`
+
+## APIهای موجود
+
+همهٔ مسیرها زیر `/api/me/profile/person` هستند و فقط به احراز هویت نیاز دارند؛ Backend پروفایل کارمند مرتبط با حساب فعلی را پیدا می‌کند. پاسخ‌ها به شکل کلی `{ success, message, data }` هستند. `app.js`، `personProfileContext.js`
+
+| بخش UI | دریافت | ایجاد/ویرایش | حذف |
+|---|---|---|---|
+| **شخص — اطلاعات پایه** | `GET /basic` | `PATCH /basic` | DELETE ندارد؛ فیلدهای nullable با `null` پاک می‌شوند. |
+| **شخص — عملکرد** | `GET /performance` | `PATCH /performance` | DELETE جدا ندارد؛ ارسال `performances: []` تمام ردیف‌های عملکرد شخصی را پاک می‌کند. |
+| **شخص — شایستگی، تحصیلات، سابقهٔ کاری و آموزش** | `GET /competencies` | `PATCH /competencies` | DELETE جدا ندارد؛ هر آرایهٔ ارسال‌شده جایگزین کامل همان مجموعه است و `[]` آن را خالی می‌کند. |
+| **شغل — سوابق انتساب** | `GET /jobs` | `POST /jobs` و `PATCH /jobs/:assignmentId` | DELETE ندارد؛ غیرفعال‌سازی با PATCH و `status: "INACTIVE"` انجام می‌شود. |
+| **شغل — عملکرد و شایستگی انتساب انتخاب‌شده** | در پاسخ `GET /jobs` | `PATCH /jobs/:assignmentId/profile` | DELETE جدا ندارد؛ آرایهٔ خالی، ردیف‌های همان بخش از همان انتساب را پاک می‌کند. |
+| **پست — سوابق انتساب** | `GET /positions` | `POST /positions` | DELETE و PATCH اطلاعات پایهٔ انتساب وجود ندارد. |
+| **پست — عملکرد و شایستگی انتساب انتخاب‌شده** | در پاسخ `GET /positions` | `PATCH /positions/:assignmentId/profile` | DELETE جدا ندارد؛ آرایهٔ خالی، ردیف‌های همان بخش از همان انتساب را پاک می‌کند. |
+
+قراردادها در `person-basic.routes.js`، `person-performance.routes.js`، `person-competencies.routes.js`، `person-job-profile.routes.js` و `person-position-profile.routes.js` تعریف شده‌اند.
+
+نکته‌های قرارداد:
+
+- `GET /competencies` علاوه بر شایستگی‌های شخص، `availableCompetencies`، سطح‌هایشان و سطح مورد انتظار شرکت را برمی‌گرداند. همان PATCH برای `educations`، `experiences`، `trainings` و `competencies` استفاده می‌شود. `person-competencies.service.js`
+- `GET /jobs` پاسخ `availableJobs` و `assignments` می‌دهد. شایستگی‌های موردنیاز، عملکرد و شایستگی شخصیِ هر سابقه در همان پاسخ و زیر همان assignment قرار دارند. ایجاد سابقه حداقل `jobId` و `startDate` می‌خواهد.
+- `GET /positions` پاسخ `availablePositions` و `assignments` می‌دهد. ایجاد انتساب حداقل `positionId`، `assignmentType` و `startDate` می‌خواهد. PATCH پروفایل پست می‌تواند `isPrimary`، عملکرد و شایستگی همان انتساب را تغییر دهد.
+- PATCH آرایه‌ای را نباید فقط با ردیف جدید یا تغییرکرده فرستاد؛ باید آرایهٔ کامل و به‌روز همان بخش ارسال شود.
+- برای سابقهٔ شغل، غیرفعال‌سازی به `status: "INACTIVE"` و تاریخ پایان نیاز دارد؛ منطق آن در `person-job-profile.service.js` اعتبارسنجی می‌شود.
+
+## صفحات و کامپوننت‌های پیشنهادی
+
+همهٔ بخش‌ها می‌توانند در صفحهٔ فعلی `/profile` بمانند:
+
+- `ProfilePage`: حفظ تب‌های فعلی شخصی/شرکتی.
+- `PersonalProfileSection`: تبدیل به پوستهٔ سه‌تب «شخص»، «شغل»، «پست».
+- تب شخص: فرم پایه، ویرایش عملکرد، و فرم‌های مستقل تحصیلات، سوابق کاری، آموزش و شایستگی.
+- تب شغل: فهرست سوابق، فرم ایجاد/ویرایش/غیرفعال‌سازی سابقه و ویرایش عملکرد/شایستگی برای assignment انتخاب‌شده.
+- تب پست: فهرست انتساب‌ها، فرم ایجاد و ویرایش عملکرد/شایستگی برای assignment انتخاب‌شده.
+- کامپوننت‌های مشترک برای ردیف‌های عملکرد و شایستگی مناسب‌اند، اما state و payload هر Person، Job و Position باید جدا بماند.
+
+برای UI می‌توان از `Button`، `Input`، الگوی Yup و کلاس‌های فعلی Tailwind استفاده کرد. `Button.tsx`، `Input.tsx`، `CompanyProfileForm.tsx`
+
+## Typeهای اصلی موردنیاز
+
+- `PersonBasic`: نام، نام خانوادگی، نام پدر، کد ملی، تاریخ تولد، تلفن، توضیحات، رزومه و فیلدهای استخدامی.
+- `PersonPerformance`: توضیحات و آرایهٔ عملکرد شامل عنوان، نتیجهٔ موردانتظار/واقعی، امتیاز ۱ تا ۵ و بازهٔ زمانی.
+- `PersonCompetenciesProfile`: آرایه‌های تحصیلات، سوابق کاری، دوره‌ها و شایستگی‌های ثبت‌شده؛ به‌علاوهٔ گزینه‌های `availableCompetencies`.
+- `JobProfile`: `availableJobs` و `assignments`؛ هر assignment شامل سابقه و دو بخش performance/competencies.
+- `PositionProfile`: `availablePositions` و `assignments`؛ هر assignment شامل نوع انتساب، اصلی‌بودن، تاریخ‌ها و دو بخش performance/competencies.
+- برای تاریخ‌ها، مقادیر nullable و برای ردیف‌های ذخیره‌شده، شناسه‌ها باید در Typeها لحاظ شوند.
+
+## Loading، خطا و حالت خالی
+
+- دریافت هر بخش را مستقل انجام دهید؛ هنگام بارگذاری یک تب، دادهٔ تب دیگر نباید با آن مخلوط شود.
+- اگر GET مربوط به مجموعه‌ای ناموفق بود، ذخیرهٔ آرایهٔ خالی را فعال نکنید؛ چون PATCH ممکن است کل داده را پاک کند.
+- خطاهای اعتبارسنجی/تداخل Backend را کنار همان فرم نشان دهید؛ برای 403 پیام عدم دسترسی نمایش داده شود و refresh انجام نشود.
+- برای لیست‌های خالی، حالت خالی و دکمهٔ ایجاد نمایش داده شود؛ هنگام ذخیره، ارسال تکراری غیرفعال شود.
+- بعد از افزودن/حذف ردیف در فرم، state آرایه باید منبع ارسال PATCH باشد؛ ارسال همیشه بر مبنای نسخهٔ کامل و تازهٔ آرایه انجام شود.
+
+## موارد پشتیبانی‌نشده یا محدودیت‌ها
+
+1. **انتساب Position قابل حذف نیست**: برای ویرایش پایه از `PATCH /me/profile/person/positions/:assignmentId` (نوع، اصلی‌بودن، تاریخ‌ها، سهم تخصیص و وضعیت) استفاده کنید؛ خاتمه با `status: "ENDED"` انجام می‌شود و در صورت ندادن تاریخ پایان، تاریخ روز ثبت خواهد شد. حذف انتساب همچنان endpoint ندارد.
+2. **فایل عملکرد شخصی**: GET ممکن است `evidenceFileId` برگرداند، اما schema مربوط به PATCH عملکرد شخص فیلد فایل را قبول نمی‌کند. برای Job و Position فیلد فایل در PATCH موجود است، اما API بارگذاری فایل در این قراردادهای پروفایل نیست.
+3. برای حذف ردیف‌های performance/competencies و داده‌های وابسته، endpoint حذف مستقل وجود ندارد؛ روش موجود، جایگزینی آرایه با نسخهٔ کامل است.
+4. اطلاعات اولیهٔ `AuthUser` جایگزین API پروفایل نیست؛ فرم‌ها باید از endpointهای بالا داده بگیرند تا فیلدها و اطلاعات استخدامی کامل باشند.
+
+## ترتیب پیشنهادی پیاده‌سازی
+
+1. افزودن سه تب داخل بخش شخصی و تعریف Typeهای پاسخ/API.
+2. فرم اطلاعات پایهٔ Person با GET/PATCH.
+3. عملکرد شخصی، سپس تحصیلات، سوابق کاری، دوره‌ها و شایستگی‌های Person.
+4. فهرست/ایجاد/ویرایش/غیرفعال‌سازی سوابق Job.
+5. عملکرد و شایستگی هر سابقهٔ Job با انتخاب assignment مشخص.
+6. فهرست و ایجاد انتساب Position.
+7. عملکرد و شایستگی هر انتساب Position.
+8. برای ویرایش یا خاتمه انتساب Position از API ویرایش پایه استفاده شود؛ حذف انتساب پشتیبانی نمی‌شود.
