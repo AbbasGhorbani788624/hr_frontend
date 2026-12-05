@@ -1,36 +1,62 @@
 import {
-  LayoutDashboard,
   LogOut,
   Menu,
   UserRound,
   UserPlus,
   Tags,
-  BriefcaseBusiness,
-  Network,
+  GitBranch,
   Building2,
+  Target,
 } from "lucide-react";
 import { useState, type SyntheticEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../auth/auth-context";
+import { hasEmployeeProfile } from "../../auth/authEmployee";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { SidebarItem, type SidebarItemData } from "./SidebarItem";
 
-const navigationItems: SidebarItemData[] = [
+const myProfileNavItem: SidebarItemData = {
+  id: "profile",
+  label: "پروفایل من",
+  icon: UserRound,
+  to: "/profile",
+};
+
+const companyAdminManagementItems: SidebarItemData[] = [
   {
-    id: "dashboard",
-    label: "داشبورد",
-    icon: LayoutDashboard,
-    to: "/",
-    requiredRoles: ["COMPANY_ADMIN", "EMPLOYEE"],
+    id: "structure",
+    label: "ساختار سازمانی",
+    icon: GitBranch,
+    to: "/structure",
+    requiredRoles: ["COMPANY_ADMIN"],
   },
   {
-    id: "profile",
-    label: "پروفایل",
-    icon: UserRound,
-    to: "/profile",
-    requiredRoles: ["COMPANY_ADMIN", "EMPLOYEE"],
+    id: "expectations",
+    label: "عملکرد و شایستگی",
+    icon: Target,
+    to: "/expectations",
+    requiredRoles: ["COMPANY_ADMIN"],
   },
+  {
+    id: "employees",
+    label: "کارکنان",
+    icon: UserPlus,
+    to: "/employees",
+    requiredRoles: ["COMPANY_ADMIN"],
+  },
+  {
+    id: "competencies",
+    label: "بانک شایستگی",
+    icon: Tags,
+    to: "/competencies",
+    requiredRoles: ["COMPANY_ADMIN"],
+  },
+];
+
+const employeeItems: SidebarItemData[] = [myProfileNavItem];
+
+const superAdminBaseItems: SidebarItemData[] = [
   {
     id: "admin-profile",
     label: "حساب کاربری",
@@ -45,35 +71,14 @@ const navigationItems: SidebarItemData[] = [
     to: "/admin/companies",
     requiredRoles: ["SUPER_ADMIN"],
   },
-  {
-    id: "employees",
-    label: "کاربران",
-    icon: UserPlus,
-    to: "/users",
-    requiredRoles: ["COMPANY_ADMIN"],
-  },
-  {
-    id: "competencies",
-    label: "بانک شایستگی",
-    icon: Tags,
-    to: "/competencies",
-    requiredRoles: ["COMPANY_ADMIN"],
-  },
-  {
-    id: "jobs",
-    label: "مشاغل",
-    icon: BriefcaseBusiness,
-    to: "/jobs",
-    requiredRoles: ["COMPANY_ADMIN"],
-  },
-  {
-    id: "positions",
-    label: "پست‌های سازمانی",
-    icon: Network,
-    to: "/positions",
-    requiredRoles: ["COMPANY_ADMIN"],
-  },
 ];
+
+function isSidebarPathActive(pathname: string, to: string): boolean {
+  if (to === "/profile") {
+    return pathname === "/profile";
+  }
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
 
 type DashboardSidebarProps = {
   isOpen: boolean;
@@ -81,17 +86,35 @@ type DashboardSidebarProps = {
 };
 
 export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
-  const { hasAnyRole, logout } = useAuth();
+  const { hasAnyRole, logout, user } = useAuth();
   const isSuperAdmin = hasAnyRole(["SUPER_ADMIN"]);
+  const isCompanyAdmin = hasAnyRole(["COMPANY_ADMIN"]);
+  const showEmployeeProfile = hasEmployeeProfile(user);
   const location = useLocation();
   const navigate = useNavigate();
-  const [activeItem, setActiveItem] = useState("dashboard");
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<{ label: string; top: number } | null>(
     null,
   );
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const navigationItems = isSuperAdmin
+    ? showEmployeeProfile
+      ? [
+          superAdminBaseItems[0],
+          myProfileNavItem,
+          superAdminBaseItems[1],
+        ]
+      : superAdminBaseItems
+    : isCompanyAdmin
+      ? [
+          ...companyAdminManagementItems,
+          ...(showEmployeeProfile ? [myProfileNavItem] : []),
+        ]
+      : showEmployeeProfile
+        ? employeeItems
+        : [];
 
   const showTooltip = (
     label: string,
@@ -140,41 +163,29 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
           className={`min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto ${isOpen ? "p-3" : "px-3 py-3"} scrollbar-hide`}
           aria-label="ناوبری اصلی"
         >
-          {navigationItems
-            .filter(
-              (item) =>
-                isSuperAdmin
-                  ? item.requiredRoles?.includes("SUPER_ADMIN")
-                  : !item.requiredRoles?.length ||
-                    hasAnyRole(item.requiredRoles),
-            )
-            .map((item) => (
-              <SidebarItem
-                key={item.id}
-                item={item}
-                isActive={
-                  item.to
-                    ? location.pathname === item.to ||
-                      location.pathname.startsWith(`${item.to}/`)
-                    : activeItem === item.id
+          {navigationItems.map((item) => (
+            <SidebarItem
+              key={item.id}
+              item={item}
+              isActive={
+                item.to ? isSidebarPathActive(location.pathname, item.to) : false
+              }
+              isExpanded={expandedItem === item.id}
+              isCollapsed={!isOpen}
+              onClick={() => {
+                if (item.to) {
+                  navigate(item.to);
                 }
-                isExpanded={expandedItem === item.id}
-                isCollapsed={!isOpen}
-                onClick={() => {
-                  setActiveItem(item.id);
-                  if (item.to) {
-                    navigate(item.to);
-                  }
-                }}
-                onExpand={() =>
-                  setExpandedItem((currentItem) =>
-                    currentItem === item.id ? null : item.id,
-                  )
-                }
-                onTooltipShow={showTooltip}
-                onTooltipHide={() => setTooltip(null)}
-              />
-            ))}
+              }}
+              onExpand={() =>
+                setExpandedItem((currentItem) =>
+                  currentItem === item.id ? null : item.id,
+                )
+              }
+              onTooltipShow={showTooltip}
+              onTooltipHide={() => setTooltip(null)}
+            />
+          ))}
         </nav>
         <div className="shrink-0 border-t border-border p-3">
           <button

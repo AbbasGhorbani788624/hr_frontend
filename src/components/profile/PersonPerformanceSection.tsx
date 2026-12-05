@@ -15,6 +15,7 @@ import {
 } from "./ProfileItemsTable";
 import { formatPersianDateRange } from "./profileTableUtils";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
+import { ProfileOrgExpectationsPanel } from "./ProfileOrgExpectationsPanel";
 
 type PersonPerformance = {
   id: string;
@@ -67,11 +68,6 @@ const emptyPerformance: PerformanceValues = {
 const performanceTableColumns: ProfileTableColumn<PerformanceValues>[] = [
   { id: "title", header: "عنوان", render: (item) => item.title },
   {
-    id: "expected",
-    header: "نتیجهٔ مورد انتظار",
-    render: (item) => item.expectedResult,
-  },
-  {
     id: "actual",
     header: "نتیجهٔ واقعی",
     render: (item) => item.actualResult,
@@ -107,7 +103,7 @@ function toPayload(values: PerformanceValues) {
   return {
     title: values.title.trim(),
     description: nullableText(values.description),
-    expectedResult: nullableText(values.expectedResult),
+    expectedResult: null,
     actualResult: nullableText(values.actualResult),
     selfScore: values.selfScore ? Number(values.selfScore) : null,
     periodStart: values.periodStart || null,
@@ -273,13 +269,20 @@ export function PersonPerformanceSection() {
       className="space-y-5"
       onSubmit={(event) => void handleSubmit(event)}
     >
+      <ProfileOrgExpectationsPanel
+        mode={{ type: "self" }}
+        perspective="all"
+        kind="performance"
+      />
+
       <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
         <div className="mb-5">
           <h2 className="text-lg font-bold text-text-primary">
-            عملکرد شخصی
+            دستاوردها و عملکرد واقعی من
           </h2>
           <p className="mt-1 text-sm leading-6 text-text-secondary">
-            موارد عملکرد را ثبت کنید. حذف ردیف‌ها پس از ذخیره اعمال می‌شود.
+            این بخش مالکیت شماست: دستاوردها، نتایج حاصل از فعالیت و شواهد — جدا از
+            اهداف رسمی سازمان در بلوک بالا.             اهداف سازمانی قابل ویرایش نیستند.
           </p>
         </div>
 
@@ -371,23 +374,7 @@ export function PersonPerformanceSection() {
                   />
                 </label>
 
-                <label className="text-sm font-medium text-text-primary">
-                  نتیجهٔ مورد انتظار
-                  <textarea
-                    maxLength={10000}
-                    rows={2}
-                    className={fieldClassName}
-                    value={item.expectedResult}
-                    onChange={(event) =>
-                      updatePerformance(
-                        index,
-                        "expectedResult",
-                        event.target.value,
-                      )
-                    }
-                  />
-                </label>
-                <label className="text-sm font-medium text-text-primary">
+                <label className="text-sm font-medium text-text-primary sm:col-span-2">
                   نتیجهٔ واقعی
                   <textarea
                     maxLength={10000}

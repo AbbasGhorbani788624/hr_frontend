@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
+import { rowActionButtonDangerClassName } from "../ui/tableStyles";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import {
   requirementImportance,
@@ -157,7 +158,7 @@ export function CompetencyRequirementRow({
           type="button"
           disabled={disabled}
           onClick={() => onRemove(row.rowId)}
-          className="flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50"
+          className={`${rowActionButtonDangerClassName} h-8 shrink-0 disabled:cursor-not-allowed`}
         >
           <Trash2 className="size-4" aria-hidden="true" />
           حذف از مجموعه

@@ -1,0 +1,698 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  CheckCircle2,
+  Layers,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Tag,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useCompany } from "../../company/CompanyContext";
+import { api, getApiErrorMessage } from "../../lib/api";
+import { Button } from "../ui/Button";
+import { Input } from "../ui/Input";
+import { PersianNumberInput } from "../ui/PersianNumberInput";
+import { Modal } from "../ui/Modal";
+import { toFarsiNumber } from "../../utils/TofarsiNumber";
+
+const inputClassName =
+  "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15";
+
+const addButtonClassName =
+  "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45";
+
+const iconButtonClassName =
+  "inline-flex size-8 items-center justify-center rounded-lg border border-border text-text-secondary transition-colors hover:bg-background hover:text-text-primary disabled:opacity-45";
+
+type JobLevel = { id: string; name: string; rank: number };
+type JobFamily = { id: string; name: string };
+
+type CatalogRow = { id: string };
+
+function CatalogList({
+  items,
+  emptyLabel,
+  isLoading,
+  renderLabel,
+  onEdit,
+  onDelete,
+  deletingId,
+}: {
+  items: CatalogRow[];
+  emptyLabel: string;
+  isLoading: boolean;
+  renderLabel: (item: CatalogRow) => ReactNode;
+  onEdit: (id: string) => void;
+  onDelete: (id: string) => void;
+  deletingId: string | null;
+}) {
+  if (isLoading) {
+    return (
+      <div
+        className="flex min-h-24 items-center justify-center gap-2 rounded-lg border border-border bg-background text-xs text-text-secondary"
+        role="status"
+      >
+        <LoaderCircle className="size-4 animate-spin" aria-hidden />
+        در حال بارگذاری…
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <p className="rounded-lg border border-dashed border-border bg-background px-3 py-6 text-center text-xs leading-5 text-text-secondary">
+        {emptyLabel}
+      </p>
+    );
+  }
+
+  return (
+    <div className="max-h-56 overflow-y-auto rounded-lg border border-border bg-background">
+      <ul className="divide-y divide-border">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            className="flex items-center gap-2 px-3 py-2.5 text-sm"
+          >
+            <Button
+              type="button"
+              title="ویرایش"
+              disabled={Boolean(deletingId)}
+              onClick={() => onEdit(item.id)}
+              className={iconButtonClassName}
+            >
+              <Pencil className="size-3.5 shrink-0" aria-hidden />
+              <span className="sr-only">ویرایش</span>
+            </Button>
+            <Button
+              type="button"
+              title="حذف"
+              disabled={deletingId === item.id}
+              onClick={() => onDelete(item.id)}
+              className={`${iconButtonClassName} hover:border-danger/40 hover:text-danger`}
+            >
+              {deletingId === item.id ? (
+                <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="size-3.5 shrink-0" aria-hidden />
+              )}
+              <span className="sr-only">حذف</span>
+            </Button>
+            <div className="min-w-0 flex-1 truncate font-medium text-text-primary">
+              {renderLabel(item)}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function JobGradesSetupPanel() {
+  const { companyId } = useCompany();
+  const queryClient = useQueryClient();
+  const [familyName, setFamilyName] = useState("");
+  const [levelName, setLevelName] = useState("");
+  const [levelRank, setLevelRank] = useState("1");
+  const [error, setError] = useState("");
+
+  const [editingFamily, setEditingFamily] = useState<JobFamily | null>(null);
+  const [editFamilyName, setEditFamilyName] = useState("");
+  const [familyToDelete, setFamilyToDelete] = useState<JobFamily | null>(null);
+  const [deletingFamilyId, setDeletingFamilyId] = useState<string | null>(null);
+
+  const [editingLevel, setEditingLevel] = useState<JobLevel | null>(null);
+  const [editLevelName, setEditLevelName] = useState("");
+  const [editLevelRank, setEditLevelRank] = useState("1");
+  const [levelToDelete, setLevelToDelete] = useState<JobLevel | null>(null);
+  const [deletingLevelId, setDeletingLevelId] = useState<string | null>(null);
+
+  const levelsQuery = useQuery({
+    queryKey: ["company", companyId, "job-levels"],
+    enabled: Boolean(companyId),
+    queryFn: async () =>
+      (await api.get<{ success: true; data: JobLevel[] }>("/company/job-levels"))
+        .data.data,
+  });
+
+  const familiesQuery = useQuery({
+    queryKey: ["company", companyId, "job-families"],
+    enabled: Boolean(companyId),
+    queryFn: async () =>
+      (
+        await api.get<{ success: true; data: JobFamily[] }>(
+          "/company/job-families",
+        )
+      ).data.data,
+  });
+
+  const families = familiesQuery.data ?? [];
+  const levels = [...(levelsQuery.data ?? [])].sort((a, b) => a.rank - b.rank);
+  const isReady = families.length > 0 && levels.length > 0;
+
+  const loadError =
+    familiesQuery.isError || levelsQuery.isError
+      ? getApiErrorMessage(
+          familiesQuery.error ?? levelsQuery.error,
+          "فهرست نوع شغل یا سطح بارگذاری نشد.",
+        )
+      : "";
+
+  const invalidateFamilies = () =>
+    queryClient.invalidateQueries({
+      queryKey: ["company", companyId, "job-families"],
+    });
+
+  const invalidateLevels = () =>
+    queryClient.invalidateQueries({
+      queryKey: ["company", companyId, "job-levels"],
+    });
+
+  const createFamily = useMutation({
+    mutationFn: async () => {
+      await api.post("/company/job-families", { name: familyName.trim() });
+    },
+    onSuccess: async () => {
+      toast.success("نوع شغل ثبت شد.");
+      setFamilyName("");
+      setError("");
+      await invalidateFamilies();
+    },
+    onError: (err) =>
+      setError(getApiErrorMessage(err, "ثبت نوع شغل ناموفق بود.")),
+  });
+
+  const createLevel = useMutation({
+    mutationFn: async () => {
+      await api.post("/company/job-levels", {
+        name: levelName.trim(),
+        rank: Number(levelRank),
+      });
+    },
+    onSuccess: async () => {
+      toast.success("سطح ثبت شد.");
+      setLevelName("");
+      setError("");
+      await invalidateLevels();
+    },
+    onError: (err) => setError(getApiErrorMessage(err, "ثبت سطح ناموفق بود.")),
+  });
+
+  const updateFamily = useMutation({
+    mutationFn: async () => {
+      if (!editingFamily) return;
+      await api.patch(
+        `/company/job-families/${encodeURIComponent(editingFamily.id)}`,
+        { name: editFamilyName.trim() },
+      );
+    },
+    onSuccess: async () => {
+      toast.success("نوع شغل به‌روزرسانی شد.");
+      setEditingFamily(null);
+      setError("");
+      await invalidateFamilies();
+    },
+    onError: (err) =>
+      setError(getApiErrorMessage(err, "ویرایش نوع شغل ناموفق بود.")),
+  });
+
+  const updateLevel = useMutation({
+    mutationFn: async () => {
+      if (!editingLevel) return;
+      await api.patch(
+        `/company/job-levels/${encodeURIComponent(editingLevel.id)}`,
+        {
+          name: editLevelName.trim(),
+          rank: Number(editLevelRank),
+        },
+      );
+    },
+    onSuccess: async () => {
+      toast.success("سطح به‌روزرسانی شد.");
+      setEditingLevel(null);
+      setError("");
+      await invalidateLevels();
+    },
+    onError: (err) => setError(getApiErrorMessage(err, "ویرایش سطح ناموفق بود.")),
+  });
+
+  const removeFamily = useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`/company/job-families/${encodeURIComponent(id)}`);
+    },
+    onMutate: (id) => setDeletingFamilyId(id),
+    onSuccess: async () => {
+      toast.success("نوع شغل حذف شد.");
+      setFamilyToDelete(null);
+      setError("");
+      await invalidateFamilies();
+    },
+    onError: (err) => {
+      setError(getApiErrorMessage(err, "حذف نوع شغل ناموفق بود."));
+    },
+    onSettled: () => setDeletingFamilyId(null),
+  });
+
+  const removeLevel = useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`/company/job-levels/${encodeURIComponent(id)}`);
+    },
+    onMutate: (id) => setDeletingLevelId(id),
+    onSuccess: async () => {
+      toast.success("سطح حذف شد.");
+      setLevelToDelete(null);
+      setError("");
+      await invalidateLevels();
+    },
+    onError: (err) => {
+      setError(getApiErrorMessage(err, "حذف سطح ناموفق بود."));
+    },
+    onSettled: () => setDeletingLevelId(null),
+  });
+
+  const openEditFamily = (id: string) => {
+    const family = families.find((f) => f.id === id);
+    if (!family) return;
+    setEditingFamily(family);
+    setEditFamilyName(family.name);
+    setError("");
+  };
+
+  const openEditLevel = (id: string) => {
+    const level = levels.find((l) => l.id === id);
+    if (!level) return;
+    setEditingLevel(level);
+    setEditLevelName(level.name);
+    setEditLevelRank(String(level.rank));
+    setError("");
+  };
+
+  const submitEditFamily = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editFamilyName.trim()) return;
+    void updateFamily.mutate();
+  };
+
+  const submitEditLevel = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editLevelName.trim()) return;
+    void updateLevel.mutate();
+  };
+
+  const familyMap = new Map(families.map((f) => [f.id, f]));
+  const levelMap = new Map(levels.map((l) => [l.id, l]));
+
+  return (
+    <section
+      className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6"
+      aria-labelledby="job-grades-setup-title"
+    >
+      <header className="space-y-2">
+        <p className="text-xs font-semibold text-primary">
+          گام ۱ — تنظیمات پایهٔ مشاغل
+        </p>
+        <h2 id="job-grades-setup-title" className="text-lg font-bold text-text-primary">
+          انواع شغل و سطوح
+        </h2>
+        <p className="max-w-3xl text-sm leading-6 text-text-secondary">
+          قبل از تعریف هر شغل، دسته‌های مشترک نقش (نوع شغل) و سطوح قابل‌استفاده در
+          شرکت را یک‌بار ثبت کنید. هر شغل واقعی را در گام بعد از همین صفحه، با
+          انتخاب نوع و سطح در فرم «شغل جدید» ایجاد می‌کنید.
+        </p>
+      </header>
+
+      <div className="mt-4 rounded-xl border border-primary/15 bg-primary-light/25 px-4 py-3 text-xs leading-6 text-text-primary">
+        <span className="font-semibold">نوع شغل</span> نقش مشترک را مشخص می‌کند؛{" "}
+        <span className="font-semibold">سطح</span> درجهٔ همان نقش است (هم‌رده، نه
+        رابطهٔ مدیریتی پست‌ها).
+      </div>
+
+      {!companyId ? (
+        <p className="mt-4 text-sm text-text-secondary" role="status">
+          شرکت فعال را از بالای صفحه انتخاب کنید.
+        </p>
+      ) : null}
+
+      {loadError ? (
+        <p
+          className="mt-4 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-5 text-text-secondary"
+          role="alert"
+        >
+          {loadError}
+        </p>
+      ) : null}
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
+          <div className="flex items-center gap-2">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Tag className="size-4" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-text-primary">نوع شغل</h3>
+              <p className="text-[11px] leading-4 text-text-secondary">
+                دسته‌ای که چند شغل متفاوت می‌توانند به آن تعلق داشته باشند
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-text-secondary">
+                ثبت‌شده در شرکت
+              </p>
+              {families.length > 0 ? (
+                <span className="text-[11px] text-text-secondary">
+                  {toFarsiNumber(String(families.length))} مورد
+                </span>
+              ) : null}
+            </div>
+            <CatalogList
+              items={families}
+              isLoading={familiesQuery.isLoading}
+              emptyLabel="هنوز نوعی ثبت نشده — یک نام بنویسید و افزودن را بزنید."
+              deletingId={deletingFamilyId}
+              onEdit={openEditFamily}
+              onDelete={(id) => {
+                const family = familyMap.get(id);
+                if (family) setFamilyToDelete(family);
+              }}
+              renderLabel={(item) => familyMap.get(item.id)?.name ?? ""}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="job-family-name"
+              className="block text-sm font-medium text-text-primary"
+            >
+              افزودن نوع شغل جدید
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                id="job-family-name"
+                value={familyName}
+                onChange={(e) => setFamilyName(e.target.value)}
+                placeholder="نام نوع شغل"
+                className={`${inputClassName} min-w-0 flex-1`}
+              />
+              <Button
+                type="button"
+                disabled={!familyName.trim() || createFamily.isPending}
+                onClick={() => void createFamily.mutate()}
+                className={addButtonClassName}
+              >
+                <Plus className="size-4 shrink-0" aria-hidden />
+                افزودن
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
+          <div className="flex items-center gap-2">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-700">
+              <Layers className="size-4" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-text-primary">سطوح</h3>
+              <p className="text-[11px] leading-4 text-text-secondary">
+                درجه‌هایی که هنگام ثبت شغل انتخاب می‌شوند
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-text-secondary">
+                ثبت‌شده در شرکت
+              </p>
+              {levels.length > 0 ? (
+                <span className="text-[11px] text-text-secondary">
+                  {toFarsiNumber(String(levels.length))} مورد
+                </span>
+              ) : null}
+            </div>
+            <CatalogList
+              items={levels}
+              isLoading={levelsQuery.isLoading}
+              emptyLabel="هنوز سطحی ثبت نشده."
+              deletingId={deletingLevelId}
+              onEdit={openEditLevel}
+              onDelete={(id) => {
+                const level = levelMap.get(id);
+                if (level) setLevelToDelete(level);
+              }}
+              renderLabel={(item) => {
+                const level = levelMap.get(item.id);
+                if (!level) return null;
+                return (
+                  <>
+                    {level.name}
+                    <span className="mr-1.5 text-xs font-normal text-text-secondary">
+                      (ترتیب {toFarsiNumber(String(level.rank))})
+                    </span>
+                  </>
+                );
+              }}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="job-level-name"
+              className="block text-sm font-medium text-text-primary"
+            >
+              افزودن سطح جدید
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                id="job-level-name"
+                value={levelName}
+                onChange={(e) => setLevelName(e.target.value)}
+                placeholder="نام سطح"
+                className={`${inputClassName} min-w-28 flex-1`}
+              />
+              <div className="w-full min-w-[7.5rem] flex-1 sm:w-auto sm:max-w-[8.5rem]">
+                <label htmlFor="job-level-rank" className="sr-only">
+                  ترتیب نمایش
+                </label>
+                <PersianNumberInput
+                  id="job-level-rank"
+                  min={0}
+                  value={levelRank}
+                  onValueChange={setLevelRank}
+                  placeholder="ترتیب"
+                  dir="ltr"
+                  className={inputClassName}
+                />
+              </div>
+              <Button
+                type="button"
+                disabled={!levelName.trim() || createLevel.isPending}
+                onClick={() => void createLevel.mutate()}
+                className={addButtonClassName}
+              >
+                <Plus className="size-4 shrink-0" aria-hidden />
+                افزودن
+              </Button>
+            </div>
+           
+          </div>
+        </div>
+      </div>
+
+      {isReady ? (
+        <p
+          className="mt-4 flex items-start gap-2 rounded-xl border border-success/30 bg-success/5 px-3 py-2.5 text-sm leading-6 text-text-primary"
+          role="status"
+        >
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+          نوع و سطح آماده است. در بخش «گام ۲» پایین، با «شغل جدید» هر ترکیب مورد
+          نیاز را ثبت کنید.
+        </p>
+      ) : (
+        <p className="mt-4 text-xs leading-5 text-text-secondary">
+          برای ادامه، حداقل یک نوع شغل و یک سطح تعریف کنید.
+        </p>
+      )}
+
+      {error ? (
+        <p className="mt-3 text-xs text-danger" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <Modal
+        isOpen={Boolean(editingFamily)}
+        title="ویرایش نوع شغل"
+        onClose={() => !updateFamily.isPending && setEditingFamily(null)}
+        closeDisabled={updateFamily.isPending}
+      >
+        <form className="space-y-4" onSubmit={submitEditFamily}>
+          <label className="block text-sm font-medium text-text-primary">
+            نام نوع شغل
+            <Input
+              value={editFamilyName}
+              onChange={(e) => setEditFamilyName(e.target.value)}
+              className={`${inputClassName} mt-2`}
+              autoFocus
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              disabled={updateFamily.isPending}
+              onClick={() => setEditingFamily(null)}
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-border px-4 text-sm"
+            >
+              انصراف
+            </Button>
+            <Button
+              type="submit"
+              disabled={!editFamilyName.trim() || updateFamily.isPending}
+              className={addButtonClassName}
+            >
+              {updateFamily.isPending ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden />
+              ) : null}
+              ذخیره
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(editingLevel)}
+        title="ویرایش سطح"
+        onClose={() => !updateLevel.isPending && setEditingLevel(null)}
+        closeDisabled={updateLevel.isPending}
+      >
+        <form className="space-y-4" onSubmit={submitEditLevel}>
+          <label className="block text-sm font-medium text-text-primary">
+            نام سطح
+            <Input
+              value={editLevelName}
+              onChange={(e) => setEditLevelName(e.target.value)}
+              className={`${inputClassName} mt-2`}
+              autoFocus
+            />
+          </label>
+          <label className="block text-sm font-medium text-text-primary">
+            ترتیب نمایش
+            <PersianNumberInput
+              min={0}
+              value={editLevelRank}
+              onValueChange={setEditLevelRank}
+              dir="ltr"
+              className={`${inputClassName} mt-2`}
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              disabled={updateLevel.isPending}
+              onClick={() => setEditingLevel(null)}
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-border px-4 text-sm"
+            >
+              انصراف
+            </Button>
+            <Button
+              type="submit"
+              disabled={!editLevelName.trim() || updateLevel.isPending}
+              className={addButtonClassName}
+            >
+              {updateLevel.isPending ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden />
+              ) : null}
+              ذخیره
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(familyToDelete)}
+        title="حذف نوع شغل"
+        description={
+          familyToDelete
+            ? `آیا «${familyToDelete.name}» از فهرست انواع شغل حذف شود؟ اگر شغلی به این نوع وصل باشد، از انتخاب‌های جدید حذف می‌شود ولی در شغل‌های قبلی باقی می‌ماند.`
+            : undefined
+        }
+        onClose={() => !removeFamily.isPending && setFamilyToDelete(null)}
+        closeDisabled={removeFamily.isPending}
+        children={null}
+        footer={
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              disabled={removeFamily.isPending}
+              onClick={() => setFamilyToDelete(null)}
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-border px-4 text-sm"
+            >
+              انصراف
+            </Button>
+            <Button
+              type="button"
+              disabled={removeFamily.isPending}
+              onClick={() =>
+                familyToDelete && void removeFamily.mutate(familyToDelete.id)
+              }
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-danger px-4 text-sm font-semibold text-white"
+            >
+              {removeFamily.isPending ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="size-4 shrink-0" aria-hidden />
+              )}
+              حذف
+            </Button>
+          </div>
+        }
+      />
+
+      <Modal
+        isOpen={Boolean(levelToDelete)}
+        title="حذف سطح"
+        description={
+          levelToDelete
+            ? `آیا «${levelToDelete.name}» حذف شود؟ اگر شغلی به این سطح وابسته باشد، حذف امکان‌پذیر نیست.`
+            : undefined
+        }
+        onClose={() => !removeLevel.isPending && setLevelToDelete(null)}
+        closeDisabled={removeLevel.isPending}
+        children={null}
+        footer={
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              disabled={removeLevel.isPending}
+              onClick={() => setLevelToDelete(null)}
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-border px-4 text-sm"
+            >
+              انصراف
+            </Button>
+            <Button
+              type="button"
+              disabled={removeLevel.isPending}
+              onClick={() =>
+                levelToDelete && void removeLevel.mutate(levelToDelete.id)
+              }
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-danger px-4 text-sm font-semibold text-white"
+            >
+              {removeLevel.isPending ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="size-4 shrink-0" aria-hidden />
+              )}
+              حذف
+            </Button>
+          </div>
+        }
+      />
+    </section>
+  );
+}

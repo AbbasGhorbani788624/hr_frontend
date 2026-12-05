@@ -40,6 +40,12 @@ export type EmployeeCreateFormValues = {
     workPhone: string;
     description: string;
   };
+  organizationAssignment: {
+    jobId: string;
+    positionId: string;
+    workDepartmentId: string;
+    startDate: string;
+  };
 };
 
 const optionalDate = yup
@@ -173,6 +179,14 @@ export const employeeCreateSchema = yup
           .string()
           .trim()
           .max(10000, "توضیحات حداکثر ۱۰۰۰۰ نویسه باشد."),
+      })
+      .required(),
+    organizationAssignment: yup
+      .object({
+        jobId: yup.string().required("شغل را انتخاب کنید."),
+        positionId: yup.string().required("پست سازمانی را انتخاب کنید."),
+        workDepartmentId: yup.string().required("واحد کاری را انتخاب کنید."),
+        startDate: optionalDate.required("تاریخ شروع انتساب الزامی است."),
       })
       .required(),
   })

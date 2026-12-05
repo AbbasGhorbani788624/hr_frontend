@@ -5,6 +5,7 @@ import {
   type ReactNode,
 } from "react";
 import axios from "axios";
+import { LoaderCircle } from "lucide-react";
 import { Navigate } from "react-router";
 import {
   api,
@@ -14,6 +15,8 @@ import {
   setSessionExpiredHandler,
 } from "../lib/api";
 import { queryClient } from "../lib/queryClient";
+import { DashboardLayout } from "../components/dashboard/DashboardLayout";
+import { PageContentLoading } from "../components/dashboard/PageContentLoading";
 import {
   AuthContext,
   type AuthContextValue,
@@ -143,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(
         getApiErrorMessage(
           logoutError,
-          "خروج از حساب در سرور انجام نشد؛ نشست محلی پاک شد.",
+          "خروج از حساب کاربری انجام نشد. لطفاً دوباره تلاش کنید.",
         ),
       );
     } finally {
@@ -177,11 +180,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 function AuthLoadingScreen() {
   return (
     <main
-      className="flex min-h-dvh items-center justify-center bg-background text-sm text-text-secondary"
+      className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6"
       dir="rtl"
       role="status"
+      aria-live="polite"
+      aria-busy="true"
     >
-      در حال بررسی نشست کاربری...
+      <span className="flex size-14 items-center justify-center rounded-2xl bg-primary-light text-primary">
+        <LoaderCircle className="size-8 animate-spin" aria-hidden="true" />
+      </span>
+      <p className="text-sm font-semibold text-text-primary">
+        در حال بررسی نشست کاربری…
+      </p>
+      <p className="text-xs text-text-secondary">اتصال به سامانه</p>
     </main>
   );
 }
@@ -189,13 +200,23 @@ function AuthLoadingScreen() {
 export function RequireAuth({
   children,
   requiredRoles,
+  preserveDashboardShell = false,
 }: {
   children: ReactNode;
   requiredRoles?: readonly string[];
+  /** Keep sidebar/header visible while session is resolved (in-app navigation / refresh). */
+  preserveDashboardShell?: boolean;
 }) {
   const { isAuthenticated, isLoading, hasAnyRole } = useAuth();
 
   if (isLoading) {
+    if (preserveDashboardShell) {
+      return (
+        <DashboardLayout>
+          <PageContentLoading message="در حال بررسی نشست کاربری…" />
+        </DashboardLayout>
+      );
+    }
     return <AuthLoadingScreen />;
   }
 

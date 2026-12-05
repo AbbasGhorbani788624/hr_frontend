@@ -9,6 +9,8 @@ export type JobFormValues = {
   employmentCategory: string;
   minimumExperience: string;
   parentJobId: string;
+  jobFamilyId: string;
+  jobLevelId: string;
   status: JobStatus;
 };
 
@@ -19,6 +21,8 @@ export type JobPayload = {
   employmentCategory: string | null;
   minimumExperience: number | null;
   parentJobId: string | null;
+  jobFamilyId: string | null;
+  jobLevelId: string | null;
   status: JobStatus;
 };
 
@@ -60,6 +64,20 @@ export const jobSchema = yup.object({
     .test(
       "parent-job-id",
       "شغل والد انتخاب‌شده معتبر نیست.",
+      (value) => !value || uuidPattern.test(value),
+    ),
+  jobFamilyId: yup
+    .string()
+    .test(
+      "job-family-id",
+      "خانواده شغل انتخاب‌شده معتبر نیست.",
+      (value) => !value || uuidPattern.test(value),
+    ),
+  jobLevelId: yup
+    .string()
+    .test(
+      "job-level-id",
+      "سطح شغل انتخاب‌شده معتبر نیست.",
       (value) => !value || uuidPattern.test(value),
     ),
   status: yup

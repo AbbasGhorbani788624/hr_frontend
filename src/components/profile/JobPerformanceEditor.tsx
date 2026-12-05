@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
@@ -16,6 +17,8 @@ import {
   type JobAssignmentResponse,
   type JobPerformanceEntry,
 } from "./jobProfileSchema";
+import { selfProfileResolutionQueryOptions } from "./profileInsightsQuery";
+import { ProfilePerspectiveGoalsPanel } from "./ProfilePerspectiveGoalsPanel";
 
 type PerformanceDraft = {
   rowKey: string;
@@ -115,6 +118,8 @@ export function JobPerformanceEditor({
   assignment: JobAssignment;
   onUpdated: (assignment: JobAssignment) => void;
 }) {
+  const resolutionQuery = useQuery(selfProfileResolutionQueryOptions());
+
   const [description, setDescription] = useState(
     assignment.performance.description ?? "",
   );
@@ -199,7 +204,7 @@ export function JobPerformanceEditor({
             performances: performances.map((row) => ({
               title: row.title.trim(),
               description: row.description.trim() || null,
-              expectedResult: row.expectedResult.trim() || null,
+              expectedResult: null,
               actualResult: row.actualResult.trim() || null,
               selfScore: row.selfScore ? Number(row.selfScore) : null,
               periodStart: row.periodStart || null,
@@ -234,7 +239,7 @@ export function JobPerformanceEditor({
           عملکرد شغلی: {assignment.job.title}
         </h3>
         <p className="mt-1 text-sm leading-6 text-text-secondary">
-          اطلاعات عملکرد فقط به این سابقه شغلی متصل است.
+          اهداف سازمان را ببینید و نتایج واقعی خود را برای همین سابقه ثبت کنید.
         </p>
         <label className="mt-5 block text-sm font-medium text-text-primary">
           توضیح تکمیلی بخش شغل
@@ -251,6 +256,11 @@ export function JobPerformanceEditor({
           />
         </label>
       </section>
+
+      <ProfilePerspectiveGoalsPanel
+        goals={resolutionQuery.data?.goals ?? []}
+        jobId={assignment.jobId}
+      />
 
       <ProfileItemsTable
         columns={performanceTableColumns}
@@ -338,25 +348,7 @@ export function JobPerformanceEditor({
                   />
                 </label>
 
-                <label className="text-sm font-medium text-text-primary">
-                  نتیجهٔ مورد انتظار
-                  <textarea
-                    maxLength={10000}
-                    rows={3}
-                    value={row.expectedResult}
-                    onChange={(event) =>
-                      updatePerformance(
-                        row.rowKey,
-                        "expectedResult",
-                        event.currentTarget.value,
-                      )
-                    }
-                    disabled={isSaving}
-                    className={fieldClassName}
-                  />
-                </label>
-
-                <label className="text-sm font-medium text-text-primary">
+                <label className="text-sm font-medium text-text-primary sm:col-span-2">
                   نتیجهٔ واقعی / خروجی
                   <textarea
                     maxLength={10000}

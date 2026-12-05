@@ -195,7 +195,7 @@ export function PositionPerformanceEditor({
             performances: performances.map((row) => ({
               title: row.title.trim(),
               description: row.description.trim() || null,
-              expectedResult: row.expectedResult.trim() || null,
+              expectedResult: null,
               actualResult: row.actualResult.trim() || null,
               selfScore: row.selfScore ? Number(row.selfScore) : null,
               periodStart: row.periodStart || null,
@@ -334,25 +334,7 @@ export function PositionPerformanceEditor({
                   />
                 </label>
 
-                <label className="text-sm font-medium text-text-primary">
-                  نتیجهٔ مورد انتظار
-                  <textarea
-                    maxLength={10000}
-                    rows={3}
-                    value={row.expectedResult}
-                    onChange={(event) =>
-                      updatePerformance(
-                        row.rowKey,
-                        "expectedResult",
-                        event.currentTarget.value,
-                      )
-                    }
-                    disabled={isSaving}
-                    className={fieldClassName}
-                  />
-                </label>
-
-                <label className="text-sm font-medium text-text-primary">
+                <label className="text-sm font-medium text-text-primary sm:col-span-2">
                   نتیجهٔ واقعی
                   <textarea
                     maxLength={10000}

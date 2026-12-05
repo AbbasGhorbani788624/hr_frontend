@@ -25,6 +25,11 @@ export type AuthUser = {
     phone: string | null;
   } | null;
   companyRoles: CompanyRole[];
+  /** پرونده کارمندی در یک شرکت فعال؛ مستقل از نقش RBAC. */
+  employee?: {
+    id: string;
+    companyId: string;
+  } | null;
 };
 
 export type AuthContextValue = {

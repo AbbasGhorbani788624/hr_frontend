@@ -9,6 +9,8 @@ type FieldErrors = Record<string, string | undefined>;
 type EmployeeFormFieldsProps = {
   values: EmployeeCreateFormValues;
   errors: FieldErrors;
+  /** در حالت ویرایش: فقط ایمیل؛ نام کاربری/رمز از صفحه کارکنان */
+  hideUserCredentials?: boolean;
   onPersonChange: (
     field: keyof EmployeeCreateFormValues["person"],
     value: string,
@@ -105,7 +107,10 @@ function TextField({
           onChange={(event) =>
             onChange(
               localizeDigits
-                ? toWesternDigits(event.currentTarget.value)
+                ? toWesternDigits(event.currentTarget.value).replace(
+                    /[-−]/g,
+                    "",
+                  )
                 : event.currentTarget.value,
             )
           }
@@ -223,6 +228,7 @@ function TextAreaField({
 export function EmployeeFormFields({
   values,
   errors,
+  hideUserCredentials = false,
   onPersonChange,
   onUserChange,
   onEmployeeChange,
@@ -290,17 +296,23 @@ export function EmployeeFormFields({
 
       <FieldGroup
         title="حساب کاربری"
-        description="این اطلاعات برای ورود کارمند به سامانه استفاده می‌شود."
+        description={
+          hideUserCredentials
+            ? "ایمیل ورود قابل ویرایش است؛ تغییر نام کاربری و گذرواژه از فهرست کارکنان."
+            : "این اطلاعات برای ورود کارمند به سامانه استفاده می‌شود."
+        }
       >
-        <TextField
-          id="user.username"
-          label="نام کاربری *"
-          value={values.user.username}
-          error={errors["user.username"]}
-          maxLength={100}
-          autoComplete="username"
-          onChange={(value) => onUserChange("username", value)}
-        />
+        {!hideUserCredentials ? (
+          <TextField
+            id="user.username"
+            label="نام کاربری *"
+            value={values.user.username}
+            error={errors["user.username"]}
+            maxLength={100}
+            autoComplete="username"
+            onChange={(value) => onUserChange("username", value)}
+          />
+        ) : null}
         <TextField
           id="user.email"
           label="ایمیل *"
@@ -312,21 +324,23 @@ export function EmployeeFormFields({
           autoComplete="email"
           onChange={(value) => onUserChange("email", value)}
         />
-        <div className="md:col-span-2">
-          <TextField
-            id="user.password"
-            label="رمز عبور اولیه *"
-            value={values.user.password}
-            error={errors["user.password"]}
-            type="password"
-            maxLength={72}
-            autoComplete="new-password"
-            onChange={(value) => onUserChange("password", value)}
-          />
-          <p className="mt-1.5 text-xs leading-5 text-text-secondary">
-            رمز عبور برای ساخت حساب لازم است و در سامانه ذخیره محلی نمی‌شود.
-          </p>
-        </div>
+        {!hideUserCredentials ? (
+          <div className="md:col-span-2">
+            <TextField
+              id="user.password"
+              label="رمز عبور اولیه *"
+              value={values.user.password}
+              error={errors["user.password"]}
+              type="password"
+              maxLength={72}
+              autoComplete="new-password"
+              onChange={(value) => onUserChange("password", value)}
+            />
+            <p className="mt-1.5 text-xs leading-5 text-text-secondary">
+              رمز عبور برای ساخت حساب لازم است و در سامانه ذخیره محلی نمی‌شود.
+            </p>
+          </div>
+        ) : null}
       </FieldGroup>
 
       <FieldGroup

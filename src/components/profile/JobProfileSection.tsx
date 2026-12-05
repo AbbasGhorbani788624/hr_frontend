@@ -1,33 +1,18 @@
-import { useState } from "react";
-import { toast } from "sonner";
-import { LoaderCircle, Plus, Replace, SquarePen } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { LoaderCircle } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { getApiErrorMessage } from "../../lib/api";
-import {
-  jobProfileQueryKey,
-  jobProfileQueryOptions,
-} from "./personProfileQuery";
-import { Button } from "../ui/Button";
+import { jobProfileQueryOptions } from "./personProfileQuery";
 import {
   ProfileItemsTable,
   type ProfileTableColumn,
 } from "./ProfileItemsTable";
-import { JobAssignmentForm } from "./JobAssignmentForm";
-import { JobChangeForm } from "./JobChangeForm";
-import { JobCompetenciesEditor } from "./JobCompetenciesEditor";
-import { JobPerformanceEditor } from "./JobPerformanceEditor";
+import { ProfileOrgExpectationsScopedPanel } from "./ProfileOrgExpectationsScopedPanel";
 import { formatPersianDate } from "./profileTableUtils";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
-import type {
-  JobAssignment,
-  JobChangeResponse,
-  JobProfileData,
-  JobProfileResponse,
-} from "./jobProfileSchema";
-import type { JobProficiencyLevel } from "./jobProfileSchema";
+import type { JobAssignment, JobProfileData, JobProficiencyLevel } from "./jobProfileSchema";
 
 type JobTab = "basic" | "performance" | "competencies";
-type AssignmentFormMode = "create" | "edit" | null;
 
 const tabClassName =
   "rounded-xl px-4 py-2 text-sm font-semibold transition-colors";
@@ -61,7 +46,6 @@ function proficiencyLabel(level: JobProficiencyLevel | null) {
     ADVANCED: "پیشرفته",
     EXPERT: "متخصص",
   };
-
   return level ? labels[level] : "";
 }
 
@@ -84,7 +68,7 @@ const jobAssignmentTableColumns: ProfileTableColumn<JobAssignment>[] = [
   {
     id: "primary",
     header: "شغل اصلی",
-    render: (assignment) => assignment.isPrimary ? "بله" : "خیر",
+    render: (assignment) => (assignment.isPrimary ? "بله" : "خیر"),
   },
   {
     id: "status",
@@ -101,9 +85,6 @@ export function JobProfileSection({
   onTabChange: (tab: JobTab) => void;
 }) {
   const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
-  const [formMode, setFormMode] = useState<AssignmentFormMode>(null);
-  const [jobChangeOpen, setJobChangeOpen] = useState(false);
-  const queryClient = useQueryClient();
   const profileQuery = useQuery(jobProfileQueryOptions());
   const profile: JobProfileData | null = profileQuery.data?.data ?? null;
   const resolvedAssignmentId =
@@ -115,57 +96,6 @@ export function JobProfileSection({
     (item) => item.id === resolvedAssignmentId,
   );
 
-  const updateAssignment = (updated: JobAssignment) => {
-    queryClient.setQueryData<JobProfileResponse>(
-      jobProfileQueryKey,
-      (current) =>
-        current
-          ? {
-              ...current,
-              data: {
-                ...current.data,
-                assignments: current.data.assignments.map((item) =>
-                  item.id === updated.id ? updated : item,
-                ),
-              },
-            }
-          : current,
-    );
-  };
-
-  const handleAssignmentSaved = (saved: JobAssignment) => {
-    setFormMode(null);
-    setSelectedAssignmentId(saved.id);
-    toast.success("سابقهٔ شغلی ذخیره شد.");
-    queryClient.setQueryData<JobProfileResponse>(
-      jobProfileQueryKey,
-      (current) =>
-        current
-          ? {
-              ...current,
-              data: {
-                ...current.data,
-                assignments: current.data.assignments.some(
-                  (item) => item.id === saved.id,
-                )
-                  ? current.data.assignments.map((item) =>
-                      item.id === saved.id ? saved : item,
-                    )
-                  : [saved, ...current.data.assignments],
-              },
-            }
-          : current,
-    );
-    void profileQuery.refetch();
-  };
-
-  const handleJobChanged = (result: JobChangeResponse["data"]) => {
-    setJobChangeOpen(false);
-    setSelectedAssignmentId(result.assignment.id);
-    toast.success("تغییر شغل ثبت شد.");
-    void profileQuery.refetch();
-  };
-
   if (profileQuery.isLoading) {
     return (
       <div
@@ -176,7 +106,7 @@ export function JobProfileSection({
           aria-hidden="true"
           className="mx-auto mb-3 size-5 animate-spin text-primary"
         />
-        در حال دریافت سوابق شغلی...
+        در حال دریافت اطلاعات شغل…
       </div>
     );
   }
@@ -185,12 +115,10 @@ export function JobProfileSection({
     return (
       <div className="rounded-2xl border border-danger/30 bg-surface p-6">
         <p className="text-sm leading-6 text-danger" role="alert">
-          {profileQuery.error
-            ? getApiErrorMessage(
-                profileQuery.error,
-                "دریافت سوابق شغلی انجام نشد. دوباره تلاش کنید.",
-              )
-            : "اطلاعات پروفایل شغلی در دسترس نیست."}
+          {getApiErrorMessage(
+            profileQuery.error,
+            "دریافت اطلاعات شغل انجام نشد.",
+          )}
         </p>
       </div>
     );
@@ -203,38 +131,36 @@ export function JobProfileSection({
   return (
     <section className="space-y-5" dir="rtl">
       <header className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-        <p className="text-sm font-semibold text-primary">پروفایل شغلی</p>
+        <p className="text-sm font-semibold text-primary">شغل سازمان (فقط مشاهده)</p>
         <h2 className="mt-1 text-lg font-bold text-text-primary">
-          سوابق، عملکرد و شایستگی شغلی
+          شغل تخصیص‌یافته در شرکت
         </h2>
         <p className="mt-2 text-sm leading-6 text-text-secondary">
-          عملکرد و شایستگی‌ها برای هر سابقهٔ شغلی به‌صورت مستقل ذخیره می‌شوند.
+          تعریف شغل، اهداف عملکردی و انتظارات شایستگی متعلق به سازمان است و در
+          اینجا فقط نمایش داده می‌شود. سوابق بیرون از شرکت و خودارزیابی را در
+          تب «پروفایل شخص» ثبت کنید. انتساب شغل توسط واحد منابع انسانی / مجوز
+          «ویرایش کارمند» مدیریت می‌شود.
         </p>
       </header>
 
       <div className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-sm">
         <h3 className="text-sm font-semibold text-text-primary">
-          سوابق شغلی ثبت‌شده
+          سوابق شغلی در شرکت
         </h3>
         <ProfileItemsTable
           columns={jobAssignmentTableColumns}
           data={profile.assignments}
-          emptyMessage="هنوز سابقه‌ای ثبت نشده است."
+          emptyMessage="هنوز شغلی از طرف سازمان به شما تخصیص داده نشده است."
           getRowId={(assignment) => assignment.id}
           selectedRowId={resolvedAssignmentId}
-          disabled={formMode !== null}
           onSelect={(assignment) => setSelectedAssignmentId(assignment.id)}
-          onEdit={(assignment) => {
-            setSelectedAssignmentId(assignment.id);
-            setFormMode("edit");
-          }}
         />
       </div>
 
       <div
         className="flex flex-wrap gap-2 rounded-2xl border border-border bg-surface p-2"
         role="tablist"
-        aria-label="بخش‌های پروفایل شغلی"
+        aria-label="بخش‌های شغل سازمان"
       >
         {(
           [
@@ -261,179 +187,145 @@ export function JobProfileSection({
         ))}
       </div>
 
-      {activeTab === "basic" ? (
-      <div
-        id="job-profile-basic-panel"
-        role="tabpanel"
-        className="space-y-5"
-      >
-        {formMode ? (
-          <JobAssignmentForm
-            key={
-              formMode === "edit"
-                ? `edit-${selectedAssignment?.id ?? ""}`
-                : "create"
-            }
-            assignment={
-              formMode === "edit" ? selectedAssignment : undefined
-            }
-            availableJobs={profile.availableJobs}
-            onCancel={() => setFormMode(null)}
-            onSaved={handleAssignmentSaved}
-          />
-        ) : selectedAssignment ? (
-          <>
-            <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-              <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-lg font-bold text-text-primary">
-                    {selectedAssignment.job.title}
-                  </h3>
-                  <p className="mt-1 text-sm text-text-secondary">
-                    {toFarsiNumber(selectedAssignment.job.code)}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {selectedAssignment.status === "ACTIVE" &&
-                  profile.availableJobs.some(
-                    (job) => job.id !== selectedAssignment.jobId,
-                  ) ? (
-                    <Button
-                      type="button"
-                      onClick={() => setJobChangeOpen(true)}
-                      className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-text-primary hover:bg-background"
-                    >
-                      <Replace aria-hidden="true" className="size-4" />
-                      تغییر شغل
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    onClick={() => setFormMode("edit")}
-                    className="inline-flex items-center gap-2 rounded-xl border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary-light/60"
-                  >
-                    <SquarePen aria-hidden="true" className="size-4" />
-                    ویرایش اطلاعات پایه
-                  </Button>
-                </div>
-              </div>
+      {!selectedAssignment ? (
+        <p className="rounded-2xl border border-dashed border-border bg-surface p-6 text-center text-sm text-text-secondary">
+          برای مشاهدهٔ جزئیات، یک سابقهٔ شغلی در شرکت انتخاب کنید.
+        </p>
+      ) : null}
 
-              <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                <ReadOnlyValue
-                  label="میزان سابقه در این شغل"
-                  value={`${toFarsiNumber(selectedAssignment.experienceYears)} سال`}
-                />
-                <ReadOnlyValue
-                  label="مجموع سابقه در این شغل"
-                  value={`${toFarsiNumber(selectedAssignment.totalExperienceYears)} سال`}
-                />
-                <ReadOnlyValue
-                  label="این شغل، شغل اصلی فرد است"
-                  value={selectedAssignment.isPrimary ? "بله" : "خیر"}
-                />
-                <ReadOnlyValue
-                  label="سطح تسلط به شغل"
-                  value={proficiencyLabel(selectedAssignment.proficiencyLevel)}
-                />
-                <ReadOnlyValue
-                  label="تاریخ شروع"
-                  value={formatPersianDate(selectedAssignment.startDate)}
-                />
-                <ReadOnlyValue
-                  label="تاریخ پایان"
-                  value={formatPersianDate(selectedAssignment.endDate)}
-                />
-                <ReadOnlyValue
-                  label="وضعیت"
-                  value={statusLabel(selectedAssignment.status)}
-                />
-                <ReadOnlyValue
-                  label="توضیحات"
-                  value={selectedAssignment.description ?? ""}
-                />
-              </dl>
-            </section>
-            <Button
-              type="button"
-              onClick={() => setFormMode("create")}
-              disabled={profile.availableJobs.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              ثبت سابقه شغلی دیگر
-            </Button>
-          </>
-        ) : (
-          <section className="rounded-2xl border border-dashed border-border bg-surface p-6 text-center">
-            <p className="font-semibold text-text-primary">
-              هنوز سابقه شغلی ثبت نشده است
+      {selectedAssignment && activeTab === "basic" ? (
+        <JobBasicPanel assignment={selectedAssignment} />
+      ) : null}
+
+      {selectedAssignment && activeTab === "performance" ? (
+        <TabPanel id="job-profile-performance-panel">
+          <ProfileOrgExpectationsScopedPanel
+            kind="performance"
+            scope={{
+              kind: "job",
+              entityId: selectedAssignment.jobId,
+              entityTitle: selectedAssignment.job.title,
+            }}
+          />
+        </TabPanel>
+      ) : null}
+
+      {selectedAssignment && activeTab === "competencies" ? (
+        <TabPanel id="job-profile-competencies-panel" className="space-y-5">
+          <ProfileOrgExpectationsScopedPanel
+            kind="competencies"
+            scope={{
+              kind: "job",
+              entityId: selectedAssignment.jobId,
+              entityTitle: selectedAssignment.job.title,
+            }}
+          />
+          <JobCatalogCompetencies assignment={selectedAssignment} />
+        </TabPanel>
+      ) : null}
+    </section>
+  );
+}
+
+function TabPanel({
+  id,
+  className = "",
+  children,
+}: {
+  id: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div id={id} role="tabpanel" className={className}>
+      {children}
+    </div>
+  );
+}
+
+function JobBasicPanel({ assignment }: { assignment: JobAssignment }) {
+  return (
+    <div id="job-profile-basic-panel" role="tabpanel" className="space-y-5">
+      <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+        <h3 className="text-lg font-bold text-text-primary">
+          {assignment.job.title}
+        </h3>
+        <p className="mt-2 text-sm leading-6 text-text-secondary">
+          مشخصات کاتالوگ شغل و جزئیات انتساب شما در شرکت (بدون امکان ویرایش).
+        </p>
+        <dl className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ReadOnlyValue label="کد شغل" value={assignment.job.code ?? ""} />
+          <ReadOnlyValue
+            label="شرح شغل"
+            value={assignment.job.description ?? ""}
+          />
+          <ReadOnlyValue label="هدف شغل" value={assignment.job.purpose ?? ""} />
+          <ReadOnlyValue
+            label="دستهٔ استخدام"
+            value={assignment.job.employmentCategory ?? ""}
+          />
+          <ReadOnlyValue
+            label="میزان سابقه در این شغل (شرکت)"
+            value={`${toFarsiNumber(assignment.experienceYears)} سال`}
+          />
+          <ReadOnlyValue
+            label="شغل اصلی در شرکت"
+            value={assignment.isPrimary ? "بله" : "خیر"}
+          />
+          <ReadOnlyValue
+            label="سطح تسلط ثبت‌شده"
+            value={proficiencyLabel(assignment.proficiencyLevel)}
+          />
+          <ReadOnlyValue
+            label="تاریخ شروع انتساب"
+            value={formatPersianDate(assignment.startDate)}
+          />
+          <ReadOnlyValue
+            label="تاریخ پایان"
+            value={formatPersianDate(assignment.endDate)}
+          />
+          <ReadOnlyValue
+            label="وضعیت"
+            value={statusLabel(assignment.status)}
+          />
+          <ReadOnlyValue
+            label="توضیح انتساب"
+            value={assignment.description ?? ""}
+          />
+        </dl>
+      </section>
+    </div>
+  );
+}
+
+function JobCatalogCompetencies({ assignment }: { assignment: JobAssignment }) {
+  const items = assignment.job.competencies;
+  if (items.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+      <h4 className="text-base font-bold text-text-primary">
+        شایستگی‌های تعریف‌شده در کاتالوگ این شغل
+      </h4>
+      <p className="mt-1 text-sm text-text-secondary">
+        الزامات مستقیم شغل در سامانه (غیرقابل ویرایش توسط کارمند).
+      </p>
+      <ul className="mt-4 space-y-3">
+        {items.map((item) => (
+          <li
+            key={item.competencyId}
+            className="rounded-xl border border-border bg-background px-4 py-3 text-sm"
+          >
+            <p className="font-semibold text-text-primary">{item.name}</p>
+            <p className="mt-1 text-xs text-text-secondary">
+              سطح مورد نیاز شغل: {item.requiredLevel.title} (
+              {toFarsiNumber(String(item.requiredLevel.level))})
             </p>
-            {profile.availableJobs.length > 0 ? (
-              <Button
-                type="button"
-                onClick={() => setFormMode("create")}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90"
-              >
-                <Plus aria-hidden="true" className="size-4" />
-                ثبت سابقه شغلی
-              </Button>
-            ) : (
-              <p className="mt-2 text-sm leading-6 text-text-secondary">
-                در حال حاضر شغل فعالی برای انتخاب از شرکت دریافت نشد.
-              </p>
-            )}
-          </section>
-        )}
-      </div>
-      ) : null}
-
-      {selectedAssignment ? (
-        <JobChangeForm
-          open={jobChangeOpen}
-          assignment={selectedAssignment}
-          availableJobs={profile.availableJobs}
-          onClose={() => setJobChangeOpen(false)}
-          onCompleted={handleJobChanged}
-        />
-      ) : null}
-
-      {activeTab === "performance" ? (
-      <div
-        id="job-profile-performance-panel"
-        role="tabpanel"
-      >
-        {selectedAssignment ? (
-          <JobPerformanceEditor
-            key={`performance-${selectedAssignment.id}-${selectedAssignment.jobId}`}
-            assignment={selectedAssignment}
-            onUpdated={updateAssignment}
-          />
-        ) : (
-          <p className="rounded-2xl border border-dashed border-border bg-surface p-6 text-center text-sm text-text-secondary">
-            برای ثبت عملکرد، ابتدا یک سابقه شغلی ایجاد یا انتخاب کنید.
-          </p>
-        )}
-      </div>
-      ) : null}
-
-      {activeTab === "competencies" ? (
-      <div
-        id="job-profile-competencies-panel"
-        role="tabpanel"
-      >
-        {selectedAssignment ? (
-          <JobCompetenciesEditor
-            key={`competencies-${selectedAssignment.id}-${selectedAssignment.jobId}`}
-            assignment={selectedAssignment}
-            onUpdated={updateAssignment}
-          />
-        ) : (
-          <p className="rounded-2xl border border-dashed border-border bg-surface p-6 text-center text-sm text-text-secondary">
-            برای ثبت شایستگی، ابتدا یک سابقه شغلی ایجاد یا انتخاب کنید.
-          </p>
-        )}
-      </div>
-      ) : null}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

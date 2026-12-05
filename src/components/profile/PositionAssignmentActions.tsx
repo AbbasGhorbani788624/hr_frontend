@@ -387,12 +387,6 @@ export function PositionAssignmentActions({
           <PositionAssignmentStatusBadge assignment={assignment} />
           <dl className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-border bg-background p-3">
-              <dt className="text-xs text-text-secondary">کد پست</dt>
-              <dd className="mt-1 text-sm font-semibold">
-                {toFarsiNumber(assignment.position.positionCode)}
-              </dd>
-            </div>
-            <div className="rounded-xl border border-border bg-background p-3">
               <dt className="text-xs text-text-secondary">تاریخ شروع</dt>
               <dd className="mt-1 text-sm font-semibold">
                 {formatPersianDate(assignment.startDate)}
@@ -413,8 +407,8 @@ export function PositionAssignmentActions({
             <div className="rounded-xl border border-border bg-background p-3 sm:col-span-2">
               <dt className="text-xs text-text-secondary">سوابق ثبت‌شده</dt>
               <dd className="mt-1 text-sm leading-6">
-                {assignment.performance.performances.length} مورد عملکرد،{" "}
-                {assignment.competencies.competencies.length} مورد شایستگی
+                {toFarsiNumber(assignment.performance.performances.length)} مورد عملکرد،{" "}
+                {toFarsiNumber(assignment.competencies.competencies.length)} مورد شایستگی
               </dd>
             </div>
           </dl>
@@ -608,7 +602,7 @@ export function PositionAssignmentActions({
                   <option value="">انتخاب پست</option>
                   {correctionOptions.map((position) => (
                     <option key={position.id} value={position.id}>
-                      {position.title} — {toFarsiNumber(position.positionCode)}
+                      {position.title}
                     </option>
                   ))}
                 </select>

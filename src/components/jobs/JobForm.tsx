@@ -5,7 +5,6 @@ import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { PersianNumberInput } from "../ui/PersianNumberInput";
-import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { jobSchema, type JobFormValues, type JobPayload } from "./jobSchema";
 
 type JobReference = {
@@ -54,6 +53,8 @@ const emptyValues: JobFormValues = {
   employmentCategory: "",
   minimumExperience: "",
   parentJobId: "",
+  jobFamilyId: "",
+  jobLevelId: "",
   status: "ACTIVE",
 };
 
@@ -75,6 +76,8 @@ function toFormValues(job?: JobRecord): JobFormValues {
     minimumExperience:
       job.minimumExperience == null ? "" : String(job.minimumExperience),
     parentJobId: job.parentJobId ?? "",
+    jobFamilyId: job.jobFamilyId ?? "",
+    jobLevelId: job.jobLevelId ?? "",
     status: job.status,
   };
 }
@@ -147,6 +150,8 @@ function toPayload(values: JobFormValues): JobPayload {
     employmentCategory: optionalText(values.employmentCategory),
     minimumExperience: experience ? Number(experience) : null,
     parentJobId: values.parentJobId || null,
+    jobFamilyId: values.jobFamilyId || null,
+    jobLevelId: values.jobLevelId || null,
     status: values.status,
   };
 }
@@ -177,6 +182,12 @@ function changedFields(
   if (previousPayload.parentJobId !== nextPayload.parentJobId) {
     patch.parentJobId = nextPayload.parentJobId;
   }
+  if (previousPayload.jobFamilyId !== nextPayload.jobFamilyId) {
+    patch.jobFamilyId = nextPayload.jobFamilyId;
+  }
+  if (previousPayload.jobLevelId !== nextPayload.jobLevelId) {
+    patch.jobLevelId = nextPayload.jobLevelId;
+  }
   if (previousPayload.status !== nextPayload.status) {
     patch.status = nextPayload.status;
   }
@@ -186,10 +197,12 @@ function changedFields(
 
 export function JobForm({
   job,
+  showCareerHierarchy = false,
   onCancel,
   onSubmit,
 }: {
   job?: JobRecord;
+  showCareerHierarchy?: boolean;
   onCancel: () => void;
   onSubmit: (payload: Partial<JobPayload>) => Promise<void>;
 }) {
@@ -197,37 +210,71 @@ export function JobForm({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [requestError, setRequestError] = useState("");
   const [parentJobs, setParentJobs] = useState<JobReference[]>([]);
+  const [jobFamilies, setJobFamilies] = useState<{ id: string; name: string }[]>([]);
+  const [jobLevels, setJobLevels] = useState<{ id: string; name: string; rank: number }[]>(
+    [],
+  );
   const [isLoadingParents, setIsLoadingParents] = useState(true);
   const [parentLoadError, setParentLoadError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
+    setIsLoadingParents(true);
 
-    loadCompanyJobs()
-      .then((jobs) => {
-        if (isMounted) {
-          setParentJobs(jobs);
-          setParentLoadError("");
-        }
-      })
-      .catch((error: unknown) => {
-        if (isMounted) {
-          setParentLoadError(
-            getApiErrorMessage(error, "فهرست مشاغل والد دریافت نشد."),
-          );
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoadingParents(false);
-        }
-      });
+    const finish = () => {
+      if (isMounted) {
+        setIsLoadingParents(false);
+      }
+    };
+
+    if (!showCareerHierarchy) {
+      loadCompanyJobs()
+        .then((jobs) => {
+          if (isMounted) {
+            setParentJobs(jobs);
+            setParentLoadError("");
+          }
+        })
+        .catch((error: unknown) => {
+          if (isMounted) {
+            setParentLoadError(
+              getApiErrorMessage(error, "فهرست مشاغل والد دریافت نشد."),
+            );
+          }
+        })
+        .finally(finish);
+    } else {
+      Promise.all([
+        api.get<{ success: true; data: { id: string; name: string }[] }>(
+          "/company/job-families",
+        ),
+        api.get<{
+          success: true;
+          data: { id: string; name: string; rank: number }[];
+        }>("/company/job-levels"),
+      ])
+        .then(([familiesRes, levelsRes]) => {
+          if (isMounted) {
+            setJobFamilies(familiesRes.data.data);
+            setJobLevels(levelsRes.data.data);
+            setParentLoadError("");
+          }
+        })
+        .catch((error: unknown) => {
+          if (isMounted) {
+            setParentLoadError(
+              getApiErrorMessage(error, "فهرست نوع شغل یا سطوح دریافت نشد."),
+            );
+          }
+        })
+        .finally(finish);
+    }
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [showCareerHierarchy, job?.id]);
 
   const updateValue = (field: keyof JobFormValues, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -303,12 +350,12 @@ export function JobForm({
           {job ? "ویرایش شغل" : "شغل جدید"}
         </h3>
         <p className="mt-1 text-sm leading-6 text-text-secondary">
-          عنوان الزامی است. روابط خانواده و سطح شغلی از این فرم تغییر نمی‌کنند.
+          عنوان الزامی است.
+          {showCareerHierarchy
+            ? " برای هر ترکیب «نوع شغل + سطح» یک رکورد جدا ایجاد کنید."
+            : " روابط خانواده و سطح شغلی از این فرم تغییر نمی‌کنند."}
         </p>
-        <p className="mt-1 text-xs leading-5 text-text-secondary">
-          کد شغل هنگام ایجاد به‌صورت خودکار از عنوان ساخته می‌شود و با تغییر
-          عنوان تغییر نمی‌کند.
-        </p>
+        
       </div>
 
       {parentLoadError && (
@@ -316,12 +363,14 @@ export function JobForm({
           className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm leading-6 text-text-secondary"
           role="status"
         >
-          فهرست شغل‌های والد دریافت نشد؛ ایجاد یا ویرایش شغل بدون تغییر والد
-          ممکن است. {parentLoadError}
+          فهرست {showCareerHierarchy ? "نوع شغل یا سطوح" : "شغل‌های والد"} دریافت
+          نشد؛ ایجاد یا ویرایش شغل بدون آن فیلدها ممکن است. {parentLoadError}
         </p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <fieldset className="space-y-4 rounded-xl border border-border bg-surface/80 p-4">
+        <legend className="px-1 text-sm font-bold text-text-primary">اطلاعات اصلی</legend>
+        <div className="grid gap-4 md:grid-cols-2">
         <div>
           <label
             htmlFor="job-title"
@@ -345,37 +394,84 @@ export function JobForm({
             </p>
           )}
         </div>
-        <div>
-          <label
-            htmlFor="job-parent"
-            className="mb-2 block text-sm font-medium text-text-primary"
-          >
-            شغل والد
-          </label>
-          <select
-            id="job-parent"
-            value={values.parentJobId}
-            onChange={(event) =>
-              updateValue("parentJobId", event.currentTarget.value)
-            }
-            disabled={isLoadingParents || Boolean(parentLoadError)}
-            aria-invalid={Boolean(fieldErrors.parentJobId)}
-            className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
-          >
-            <option value="">بدون والد</option>
-            {parentOptions.map((parent) => (
-              <option key={parent.id} value={parent.id}>
-                {parent.title}
-                {parent.code ? ` (${toFarsiNumber(parent.code)})` : ""}
-              </option>
-            ))}
-          </select>
-          {fieldErrors.parentJobId && (
-            <p className="mt-1.5 text-xs text-danger" role="alert">
-              {fieldErrors.parentJobId}
-            </p>
-          )}
-        </div>
+        {showCareerHierarchy ? (
+          <>
+            <div>
+              <label className="mb-2 block text-sm font-medium text-text-primary">
+                نوع شغل (خانواده)
+              </label>
+              <select
+                value={values.jobFamilyId}
+                onChange={(event) =>
+                  updateValue("jobFamilyId", event.currentTarget.value)
+                }
+                disabled={isLoadingParents || Boolean(parentLoadError)}
+                className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
+              >
+                <option value="">انتخاب نوع شغل…</option>
+                {jobFamilies.map((family) => (
+                  <option key={family.id} value={family.id}>
+                    {family.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-medium text-text-primary">
+                سطح (هم‌رده — افقی)
+              </label>
+              <select
+                value={values.jobLevelId}
+                onChange={(event) =>
+                  updateValue("jobLevelId", event.currentTarget.value)
+                }
+                disabled={isLoadingParents || Boolean(parentLoadError)}
+                className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
+              >
+                <option value="">انتخاب سطح…</option>
+                {jobLevels.map((level) => (
+                  <option key={level.id} value={level.id}>
+                    {level.name}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1.5 text-xs leading-5 text-text-secondary">
+                سطح‌ها هم‌رده‌اند؛ برای هر ترکیب نوع + سطح یک شغل جدا ثبت کنید.
+              </p>
+            </div>
+          </>
+        ) : (
+          <div>
+            <label
+              htmlFor="job-parent"
+              className="mb-2 block text-sm font-medium text-text-primary"
+            >
+              شغل والد
+            </label>
+            <select
+              id="job-parent"
+              value={values.parentJobId}
+              onChange={(event) =>
+                updateValue("parentJobId", event.currentTarget.value)
+              }
+              disabled={isLoadingParents || Boolean(parentLoadError)}
+              aria-invalid={Boolean(fieldErrors.parentJobId)}
+              className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
+            >
+              <option value="">بدون والد</option>
+              {parentOptions.map((parent) => (
+                <option key={parent.id} value={parent.id}>
+                  {parent.title}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.parentJobId && (
+              <p className="mt-1.5 text-xs text-danger" role="alert">
+                {fieldErrors.parentJobId}
+              </p>
+            )}
+          </div>
+        )}
         <div>
           <label
             htmlFor="job-employment-category"
@@ -438,6 +534,14 @@ export function JobForm({
             <option value="INACTIVE">غیرفعال</option>
           </select>
         </div>
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-4 rounded-xl border border-border bg-surface/80 p-4">
+        <legend className="px-1 text-sm font-bold text-text-primary">
+          شرح و مسئولیت‌ها
+        </legend>
+        <div className="grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2">
           <label
             htmlFor="job-description"
@@ -484,7 +588,8 @@ export function JobForm({
             </p>
           )}
         </div>
-      </div>
+        </div>
+      </fieldset>
 
       {requestError && (
         <p

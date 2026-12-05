@@ -66,6 +66,45 @@ body {
   overflow-x: hidden;
 }
 
+table th,
+table td {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+table td {
+  max-width: 20rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+table td > :not(.table-actions):not(table) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+table td.table-actions-cell > .table-content-cell {
+  display: block;
+  max-width: none;
+  overflow: visible;
+  white-space: normal;
+}
+
+table td.table-actions-cell {
+  max-width: none;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.table-actions {
+  flex-wrap: nowrap;
+}
+
 /* Hide scrollbar but keep scrolling enabled */
 .scrollbar-hide {
   -ms-overflow-style: none;

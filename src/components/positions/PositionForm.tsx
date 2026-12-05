@@ -62,6 +62,8 @@ const emptyValues: PositionFormValues = {
   managementLevel: "",
   capacity: "1",
   status: "ACTIVE",
+  departmentId: "",
+  parentPositionId: "",
 };
 
 function toFormValues(position?: PositionRecord): PositionFormValues {
@@ -80,6 +82,8 @@ function toFormValues(position?: PositionRecord): PositionFormValues {
       : "",
     capacity: String(position.capacity),
     status: position.status,
+    departmentId: position.departmentId ?? "",
+    parentPositionId: "",
   };
 }
 
@@ -95,19 +99,37 @@ function toPayload(values: PositionFormValues): PositionPayload {
     capacity: Number(values.capacity),
     isManagerial: values.positionType === "MANAGERIAL",
     status: values.status,
+    departmentId: values.departmentId.trim() || null,
+    parentPositionId: values.parentPositionId.trim() || null,
   };
 }
 
 export function PositionForm({
   position,
+  departments = [],
+  parentOptions = [],
+  initialParentPositionId = "",
+  showDepartmentField = false,
+  showHierarchyField = false,
+  excludedParentPositionIds = new Set<string>(),
   onCancel,
   onSubmit,
 }: {
   position?: PositionRecord;
+  departments?: { id: string; name: string }[];
+  parentOptions?: { id: string; title: string }[];
+  initialParentPositionId?: string;
+  showDepartmentField?: boolean;
+  showHierarchyField?: boolean;
+  /** جلوگیری از انتخاب خود پست یا زیرمجموعه به‌عنوان بالادست */
+  excludedParentPositionIds?: Set<string>;
   onCancel: () => void;
   onSubmit: (payload: PositionPayload) => Promise<void>;
 }) {
-  const [values, setValues] = useState(() => toFormValues(position));
+  const [values, setValues] = useState(() => ({
+    ...toFormValues(position),
+    parentPositionId: initialParentPositionId,
+  }));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [requestError, setRequestError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -162,20 +184,64 @@ export function PositionForm({
           اطلاعات اصلی پست را تکمیل کنید. ظرفیت، حداکثر تعداد انتساب‌های فعال
           این پست است.
         </p>
-        <p className="mt-1 text-xs leading-5 text-text-secondary">
-          کد پست هنگام ایجاد به‌صورت خودکار از عنوان ساخته می‌شود و با تغییر
-          عنوان تغییر نمی‌کند.
-        </p>
-        <p className="mt-1 text-xs leading-5 text-text-secondary">
-          انتخاب واحد سازمانی در API فعلی فهرست واحدها ندارد؛ در ویرایش، واحد
-          فعلی بدون تغییر باقی می‌ماند.
-        </p>
-        {position?.department && (
-          <p className="mt-2 text-sm text-text-secondary">
-            واحد سازمانی فعلی: {position.department.name}
-          </p>
-        )}
+       
       </div>
+
+      {showHierarchyField ? (
+        <div>
+          <label className="mb-2 block text-sm font-medium text-text-primary">
+            پست بالادست (سلسله‌مراتب مدیریتی)
+          </label>
+          <select
+            value={values.parentPositionId}
+            onChange={(event) => updateValue("parentPositionId", event.target.value)}
+            className={inputClassName}
+          >
+            <option value="">بدون بالادست (ریشه)</option>
+            {parentOptions
+              .filter((option) => !excludedParentPositionIds.has(option.id))
+              .map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.title}
+                </option>
+              ))}
+          </select>
+          <p className="mt-1 text-xs leading-5 text-text-secondary">
+            پستی را انتخاب کنید که این جایگاه مستقیماً به آن گزارش می‌دهد. برای
+            بالاترین جایگاه مدیریتی شرکت، گزینهٔ بدون بالادست را انتخاب کنید.
+          </p>
+        </div>
+      ) : null}
+
+      {showDepartmentField ? (
+        <div>
+          <label className="mb-2 block text-sm font-medium text-text-primary">
+            واحد سازمانی
+          </label>
+          {departments.length === 0 ? (
+            <p className="rounded-xl border border-warning/40 bg-warning/5 px-3 py-2 text-xs leading-5 text-text-secondary">
+              واحد فعالی برای انتخاب نیست. ابتدا در گام «واحدهای سازمانی» حداقل یک
+              واحد بسازید.
+            </p>
+          ) : (
+            <select
+              value={values.departmentId}
+              onChange={(event) => updateValue("departmentId", event.target.value)}
+              className={inputClassName}
+            >
+              <option value="">انتخاب واحد…</option>
+              {departments.map((dept) => (
+                <option key={dept.id} value={dept.id}>
+                  {dept.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {fieldErrors.departmentId ? (
+            <p className="mt-1 text-xs text-danger">{fieldErrors.departmentId}</p>
+          ) : null}
+        </div>
+      ) : null}
 
       {requestError && (
         <p

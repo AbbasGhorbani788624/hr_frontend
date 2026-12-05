@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ChevronLeft,
@@ -7,15 +8,26 @@ import {
   LoaderCircle,
   Pencil,
   Plus,
-  Search,
   Trash2,
 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { CompetencyRequirementsPanel } from "../competency-requirements/CompetencyRequirementsPanel";
 import { Button } from "../ui/Button";
-import { Input } from "../ui/Input";
+import {
+  dataTableBodyCellClassName,
+  dataTableClassName,
+  dataTableHeadCellClassName,
+  rowActionButtonClassName,
+  rowActionButtonDangerClassName,
+  tableActionsClassName,
+} from "../ui/tableStyles";
 import { Modal } from "../ui/Modal";
 import { PositionForm } from "./PositionForm";
+import { excludedParentPositionIds } from "./positionHierarchyUtils";
+import {
+  DebouncedSearchField,
+  useDebouncedSearch,
+} from "../../hooks/useDebouncedSearch";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import type {
   PositionPayload,
@@ -64,9 +76,55 @@ function isStatusFilter(value: string): value is StatusFilter {
 
 export function PositionsManagementSection({
   companyId,
+  showLegacyCompetencyTools = true,
+  showDepartmentField = false,
+  showHierarchyField = false,
 }: {
   companyId: string;
+  showLegacyCompetencyTools?: boolean;
+  showDepartmentField?: boolean;
+  showHierarchyField?: boolean;
 }) {
+  const queryClient = useQueryClient();
+  const positionOptionsQuery = useQuery({
+    queryKey: ["company", "positions", "parent-options"],
+    enabled: showHierarchyField,
+    queryFn: async () =>
+      (
+        await api.get<{
+          success: true;
+          data: { id: string; title: string }[];
+        }>("/company/positions", {
+          params: { page: 1, limit: 100, status: "ACTIVE" },
+        })
+      ).data.data,
+  });
+
+  const relationsQuery = useQuery({
+    queryKey: ["company", "position-relations"],
+    enabled: showHierarchyField,
+    queryFn: async () =>
+      (
+        await api.get<{
+          success: true;
+          data: { childPositionId: string; parentPositionId: string }[];
+        }>("/company/positions/relations")
+      ).data.data,
+  });
+
+  const departmentsQuery = useQuery({
+    queryKey: ["company", companyId, "departments", "for-positions"],
+    enabled: showDepartmentField && Boolean(companyId),
+    queryFn: async () => {
+      const res = await api.get<{
+        success: true;
+        data: { items: { id: string; name: string }[] };
+      }>(`/companies/${encodeURIComponent(companyId)}/departments`, {
+        params: { page: 1, pageSize: 100, status: "ACTIVE" },
+      });
+      return res.data.data?.items ?? [];
+    },
+  });
   const [positions, setPositions] = useState<PositionRecord[]>([]);
   const [pagination, setPagination] = useState<
     PositionsResponse["pagination"] | null
@@ -74,8 +132,16 @@ export function PositionsManagementSection({
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [operationError, setOperationError] = useState("");
-  const [searchDraft, setSearchDraft] = useState("");
-  const [search, setSearch] = useState("");
+  const {
+    draft: searchDraft,
+    setDraft: setSearchDraft,
+    query: search,
+  } = useDebouncedSearch({
+    onQueryChange: () => {
+      setPage(1);
+      setIsLoading(true);
+    },
+  });
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [page, setPage] = useState(1);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -88,6 +154,18 @@ export function PositionsManagementSection({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [positionToDelete, setPositionToDelete] =
     useState<PositionRecord | null>(null);
+  const [positionToDeactivate, setPositionToDeactivate] =
+    useState<PositionRecord | null>(null);
+  const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
+
+  const blockedParentIds = useMemo(
+    () =>
+      excludedParentPositionIds(
+        relationsQuery.data ?? [],
+        activePosition?.id,
+      ),
+    [relationsQuery.data, activePosition?.id],
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -131,19 +209,6 @@ export function PositionsManagementSection({
     setLoadAttempt((attempt) => attempt + 1);
   };
 
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const nextSearch = searchDraft.trim();
-    if (nextSearch === search && page === 1) {
-      refreshPositions();
-      return;
-    }
-
-    setPage(1);
-    setSearch(nextSearch);
-    setIsLoading(true);
-  };
-
   const savePosition = async (payload: PositionPayload) => {
     if (activePosition) {
       await api.patch(
@@ -160,6 +225,40 @@ export function PositionsManagementSection({
     setActivePosition(undefined);
     setPage(1);
     refreshPositions();
+    void queryClient.invalidateQueries({
+      queryKey: ["company", companyId, "positions"],
+    });
+    if (showHierarchyField) {
+      void relationsQuery.refetch();
+      void positionOptionsQuery.refetch();
+    }
+  };
+
+  const deactivatePosition = async () => {
+    if (!positionToDeactivate) {
+      return;
+    }
+
+    const position = positionToDeactivate;
+    setDeactivatingId(position.id);
+    setOperationError("");
+
+    try {
+      await api.patch(
+        `/company/positions/${encodeURIComponent(position.id)}`,
+        { status: "INACTIVE" },
+      );
+      toast.success("پست غیرفعال شد.");
+      setPositionToDeactivate(null);
+      setPage(1);
+      refreshPositions();
+    } catch (error) {
+      setOperationError(
+        getApiErrorMessage(error, "غیرفعال کردن پست انجام نشد."),
+      );
+    } finally {
+      setDeactivatingId(null);
+    }
   };
 
   const deletePosition = async () => {
@@ -194,9 +293,7 @@ export function PositionsManagementSection({
             <h2 className="text-lg font-bold text-text-primary">
               پست‌های سازمانی
             </h2>
-            <p className="mt-1 text-sm leading-6 text-text-secondary">
-              پست‌ها را تعریف کنید و شایستگی‌های موردنیاز هر پست را تنظیم کنید.
-            </p>
+           
           </div>
           <Button
             type="button"
@@ -211,29 +308,14 @@ export function PositionsManagementSection({
           </Button>
         </div>
 
-        <form
-          className="mt-5 flex flex-wrap items-end gap-3"
-          onSubmit={submitSearch}
-        >
-          <div className="relative min-w-56 flex-1 sm:max-w-md">
-            <label
-              htmlFor="position-search"
-              className="mb-2 block text-sm font-medium text-text-primary"
-            >
-              جست‌وجو
-            </label>
-            <Search
-              className="pointer-events-none absolute right-3 top-[2.65rem] size-4 text-text-secondary"
-              aria-hidden="true"
-            />
-            <Input
-              id="position-search"
-              value={searchDraft}
-              onChange={(event) => setSearchDraft(event.currentTarget.value)}
-              placeholder="عنوان یا کد پست..."
-              className="h-10 w-full rounded-xl border border-border bg-background py-2 pl-3 pr-9 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-            />
-          </div>
+        <div className="mt-5 flex flex-wrap items-end gap-3">
+          <DebouncedSearchField
+            id="position-search"
+            label="جست‌وجو"
+            value={searchDraft}
+            onChange={setSearchDraft}
+            placeholder="عنوان یا کد پست..."
+          />
           <div className="min-w-40">
             <label
               htmlFor="position-status-filter"
@@ -259,14 +341,7 @@ export function PositionsManagementSection({
               <option value="INACTIVE">غیرفعال</option>
             </select>
           </div>
-          <Button
-            type="submit"
-            className="flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-text-primary hover:bg-background"
-          >
-            <Search className="size-4" aria-hidden="true" />
-            جست‌وجو
-          </Button>
-        </form>
+        </div>
       </div>
 
       {operationError && (
@@ -289,6 +364,20 @@ export function PositionsManagementSection({
         <PositionForm
           key={activePosition?.id ?? "new-position"}
           position={activePosition ?? undefined}
+          showDepartmentField={showDepartmentField}
+          showHierarchyField={showHierarchyField}
+          departments={
+            departmentsQuery.isError ? [] : (departmentsQuery.data ?? [])
+          }
+          parentOptions={positionOptionsQuery.data ?? []}
+          initialParentPositionId={
+            activePosition
+              ? (relationsQuery.data?.find(
+                  (row) => row.childPositionId === activePosition.id,
+                )?.parentPositionId ?? "")
+              : ""
+          }
+          excludedParentPositionIds={blockedParentIds}
           onCancel={() => setActivePosition(undefined)}
           onSubmit={savePosition}
         />
@@ -310,85 +399,107 @@ export function PositionsManagementSection({
         </div>
       ) : (
         <>
-          <ul className="space-y-3">
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className={`min-w-[72rem] ${dataTableClassName}`}>
+              <thead className="border-b border-border bg-background text-xs text-text-secondary">
+                <tr>
+                  <th className={dataTableHeadCellClassName}>عنوان پست</th>
+                  <th className={dataTableHeadCellClassName}>وضعیت</th>
+                  <th className={dataTableHeadCellClassName}>ظرفیت</th>
+                  <th className={dataTableHeadCellClassName}>واحد</th>
+                  <th className={dataTableHeadCellClassName}>نوع</th>
+                  <th className={dataTableHeadCellClassName}>سطح مدیریتی</th>
+                  <th className={dataTableHeadCellClassName}>شرح</th>
+                  <th className={dataTableHeadCellClassName}>عملیات</th>
+                </tr>
+              </thead>
+              <tbody>
             {positions.map((position) => (
-              <li
-                key={position.id}
-                className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="break-words text-base font-bold text-text-primary">
-                        {position.title}
-                      </h3>
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                          position.status === "ACTIVE"
-                            ? "bg-success/10 text-success"
-                            : "bg-background text-text-secondary"
-                        }`}
-                      >
-                        {position.status === "ACTIVE" ? "فعال" : "غیرفعال"}
-                      </span>
-                      <span className="rounded-full bg-background px-2.5 py-1 text-xs text-text-secondary">
-                        کد: <bdi>{toFarsiNumber(position.positionCode)}</bdi>
-                      </span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-2 text-xs text-text-secondary">
-                      <span className="rounded-lg border border-border px-2 py-1">
-                        ظرفیت: {toFarsiNumber(position.capacity)}
-                      </span>
-                      {position.department && (
-                        <span className="rounded-lg border border-border px-2 py-1">
-                          واحد: {position.department.name}
-                        </span>
-                      )}
-                      {position.positionType && (
-                        <span className="rounded-lg border border-border px-2 py-1">
-                          {positionTypeLabels[position.positionType]}
-                        </span>
-                      )}
-                      {position.isManagerial && position.managementLevel && (
-                        <span className="rounded-lg border border-border px-2 py-1">
-                          سطح مدیریتی:{" "}
-                          {managementLevelLabels[position.managementLevel]}
-                        </span>
-                      )}
-                    </div>
-                    {position.description && (
-                      <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-text-secondary">
-                        {position.description}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 flex-wrap gap-1">
-                    <Button
-                      type="button"
-                      aria-expanded={competencyPositionId === position.id}
-                      aria-controls={`position-competencies-${position.id}`}
-                      onClick={() => {
-                        setCompetencyPositionId((current) =>
-                          current === position.id ? null : position.id,
-                        );
-                        setOperationError("");
-                      }}
-                      className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-text-secondary hover:bg-background"
+              <Fragment key={position.id}>
+                <tr className="border-b border-border last:border-b-0">
+                  <td className={dataTableBodyCellClassName}>
+                    <span className="block truncate" title={position.title}>
+                      {position.title}
+                    </span>
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                        position.status === "ACTIVE"
+                          ? "bg-success/10 text-success"
+                          : "bg-background text-text-secondary"
+                      }`}
                     >
-                      <ListChecks className="size-4" aria-hidden="true" />
-                      شایستگی‌ها
-                    </Button>
+                      {position.status === "ACTIVE" ? "فعال" : "غیرفعال"}
+                    </span>
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    {toFarsiNumber(position.capacity)}
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    {position.department?.name ?? "—"}
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    {position.positionType
+                      ? positionTypeLabels[position.positionType]
+                      : "—"}
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    {position.isManagerial && position.managementLevel
+                      ? managementLevelLabels[position.managementLevel]
+                      : "—"}
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    <span
+                      className="block truncate"
+                      title={position.description ?? ""}
+                    >
+                      {position.description || "—"}
+                    </span>
+                  </td>
+                  <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
+                    <div className={tableActionsClassName}>
+                    {showLegacyCompetencyTools ? (
+                      <Button
+                        type="button"
+                        aria-expanded={competencyPositionId === position.id}
+                        aria-controls={`position-competencies-${position.id}`}
+                        onClick={() => {
+                          setCompetencyPositionId((current) =>
+                            current === position.id ? null : position.id,
+                          );
+                          setOperationError("");
+                        }}
+                        className={rowActionButtonClassName}
+                      >
+                        <ListChecks className="size-4" aria-hidden="true" />
+                        شایستگی‌ها (قدیمی)
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
                       onClick={() => {
                         setOperationError("");
                         setActivePosition(position);
                       }}
-                      className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-text-secondary hover:bg-background"
+                      className={rowActionButtonClassName}
                     >
                       <Pencil className="size-4" aria-hidden="true" />
                       ویرایش
                     </Button>
+                    {position.status === "ACTIVE" ? (
+                      <Button
+                        type="button"
+                        disabled={deactivatingId === position.id}
+                        onClick={() => {
+                          setOperationError("");
+                          setPositionToDeactivate(position);
+                        }}
+                        className={rowActionButtonClassName}
+                      >
+                        غیرفعال
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
                       disabled={deletingId === position.id}
@@ -396,7 +507,7 @@ export function PositionsManagementSection({
                         setOperationError("");
                         setPositionToDelete(position);
                       }}
-                      className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
+                      className={rowActionButtonDangerClassName}
                     >
                       {deletingId === position.id ? (
                         <LoaderCircle
@@ -408,22 +519,33 @@ export function PositionsManagementSection({
                       )}
                       حذف دائمی
                     </Button>
-                  </div>
-                </div>
-                {competencyPositionId === position.id && (
-                  <div id={`position-competencies-${position.id}`}>
-                    <CompetencyRequirementsPanel
-                      companyId={companyId}
-                      resourceType="positions"
-                      resourceId={position.id}
-                      resourceTitle={position.title}
-                      resourceNoun="پست"
-                    />
-                  </div>
-                )}
-              </li>
+                    </div>
+                  </td>
+                </tr>
+                {showLegacyCompetencyTools &&
+                  competencyPositionId === position.id && (
+                    <tr>
+                      <td colSpan={8} className="table-actions-cell px-4 py-4">
+                        <div
+                          id={`position-competencies-${position.id}`}
+                          className="table-content-cell"
+                        >
+                          <CompetencyRequirementsPanel
+                            companyId={companyId}
+                            resourceType="positions"
+                            resourceId={position.id}
+                            resourceTitle={position.title}
+                            resourceNoun="پست"
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+              </Fragment>
             ))}
-          </ul>
+              </tbody>
+            </table>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
             <p className="text-sm text-text-secondary">
@@ -461,6 +583,49 @@ export function PositionsManagementSection({
         </>
       )}
       <Modal
+        isOpen={positionToDeactivate !== null}
+        title="غیرفعال کردن پست سازمانی"
+        description="پست از فهرست فعال خارج می‌شود اما در سیستم باقی می‌ماند."
+        onClose={() => {
+          setPositionToDeactivate(null);
+          setOperationError("");
+        }}
+        closeDisabled={deactivatingId !== null}
+        footer={
+          <>
+            <Button
+              type="button"
+              onClick={() => {
+                setPositionToDeactivate(null);
+                setOperationError("");
+              }}
+              disabled={deactivatingId !== null}
+              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary"
+            >
+              انصراف
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void deactivatePosition()}
+              disabled={!positionToDeactivate || deactivatingId !== null}
+              className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-white"
+            >
+              {deactivatingId !== null ? "در حال ثبت…" : "تأیید غیرفعال"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm leading-6 text-text-secondary">
+          پست «{positionToDeactivate?.title}» غیرفعال شود؟ اگر انتساب کارمند
+          فعال یا وابستگی سازمانی داشته باشد، غیرفعال‌سازی رد می‌شود.
+        </p>
+        {operationError && positionToDeactivate ? (
+          <p className="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+            {operationError}
+          </p>
+        ) : null}
+      </Modal>
+      <Modal
         isOpen={positionToDelete !== null}
         title="حذف دائمی پست سازمانی"
         description="این عملیات قابل بازگشت نیست."
@@ -494,8 +659,10 @@ export function PositionsManagementSection({
         }
       >
         <p className="text-sm leading-6 text-text-secondary">
-          پست «{positionToDelete?.title}» به‌صورت دائمی حذف شود؟ اگر سابقهٔ
-          انتساب یا وابستگی سازمانی داشته باشد، Backend حذف را رد می‌کند.
+          پست «{positionToDelete?.title}» به‌صورت دائمی حذف شود؟ ارتباط‌های
+          تنظیم ساختار (پست–شغل، شایستگی، سلسله‌مراتب پست) در صورت نبود
+          انتساب کارمند خودکار پاک می‌شوند. انتساب کارمند یا «پست مدیر
+          واحد» مانع حذف است؛ در آن صورت از وضعیت غیرفعال استفاده کنید.
         </p>
         {operationError && (
           <p

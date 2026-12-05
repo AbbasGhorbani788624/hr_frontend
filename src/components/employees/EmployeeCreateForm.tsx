@@ -5,6 +5,7 @@ import { LoaderCircle, UserPlus } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { EmployeeFormFields } from "./EmployeeFormFields";
+import { EmployeeOrganizationAssignmentFields } from "./EmployeeOrganizationAssignmentFields";
 import {
   employeeCreateSchema,
   type EmployeeCreateFormValues,
@@ -68,6 +69,12 @@ const emptyValues: EmployeeCreateFormValues = {
     workPhone: "",
     description: "",
   },
+  organizationAssignment: {
+    jobId: "",
+    positionId: "",
+    workDepartmentId: "",
+    startDate: new Date().toISOString().slice(0, 10),
+  },
 };
 
 function optionalValue(value: string) {
@@ -102,7 +109,17 @@ function toRequestBody(values: EmployeeCreateFormValues) {
     description: optionalValue(values.employee.description),
   };
 
-  return { person, user, employee };
+  return {
+    person,
+    user,
+    employee,
+    organizationAssignment: {
+      jobId: values.organizationAssignment.jobId,
+      positionId: values.organizationAssignment.positionId,
+      workDepartmentId: values.organizationAssignment.workDepartmentId,
+      startDate: values.organizationAssignment.startDate,
+    },
+  };
 }
 
 export function EmployeeCreateForm({
@@ -145,14 +162,36 @@ export function EmployeeCreateForm({
     setRequestError("");
   };
 
-  const updateEmployee = (
-    field: keyof EmployeeCreateFormValues["employee"],
+  const updateOrganizationAssignment = (
+    field: keyof EmployeeCreateFormValues["organizationAssignment"],
     value: string,
   ) => {
     setValues((current) => ({
       ...current,
-      employee: { ...current.employee, [field]: value },
+      organizationAssignment: {
+        ...current.organizationAssignment,
+        [field]: value,
+      },
     }));
+    setFieldErrors((current) => ({
+      ...current,
+      [`organizationAssignment.${field}`]: undefined,
+    }));
+    setRequestError("");
+  };
+
+  const updateEmployee = (
+    field: keyof EmployeeCreateFormValues["employee"],
+    value: string,
+  ) => {
+    setValues((current) => {
+      const employee = { ...current.employee, [field]: value };
+      const organizationAssignment = { ...current.organizationAssignment };
+      if (field === "hireDate" && value) {
+        organizationAssignment.startDate = value;
+      }
+      return { ...current, employee, organizationAssignment };
+    });
     setFieldErrors((current) => ({
       ...current,
       [`employee.${field}`]: undefined,
@@ -226,6 +265,12 @@ export function EmployeeCreateForm({
       )}
 
       <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+        <EmployeeOrganizationAssignmentFields
+          companyId={companyId}
+          values={values.organizationAssignment}
+          errors={fieldErrors}
+          onChange={updateOrganizationAssignment}
+        />
         <EmployeeFormFields
           values={values}
           errors={fieldErrors}

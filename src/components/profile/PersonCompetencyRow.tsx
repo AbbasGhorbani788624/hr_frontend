@@ -21,12 +21,14 @@ export function PersonCompetencyRow({
   disabled,
   onChange,
   onRemove,
+  variant = "default",
 }: {
   row: PersonCompetencyDraft;
   rows: PersonCompetencyDraft[];
   availableCompetencies: AvailablePersonCompetency[];
   errors?: FieldErrors;
   disabled: boolean;
+  variant?: "default" | "supplementary";
   onChange: (rowId: string, changes: Partial<PersonCompetencyDraft>) => void;
   onRemove: (rowId: string) => void;
 }) {
@@ -69,7 +71,11 @@ export function PersonCompetencyRow({
     <article className="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-semibold text-text-primary">شایستگی شخصی</h3>
+          <h3 className="font-semibold text-text-primary">
+            {variant === "supplementary"
+              ? "شایستگی تکمیلی خوداظهاری"
+              : "شایستگی شخصی"}
+          </h3>
           {hasFallbackCompetency && (
             <p className="mt-1 text-xs leading-5 text-warning">
               این شایستگی دیگر در فهرست قابل انتخاب نیست؛ برای ذخیره باید آن را
@@ -139,11 +145,12 @@ export function PersonCompetencyRow({
               {errors.competencyId}
             </p>
           )}
-          {selectedCompetency?.expectedLevelTitle && (
+          {variant !== "supplementary" &&
+          selectedCompetency?.expectedLevelTitle ? (
             <p className="mt-1 text-xs leading-5 text-text-secondary">
               سطح مورد انتظار شرکت: {selectedCompetency.expectedLevelTitle}
             </p>
-          )}
+          ) : null}
         </div>
 
         <div>

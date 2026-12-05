@@ -8,16 +8,29 @@ import {
   Plus,
   Power,
   RotateCcw,
-  Search,
   UserPlus,
+  Users,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../lib/api";
 import { Button } from "../components/ui/Button";
+import {
+  dataTableBodyCellClassName,
+  dataTableClassName,
+  dataTableHeadCellClassName,
+  rowActionIconButtonClassName,
+  rowActionIconButtonDangerClassName,
+  rowActionIconButtonSuccessClassName,
+} from "../components/ui/tableStyles";
 import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
 import { toFarsiNumber } from "../utils/TofarsiNumber";
+import { formatPersianDate } from "../utils/persianDate";
+import {
+  DebouncedSearchField,
+  useDebouncedSearch,
+} from "../hooks/useDebouncedSearch";
 
 type CompanyRegion = "IRAN" | "INTERNATIONAL";
 type CompanyRoleCode = "EMPLOYEE" | "COMPANY_ADMIN";
@@ -80,10 +93,42 @@ type CompanyUserFormValues = {
   roleCode: CompanyRoleCode;
 };
 
+type CompanyUserRecord = {
+  employeeId: string;
+  employmentStatus: string;
+  createdAt: string;
+  roleCode: CompanyRoleCode;
+  person: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    phone: string | null;
+  };
+  user: {
+    id: string;
+    username: string;
+    email: string;
+    isActive: boolean;
+    lastLoginAt: string | null;
+  } | null;
+};
+
+type CompanyUsersResponse = {
+  success: true;
+  data: CompanyUserRecord[];
+  pagination: CompaniesResponse["pagination"];
+};
+
+type CompanyUserEditValues = CompanyUserFormValues & {
+  isActive: boolean;
+};
+
 type ModalMode =
   | "create-company"
   | "edit-company"
   | "create-user"
+  | "edit-company-user"
+  | "company-users"
   | "deactivate-company"
   | null;
 
@@ -124,6 +169,14 @@ const createEmptyUserValues = (): CompanyUserFormValues => ({
   phone: "",
   roleCode: "EMPLOYEE",
 });
+
+const createEmptyEditUserValues = (): CompanyUserEditValues => ({
+  ...createEmptyUserValues(),
+  isActive: true,
+});
+
+const roleLabel = (code: CompanyRoleCode) =>
+  code === "COMPANY_ADMIN" ? "ادمین شرکت" : "کاربر عادی";
 
 const nullableCompanyFields: (keyof CompanyFormValues)[] = [
   "subIndustry",
@@ -301,20 +354,24 @@ function CompanyFields({ values, onChange, isCreating }: CompanyFieldsProps) {
           onChange={(value) => onChange("subIndustry", value)}
           maxLength={150}
         />
-        <TextField
-          id="company-country"
-          label="کشور"
-          value={values.country}
-          onChange={(value) => onChange("country", value)}
-          maxLength={100}
-        />
-        <TextField
-          id="company-province"
-          label="استان"
-          value={values.province}
-          onChange={(value) => onChange("province", value)}
-          maxLength={100}
-        />
+        {!isCreating ? (
+          <>
+            <TextField
+              id="company-country"
+              label="کشور"
+              value={values.country}
+              onChange={(value) => onChange("country", value)}
+              maxLength={100}
+            />
+            <TextField
+              id="company-province"
+              label="استان"
+              value={values.province}
+              onChange={(value) => onChange("province", value)}
+              maxLength={100}
+            />
+          </>
+        ) : null}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextAreaField
@@ -386,9 +443,25 @@ export function SuperAdminCompaniesPage() {
   const [companyValues, setCompanyValues] = useState(createEmptyCompanyValues);
   const [adminValues, setAdminValues] = useState(createEmptyAdminValues);
   const [userValues, setUserValues] = useState(createEmptyUserValues);
+  const [editUserValues, setEditUserValues] = useState(createEmptyEditUserValues);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [returnToUsersList, setReturnToUsersList] = useState(false);
+  const [companyUsersPage, setCompanyUsersPage] = useState(1);
+  const {
+    draft: companyUsersSearchDraft,
+    setDraft: setCompanyUsersSearchDraft,
+    query: companyUsersSearch,
+  } = useDebouncedSearch({
+    onQueryChange: () => setCompanyUsersPage(1),
+  });
   const [page, setPage] = useState(1);
-  const [searchDraft, setSearchDraft] = useState("");
-  const [search, setSearch] = useState("");
+  const {
+    draft: searchDraft,
+    setDraft: setSearchDraft,
+    query: search,
+  } = useDebouncedSearch({
+    onQueryChange: () => setPage(1),
+  });
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE" | "ALL">("ACTIVE");
   const [isSaving, setIsSaving] = useState(false);
   const [isChangingStatus, setIsChangingStatus] = useState(false);
@@ -401,6 +474,32 @@ export function SuperAdminCompaniesPage() {
         await api.get<CompaniesResponse>("/admin/companies", {
           params: { page, limit: pageSize, search, status },
         })
+      ).data,
+  });
+
+  const companyUsersQuery = useQuery({
+    queryKey: [
+      "super-admin",
+      "company-users",
+      selectedCompany?.id,
+      companyUsersPage,
+      companyUsersSearch,
+    ],
+    enabled:
+      Boolean(selectedCompany?.id) &&
+      (modalMode === "company-users" || modalMode === "edit-company-user"),
+    queryFn: async () =>
+      (
+        await api.get<CompanyUsersResponse>(
+          `/admin/companies/${encodeURIComponent(selectedCompany!.id)}/users`,
+          {
+            params: {
+              page: companyUsersPage,
+              limit: 10,
+              search: companyUsersSearch,
+            },
+          },
+        )
       ).data,
   });
 
@@ -419,24 +518,52 @@ export function SuperAdminCompaniesPage() {
     setModalMode("edit-company");
   };
 
-  const openCreateUser = (company: CompanyRecord) => {
+  const openCompanyUsers = (company: CompanyRecord) => {
+    setSelectedCompany(company);
+    setCompanyUsersPage(1);
+    setCompanyUsersSearchDraft("");
+    setFormError("");
+    setModalMode("company-users");
+  };
+
+  const openCreateUser = (company: CompanyRecord, afterReturnToList = false) => {
     setSelectedCompany(company);
     setUserValues(createEmptyUserValues());
+    setReturnToUsersList(afterReturnToList);
     setFormError("");
     setModalMode("create-user");
+  };
+
+  const openEditCompanyUser = (row: CompanyUserRecord) => {
+    if (!row.user) return;
+    setEditingUserId(row.user.id);
+    setEditUserValues({
+      firstName: row.person.firstName,
+      lastName: row.person.lastName,
+      username: row.user.username,
+      email: row.user.email,
+      password: "",
+      phone: row.person.phone ?? "",
+      roleCode: row.roleCode,
+      isActive: row.user.isActive,
+    });
+    setFormError("");
+    setModalMode("edit-company-user");
   };
 
   const closeModal = () => {
     if (isSaving || isChangingStatus) return;
     setModalMode(null);
     setSelectedCompany(null);
+    setEditingUserId(null);
+    setReturnToUsersList(false);
     setFormError("");
   };
 
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setPage(1);
-    setSearch(searchDraft.trim());
+  const invalidateCompanyUsers = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: ["super-admin", "company-users", selectedCompany?.id],
+    });
   };
 
   const updateCompanyField = (
@@ -448,7 +575,13 @@ export function SuperAdminCompaniesPage() {
 
   const submitForm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!modalMode || modalMode === "deactivate-company") return;
+    if (
+      !modalMode ||
+      modalMode === "deactivate-company" ||
+      modalMode === "company-users"
+    ) {
+      return;
+    }
     setIsSaving(true);
     setFormError("");
 
@@ -461,6 +594,7 @@ export function SuperAdminCompaniesPage() {
             lastName: adminValues.lastName.trim(),
             username: adminValues.username.trim(),
             email: adminValues.email.trim(),
+            password: adminValues.password,
             ...(adminValues.phone.trim()
               ? { phone: adminValues.phone.trim() }
               : {}),
@@ -494,6 +628,41 @@ export function SuperAdminCompaniesPage() {
           },
         );
         toast.success("کاربر برای شرکت با موفقیت ساخته شد.");
+        await invalidateCompanyUsers();
+        if (returnToUsersList) {
+          setModalMode("company-users");
+          setReturnToUsersList(false);
+          return;
+        }
+      } else if (
+        modalMode === "edit-company-user" &&
+        selectedCompany &&
+        editingUserId
+      ) {
+        await api.patch(
+          `/admin/companies/${encodeURIComponent(selectedCompany.id)}/users/${encodeURIComponent(editingUserId)}`,
+          {
+            person: {
+              firstName: editUserValues.firstName.trim(),
+              lastName: editUserValues.lastName.trim(),
+              phone: editUserValues.phone.trim() || null,
+            },
+            user: {
+              username: editUserValues.username.trim(),
+              email: editUserValues.email.trim(),
+              isActive: editUserValues.isActive,
+              ...(editUserValues.password.trim()
+                ? { password: editUserValues.password }
+                : {}),
+            },
+            roleCode: editUserValues.roleCode,
+          },
+        );
+        toast.success("اطلاعات کاربر به‌روزرسانی شد.");
+        await invalidateCompanyUsers();
+        setEditingUserId(null);
+        setModalMode("company-users");
+        return;
       }
 
       await queryClient.invalidateQueries({
@@ -562,7 +731,11 @@ export function SuperAdminCompaniesPage() {
         ? "ویرایش اطلاعات شرکت"
         : modalMode === "create-user"
           ? "ساخت کاربر برای شرکت"
-          : "غیرفعال‌سازی شرکت";
+          : modalMode === "company-users"
+            ? `کاربران شرکت «${selectedCompany?.name ?? ""}»`
+            : modalMode === "edit-company-user"
+              ? "ویرایش کاربر شرکت"
+              : "غیرفعال‌سازی شرکت";
 
   return (
     <section className="mx-auto max-w-7xl space-y-5 pb-8" dir="rtl">
@@ -588,34 +761,15 @@ export function SuperAdminCompaniesPage() {
 
       <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <form
-            onSubmit={submitSearch}
-            className="flex w-full flex-col gap-2 sm:flex-row md:max-w-xl"
-          >
-            <label htmlFor="company-search" className="sr-only">
-              جست‌وجوی شرکت
-            </label>
-            <div className="relative min-w-0 flex-1">
-              <Search
-                className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-secondary"
-                aria-hidden="true"
-              />
-              <Input
-                id="company-search"
-                value={searchDraft}
-                onChange={(event) => setSearchDraft(event.currentTarget.value)}
-                placeholder="نام شرکت، صنعت یا استان"
-                maxLength={100}
-                className="h-10 w-full rounded-xl border border-border bg-background py-2 pr-9 pl-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-              />
-            </div>
-            <Button
-              type="submit"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-text-primary hover:bg-background"
-            >
-              جست‌وجو
-            </Button>
-          </form>
+          <DebouncedSearchField
+            id="company-search"
+            value={searchDraft}
+            onChange={setSearchDraft}
+            placeholder="نام شرکت، صنعت"
+            aria-label="جست‌وجوی شرکت"
+            maxLength={100}
+            wrapperClassName="min-w-0 w-full flex-1 md:max-w-xl"
+          />
 
           <label className="block space-y-1.5 text-sm font-medium text-text-primary">
             وضعیت شرکت
@@ -657,22 +811,22 @@ export function SuperAdminCompaniesPage() {
         ) : companiesQuery.data?.data.length ? (
           <>
             <div className="mt-5 overflow-x-auto rounded-xl border border-border">
-              <table className="w-full min-w-[760px] border-collapse text-right text-sm">
+              <table className={`min-w-[760px] ${dataTableClassName}`}>
                 <thead className="bg-background text-text-secondary">
                   <tr>
-                    <th scope="col" className="px-4 py-3 font-medium">
+                    <th scope="col" className={dataTableHeadCellClassName}>
                       شرکت
                     </th>
-                    <th scope="col" className="px-4 py-3 font-medium">
+                    <th scope="col" className={dataTableHeadCellClassName}>
                       منطقه
                     </th>
-                    <th scope="col" className="px-4 py-3 font-medium">
+                    <th scope="col" className={dataTableHeadCellClassName}>
                       وضعیت
                     </th>
-                    <th scope="col" className="px-4 py-3 font-medium">
+                    <th scope="col" className={dataTableHeadCellClassName}>
                       تاریخ ایجاد
                     </th>
-                    <th scope="col" className="px-4 py-3 font-medium">
+                    <th scope="col" className={dataTableHeadCellClassName}>
                       عملیات
                     </th>
                   </tr>
@@ -680,8 +834,8 @@ export function SuperAdminCompaniesPage() {
                 <tbody className="divide-y divide-border">
                   {companiesQuery.data.data.map((company) => (
                     <tr key={company.id} className="text-text-primary">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
+                      <td className={dataTableBodyCellClassName}>
+                        <div className="flex items-center justify-center gap-3">
                           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
                             <Building2 className="size-4" aria-hidden="true" />
                           </span>
@@ -698,12 +852,14 @@ export function SuperAdminCompaniesPage() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-text-secondary">
+                      <td
+                        className={`${dataTableBodyCellClassName} text-text-secondary`}
+                      >
                         {company.region === "INTERNATIONAL"
                           ? "بین‌المللی"
                           : "ایران"}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className={dataTableBodyCellClassName}>
                         <span
                           className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
                             company.isActive
@@ -714,31 +870,35 @@ export function SuperAdminCompaniesPage() {
                           {company.isActive ? "فعال" : "غیرفعال"}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-text-secondary">
-                        {toFarsiNumber(
-                          new Intl.DateTimeFormat("fa-IR").format(
-                            new Date(company.createdAt),
-                          ),
-                        )}
+                      <td
+                        className={`${dataTableBodyCellClassName} text-text-secondary`}
+                      >
+                        {formatPersianDate(company.createdAt) || "—"}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1">
+                      <td className={dataTableBodyCellClassName}>
+                        <div className="flex items-center justify-center gap-1">
                           <Button
                             type="button"
                             onClick={() => openEditCompany(company)}
-                            className="inline-flex size-9 items-center justify-center rounded-lg text-text-secondary hover:bg-primary-light hover:text-primary"
+                            className={rowActionIconButtonClassName}
                             aria-label={`ویرایش ${company.name}`}
-                            title="ویرایش شرکت"
                           >
                             <Pencil className="size-4" aria-hidden="true" />
                           </Button>
                           <Button
                             type="button"
+                            onClick={() => openCompanyUsers(company)}
+                            className={rowActionIconButtonClassName}
+                            aria-label={`کاربران ${company.name}`}
+                          >
+                            <Users className="size-4" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
                             onClick={() => openCreateUser(company)}
                             disabled={!company.isActive || isChangingStatus}
-                            className="inline-flex size-9 items-center justify-center rounded-lg text-text-secondary hover:bg-primary-light hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                            className={rowActionIconButtonClassName}
                             aria-label={`ساخت کاربر برای ${company.name}`}
-                            title="ساخت کاربر یا ادمین"
                           >
                             <UserPlus className="size-4" aria-hidden="true" />
                           </Button>
@@ -751,9 +911,8 @@ export function SuperAdminCompaniesPage() {
                                 setModalMode("deactivate-company");
                               }}
                               disabled={isChangingStatus}
-                              className="inline-flex size-9 items-center justify-center rounded-lg text-danger hover:bg-danger/10 disabled:opacity-40"
+                              className={rowActionIconButtonDangerClassName}
                               aria-label={`غیرفعال‌سازی ${company.name}`}
-                              title="غیرفعال‌سازی شرکت"
                             >
                               <Power className="size-4" aria-hidden="true" />
                             </Button>
@@ -762,9 +921,8 @@ export function SuperAdminCompaniesPage() {
                               type="button"
                               onClick={() => void reactivateCompany(company)}
                               disabled={isChangingStatus}
-                              className="inline-flex size-9 items-center justify-center rounded-lg text-success hover:bg-success/10 disabled:opacity-40"
+                              className={rowActionIconButtonSuccessClassName}
                               aria-label={`فعال‌سازی ${company.name}`}
-                              title="فعال‌سازی دوباره"
                             >
                               <RotateCcw
                                 className="size-4"
@@ -834,15 +992,41 @@ export function SuperAdminCompaniesPage() {
             ? "اطلاعات شرکت و ادمین اولیه را وارد کنید."
             : modalMode === "create-user"
               ? `حساب جدید برای شرکت «${selectedCompany?.name ?? ""}» بسازید.`
-              : modalMode === "deactivate-company"
+              : modalMode === "company-users"
+                ? "فهرست کاربران دارای دسترسی به این شرکت"
+                : modalMode === "edit-company-user"
+                  ? "نام، حساب کاربری، نقش و وضعیت ورود را می‌توانید تغییر دهید."
+                  : modalMode === "deactivate-company"
                 ? `شرکت «${selectedCompany?.name ?? ""}» غیرفعال می‌شود، اما اطلاعات و کاربران آن حذف نخواهند شد.`
                 : undefined
         }
         onClose={closeModal}
         closeDisabled={isSaving || isChangingStatus}
-        size="lg"
+        size={modalMode === "company-users" ? "xl" : "lg"}
         footer={
-          modalMode === "deactivate-company" ? (
+          modalMode === "company-users" ? (
+            <>
+              <Button
+                type="button"
+                onClick={closeModal}
+                className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background"
+              >
+                بستن
+              </Button>
+              <Button
+                type="button"
+                onClick={() =>
+                  selectedCompany &&
+                  openCreateUser(selectedCompany, true)
+                }
+                disabled={!selectedCompany?.isActive}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
+              >
+                <UserPlus className="size-4" aria-hidden />
+                افزودن کاربر
+              </Button>
+            </>
+          ) : modalMode === "deactivate-company" ? (
             <>
               <Button
                 type="button"
@@ -889,7 +1073,102 @@ export function SuperAdminCompaniesPage() {
           )
         }
       >
-        {modalMode === "deactivate-company" ? (
+        {modalMode === "company-users" ? (
+          <div className="space-y-4">
+            <DebouncedSearchField
+              label="جست‌وجوی کاربر"
+              value={companyUsersSearchDraft}
+              onChange={setCompanyUsersSearchDraft}
+              placeholder="نام، نام کاربری یا ایمیل"
+              maxLength={100}
+            />
+            {companyUsersQuery.isLoading ? (
+              <div className="flex items-center justify-center gap-2 py-10 text-sm text-text-secondary">
+                <LoaderCircle className="size-5 animate-spin" />
+                در حال دریافت کاربران...
+              </div>
+            ) : companyUsersQuery.isError ? (
+              <p className="text-sm text-danger" role="alert">
+                {getApiErrorMessage(
+                  companyUsersQuery.error,
+                  "دریافت کاربران شرکت انجام نشد.",
+                )}
+              </p>
+            ) : (companyUsersQuery.data?.data.length ?? 0) === 0 ? (
+              <p className="rounded-xl border border-dashed border-border py-8 text-center text-sm text-text-secondary">
+                کاربری برای این شرکت ثبت نشده است.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className={`min-w-[640px] ${dataTableClassName}`}>
+                  <thead className="bg-background text-text-secondary">
+                    <tr>
+                      <th scope="col" className={dataTableHeadCellClassName}>
+                        نام
+                      </th>
+                      <th scope="col" className={dataTableHeadCellClassName}>
+                        حساب کاربری
+                      </th>
+                      <th scope="col" className={dataTableHeadCellClassName}>
+                        نقش
+                      </th>
+                      <th scope="col" className={dataTableHeadCellClassName}>
+                        وضعیت
+                      </th>
+                      <th scope="col" className={dataTableHeadCellClassName}>
+                        عملیات
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {companyUsersQuery.data?.data.map((row) => (
+                      <tr key={row.employeeId}>
+                        <td className={dataTableBodyCellClassName}>
+                          {row.person.firstName} {row.person.lastName}
+                        </td>
+                        <td
+                          className={`${dataTableBodyCellClassName} text-text-secondary`}
+                        >
+                          <div>
+                            <bdi>{row.user?.username}</bdi>
+                          </div>
+                          <div className="text-xs">
+                            <bdi>{row.user?.email}</bdi>
+                          </div>
+                        </td>
+                        <td className={dataTableBodyCellClassName}>
+                          {roleLabel(row.roleCode)}
+                        </td>
+                        <td className={dataTableBodyCellClassName}>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs ${
+                              row.user?.isActive
+                                ? "bg-success/10 text-success"
+                                : "bg-text-secondary/10 text-text-secondary"
+                            }`}
+                          >
+                            {row.user?.isActive ? "فعال" : "غیرفعال"}
+                          </span>
+                        </td>
+                        <td className={dataTableBodyCellClassName}>
+                          <Button
+                            type="button"
+                            onClick={() => openEditCompanyUser(row)}
+                            disabled={!row.user}
+                            className={rowActionIconButtonClassName}
+                            aria-label="ویرایش کاربر"
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : modalMode === "deactivate-company" ? (
           <div className="space-y-3">
             <p className="text-sm leading-6 text-text-secondary">
               کاربران شرکت دیگر به امکانات سازمانی آن دسترسی نخواهند داشت.
@@ -907,7 +1186,111 @@ export function SuperAdminCompaniesPage() {
             onSubmit={(event) => void submitForm(event)}
             className="space-y-5"
           >
-            {modalMode === "create-user" ? (
+            {modalMode === "edit-company-user" ? (
+              <div className="space-y-4">
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-medium text-text-primary">
+                    نقش کاربر
+                  </span>
+                  <select
+                    value={editUserValues.roleCode}
+                    onChange={(event) =>
+                      setEditUserValues((current) => ({
+                        ...current,
+                        roleCode:
+                          event.currentTarget.value === "COMPANY_ADMIN"
+                            ? "COMPANY_ADMIN"
+                            : "EMPLOYEE",
+                      }))
+                    }
+                    className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                  >
+                    <option value="EMPLOYEE">کاربر عادی</option>
+                    <option value="COMPANY_ADMIN">ادمین شرکت</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={editUserValues.isActive}
+                    onChange={(e) =>
+                      setEditUserValues((c) => ({
+                        ...c,
+                        isActive: e.target.checked,
+                      }))
+                    }
+                  />
+                  امکان ورود به سیستم (حساب فعال)
+                </label>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField
+                    id="edit-user-first-name"
+                    label="نام"
+                    value={editUserValues.firstName}
+                    onChange={(value) =>
+                      setEditUserValues((c) => ({ ...c, firstName: value }))
+                    }
+                    required
+                    maxLength={100}
+                  />
+                  <TextField
+                    id="edit-user-last-name"
+                    label="نام خانوادگی"
+                    value={editUserValues.lastName}
+                    onChange={(value) =>
+                      setEditUserValues((c) => ({ ...c, lastName: value }))
+                    }
+                    required
+                    maxLength={100}
+                  />
+                  <TextField
+                    id="edit-user-username"
+                    label="نام کاربری"
+                    value={editUserValues.username}
+                    onChange={(value) =>
+                      setEditUserValues((c) => ({ ...c, username: value }))
+                    }
+                    required
+                    minLength={3}
+                    maxLength={100}
+                    pattern="[A-Za-z0-9._-]+"
+                  />
+                  <TextField
+                    id="edit-user-email"
+                    label="ایمیل"
+                    type="email"
+                    value={editUserValues.email}
+                    onChange={(value) =>
+                      setEditUserValues((c) => ({ ...c, email: value }))
+                    }
+                    required
+                    maxLength={255}
+                  />
+                  <TextField
+                    id="edit-user-password"
+                    label="گذرواژه جدید (اختیاری)"
+                    type="password"
+                    value={editUserValues.password}
+                    onChange={(value) =>
+                      setEditUserValues((c) => ({ ...c, password: value }))
+                    }
+                    minLength={5}
+                    maxLength={20}
+                    autoComplete="new-password"
+                  />
+                  <TextField
+                    id="edit-user-phone"
+                    label="شماره همراه (اختیاری)"
+                    value={editUserValues.phone}
+                    onChange={(value) =>
+                      setEditUserValues((c) => ({ ...c, phone: value }))
+                    }
+                    pattern="09[0-9]{9}"
+                    maxLength={11}
+                  />
+                </div>
+              </div>
+            ) : modalMode === "create-user" ? (
               <div className="space-y-4">
                 <label className="block space-y-1.5">
                   <span className="text-sm font-medium text-text-primary">

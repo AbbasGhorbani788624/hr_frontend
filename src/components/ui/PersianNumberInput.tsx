@@ -31,7 +31,7 @@ export function PersianDigitInput({
         const normalized = decimal
           ? digits.replace(/[٬,]/g, "").replace(/٫/g, ".")
           : digits;
-        onValueChange(normalized);
+        onValueChange(normalized.replace(/[-−]/g, ""));
       }}
     />
   );

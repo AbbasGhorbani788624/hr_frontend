@@ -17,6 +17,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useAuth } from "../../auth/auth-context";
+import { hasEmployeeProfile } from "../../auth/authEmployee";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Modal } from "../ui/Modal";
 import { Button } from "../ui/Button";
@@ -328,13 +329,26 @@ export function DashboardHeader() {
                 icon={Check}
               />
             </div>
-            <Link
-              to={isSuperAdmin ? "/admin/profile" : "/profile"}
-              onClick={() => setIsAccountModalOpen(false)}
-              className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-primary hover:underline"
-            >
-              ویرایش اطلاعات پروفایل
-            </Link>
+            <div className="flex flex-col gap-2">
+              {hasEmployeeProfile(user) ? (
+                <Link
+                  to="/profile"
+                  onClick={() => setIsAccountModalOpen(false)}
+                  className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-primary hover:underline"
+                >
+                  پروفایل من
+                </Link>
+              ) : null}
+              {isSuperAdmin ? (
+                <Link
+                  to="/admin/profile"
+                  onClick={() => setIsAccountModalOpen(false)}
+                  className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-primary hover:underline"
+                >
+                  تنظیمات حساب پلتفرم
+                </Link>
+              ) : null}
+            </div>
 
             <div>
               <h4 className="mb-2 text-sm font-bold text-text-primary">

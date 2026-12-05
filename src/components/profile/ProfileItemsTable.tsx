@@ -14,6 +14,13 @@ import {
 } from "@tanstack/react-table";
 import { createPortal } from "react-dom";
 import { Button } from "../ui/Button";
+import {
+  dataTableBodyCellClassName,
+  dataTableClassName,
+  dataTableHeadCellClassName,
+  rowActionButtonDangerClassName,
+  tableActionsClassName,
+} from "../ui/tableStyles";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 
 const profileTableFeatures = tableFeatures({});
@@ -156,7 +163,7 @@ export function ProfileItemsTable<T extends RowData>({
         id: "actions",
         header: "عملیات",
         cell: ({ row }) => (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={tableActionsClassName}>
             {onSelect && (
               <Button
                 type="button"
@@ -182,7 +189,7 @@ export function ProfileItemsTable<T extends RowData>({
                 type="button"
                 disabled={disabled}
                 onClick={() => onDelete(row.original)}
-                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10"
+                className={`${rowActionButtonDangerClassName} px-3 py-1.5`}
               >
                 حذف
               </Button>
@@ -209,9 +216,17 @@ export function ProfileItemsTable<T extends RowData>({
     getRowId,
   });
 
+  if (data.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-border bg-background/60 px-4 py-6 text-center text-sm text-text-secondary">
+        {emptyMessage ?? "موردی ثبت نشده است."}
+      </p>
+    );
+  }
+
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="w-full min-w-[36rem] border-collapse text-right text-sm">
+      <table className={`min-w-[36rem] ${dataTableClassName}`}>
         <thead className="bg-background text-text-secondary">
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
@@ -219,7 +234,7 @@ export function ProfileItemsTable<T extends RowData>({
                 <th
                   key={header.id}
                   scope="col"
-                  className="whitespace-nowrap border-b border-border px-4 py-3 font-semibold"
+                  className={`whitespace-nowrap border-b border-border ${dataTableHeadCellClassName} font-semibold`}
                 >
                   {header.isPlaceholder ? null : (
                     <table.FlexRender header={header} />
@@ -230,30 +245,26 @@ export function ProfileItemsTable<T extends RowData>({
           ))}
         </thead>
         <tbody>
-          {table.getRowModel().rows.length === 0 ? (
-            <tr>
-              <td
-                colSpan={table.getAllLeafColumns().length}
-                className="px-4 py-6 text-center text-text-secondary"
-              >
-                {emptyMessage}
-              </td>
-            </tr>
-          ) : (
-            table.getRowModel().rows.map((row) => (
+          {table.getRowModel().rows.map((row) => (
               <tr
                 key={row.id}
                 aria-selected={row.id === selectedRowId}
                 className="border-b border-border last:border-b-0"
               >
                 {row.getAllCells().map((cell) => (
-                  <td key={cell.id} className="px-4 py-3 align-top">
+                  <td
+                    key={cell.id}
+                    className={
+                      cell.column.id === "actions"
+                        ? `${dataTableBodyCellClassName} table-actions-cell`
+                        : dataTableBodyCellClassName
+                    }
+                  >
                     <table.FlexRender cell={cell} />
                   </td>
                 ))}
               </tr>
-            ))
-          )}
+            ))}
         </tbody>
       </table>
     </div>

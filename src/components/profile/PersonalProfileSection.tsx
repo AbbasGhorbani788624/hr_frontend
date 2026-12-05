@@ -254,7 +254,10 @@ function PersonBasicProfileForm({
               className={fieldClassName}
               value={toFarsiNumber(values.nationalCode)}
               onChange={(event) =>
-                updateValue("nationalCode", toWesternDigits(event.target.value))
+                updateValue(
+                  "nationalCode",
+                  toWesternDigits(event.target.value).replace(/[-−]/g, ""),
+                )
               }
             />
           </label>
@@ -276,7 +279,10 @@ function PersonBasicProfileForm({
               className={fieldClassName}
               value={toFarsiNumber(values.phone)}
               onChange={(event) =>
-                updateValue("phone", toWesternDigits(event.target.value))
+                updateValue(
+                  "phone",
+                  toWesternDigits(event.target.value).replace(/[-−]/g, ""),
+                )
               }
             />
           </label>
@@ -382,6 +388,17 @@ export function PersonalProfileSection({
 
   return (
     <section className="space-y-5">
+      <header className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+        <p className="text-sm font-semibold text-primary">پروفایل شخص</p>
+        <h2 className="mt-1 text-lg font-bold text-text-primary">
+          اطلاعات و خوداظهاری کارمند
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-text-secondary">
+          سوابق شغلی خارج از شرکت، دستاوردهای عملکردی و خودارزیابی شایستگی اینجا
+          ثبت می‌شود. شغل و پست سازمانی در تب‌های جدا فقط برای مشاهدهٔ انتظارات
+          سازمان است.
+        </p>
+      </header>
       <div
         className="flex flex-wrap gap-2 rounded-2xl border border-border bg-surface p-2"
         role="tablist"
@@ -434,8 +451,10 @@ export function PersonalProfileSection({
       {activeTab === "basic" ? (
         <div id="person-basic-panel" role="tabpanel">
           <PersonBasicProfileForm showEmploymentInfo={showEmploymentInfo} />
-          <div className="mt-5">
+          <div className="mt-5 space-y-5">
             <PersonExperienceSection />
+            <PersonEducationSection />
+            <PersonTrainingSection />
           </div>
         </div>
       ) : null}
@@ -446,10 +465,11 @@ export function PersonalProfileSection({
       ) : null}
       {activeTab === "competencies" ? (
         <div id="person-competencies-panel" role="tabpanel" className="space-y-5">
-           <PersonCompetenciesSection />
-          <PersonEducationSection />
-          <PersonTrainingSection />
-         
+          <PersonCompetenciesSection />
+          <p className="text-sm leading-6 text-text-secondary">
+            مهارت‌ها و تسلط‌ها از بانک شایستگی در خودارزیابی بالا ثبت می‌شوند؛
+            انتظارات رسمی سازمان در تب «جایگاه» و نمای کلی دیده می‌شوند.
+          </p>
         </div>
       ) : null}
     </section>

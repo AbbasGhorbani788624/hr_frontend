@@ -3,7 +3,6 @@ import {
   KeyRound,
   LoaderCircle,
   Plus,
-  Search,
   ShieldCheck,
   UserRound,
   UserRoundPen,
@@ -17,6 +16,24 @@ import { toFarsiNumber } from "../utils/TofarsiNumber";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
+import {
+  DebouncedSearchField,
+  useDebouncedSearch,
+} from "../hooks/useDebouncedSearch";
+import {
+  assignmentTimingLabel,
+  directManagerReasonLabel,
+} from "../components/organization/orgStructureLabels";
+
+type EmployeeOrgContext = {
+  workDepartmentName: string | null;
+  positionTitle: string | null;
+  jobTitle: string | null;
+  directManagerName: string | null;
+  directManagerReason?: string | null;
+  positionAssignmentTiming: string;
+  jobAssignmentTiming: string;
+};
 
 type CompanyEmployee = {
   id: string;
@@ -35,6 +52,7 @@ type CompanyEmployee = {
     isActive: boolean;
     lastLoginAt: string | null;
   } | null;
+  orgContext?: EmployeeOrgContext | null;
 };
 
 type EmployeesResponse = {
@@ -76,14 +94,22 @@ export function UsersPage() {
   const [selectedCompanyId, setSelectedCompanyId] = useState(
     adminCompanies[0]?.companyId ?? "",
   );
-  const [searchDraft, setSearchDraft] = useState("");
-  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const {
+    draft: searchDraft,
+    setDraft: setSearchDraft,
+    query: search,
+  } = useDebouncedSearch({
+    onQueryChange: () => setPage(1),
+  });
   const [credentialTarget, setCredentialTarget] =
     useState<CredentialTarget | null>(null);
   const [credentialValue, setCredentialValue] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [operationError, setOperationError] = useState("");
+  const [filterDepartmentId, setFilterDepartmentId] = useState("");
+  const [filterPositionId, setFilterPositionId] = useState("");
+  const [filterJobId, setFilterJobId] = useState("");
 
   const selectedCompany =
     adminCompanies.find(({ companyId }) => companyId === selectedCompanyId) ??
@@ -91,23 +117,64 @@ export function UsersPage() {
   const companyId = selectedCompany?.companyId ?? "";
   const companyName = selectedCompany?.company?.name ?? "";
 
+  const filterOptionsQuery = useQuery({
+    queryKey: ["company", companyId, "employee-list-filters"],
+    enabled: Boolean(companyId),
+    queryFn: async () => {
+      const [depts, positions, jobs] = await Promise.all([
+        api.get<{
+          success: true;
+          data: { items: { id: string; name: string }[] };
+        }>(`/companies/${encodeURIComponent(companyId)}/departments`, {
+          params: { page: 1, pageSize: 100, status: "ACTIVE" },
+        }),
+        api.get<{ success: true; data: { id: string; title: string }[] }>(
+          "/company/positions",
+          { params: { page: 1, limit: 100, status: "ACTIVE" } },
+        ),
+        api.get<{ success: true; data: { id: string; title: string }[] }>(
+          "/company/jobs",
+          { params: { page: 1, limit: 100, status: "ACTIVE" } },
+        ),
+      ]);
+      return {
+        departments: depts.data.data?.items ?? [],
+        positions: positions.data.data ?? [],
+        jobs: jobs.data.data ?? [],
+      };
+    },
+  });
+
   const employeesQuery = useQuery({
-    queryKey: ["company", companyId, "employees", page, search],
+    queryKey: [
+      "company",
+      companyId,
+      "employees",
+      page,
+      search,
+      filterDepartmentId,
+      filterPositionId,
+      filterJobId,
+    ],
     enabled: Boolean(companyId),
     queryFn: async () =>
       (
         await api.get<EmployeesResponse>(
           `/companies/${encodeURIComponent(companyId)}/employees`,
-          { params: { page, limit: pageSize, search } },
+          {
+            params: {
+              page,
+              limit: pageSize,
+              search,
+              includeOrgContext: true,
+              workDepartmentId: filterDepartmentId || undefined,
+              positionId: filterPositionId || undefined,
+              jobId: filterJobId || undefined,
+            },
+          },
         )
       ).data,
   });
-
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setPage(1);
-    setSearch(searchDraft.trim());
-  };
 
   const openCredentials = (
     employee: CompanyEmployee,
@@ -199,9 +266,9 @@ export function UsersPage() {
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
         <div>
           <p className="text-sm font-semibold text-primary">مدیریت دسترسی</p>
-          <h1 className="mt-1 text-xl font-bold text-text-primary">کاربران</h1>
+          <h1 className="mt-1 text-xl font-bold text-text-primary">کارکنان</h1>
           <p className="mt-2 text-sm leading-6 text-text-secondary">
-            کاربران و اطلاعات ورود اعضای شرکت را مدیریت کنید.
+            فهرست کارکنان، انتساب پست/شغل/واحد کاری و مشاهدهٔ انتظارات تجمیع‌شده.
           </p>
         </div>
         <Link
@@ -242,36 +309,61 @@ export function UsersPage() {
               جست‌وجو در نام، نام کاربری، ایمیل، تلفن و کد پرسنلی
             </p>
           </div>
-          <form
-            className="flex w-full flex-wrap items-end gap-2 sm:w-auto"
-            onSubmit={submitSearch}
+          <DebouncedSearchField
+            label="جست‌وجوی کاربر"
+            value={searchDraft}
+            onChange={setSearchDraft}
+            placeholder="نام، نام کاربری یا ایمیل..."
+            maxLength={100}
+            wrapperClassName="min-w-56 flex-1 sm:w-72"
+          />
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          <select
+            value={filterDepartmentId}
+            onChange={(e) => {
+              setFilterDepartmentId(e.target.value);
+              setPage(1);
+            }}
+            className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
           >
-            <label className="min-w-56 flex-1 text-sm font-medium text-text-primary sm:w-72">
-              جست‌وجوی کاربر
-              <span className="relative mt-2 block">
-                <Search
-                  className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-secondary"
-                  aria-hidden="true"
-                />
-                <Input
-                  value={searchDraft}
-                  onChange={(event) =>
-                    setSearchDraft(event.currentTarget.value)
-                  }
-                  placeholder="نام، نام کاربری یا ایمیل..."
-                  maxLength={100}
-                  className="h-10 w-full rounded-xl border border-border bg-background py-2 pl-3 pr-9 text-sm outline-none focus:border-primary"
-                />
-              </span>
-            </label>
-            <Button
-              type="submit"
-              className="flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-text-primary hover:bg-background"
-            >
-              <Search className="size-4" aria-hidden="true" />
-              جست‌وجو
-            </Button>
-          </form>
+            <option value="">همه واحدهای کاری</option>
+            {(filterOptionsQuery.data?.departments ?? []).map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={filterPositionId}
+            onChange={(e) => {
+              setFilterPositionId(e.target.value);
+              setPage(1);
+            }}
+            className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
+          >
+            <option value="">همه پست‌ها</option>
+            {(filterOptionsQuery.data?.positions ?? []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+          <select
+            value={filterJobId}
+            onChange={(e) => {
+              setFilterJobId(e.target.value);
+              setPage(1);
+            }}
+            className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
+          >
+            <option value="">همه مشاغل</option>
+            {(filterOptionsQuery.data?.jobs ?? []).map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.title}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -328,7 +420,12 @@ export function UsersPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-bold text-text-primary">
-                          {employee.person.firstName} {employee.person.lastName}
+                          <Link
+                            to={`/employees/${encodeURIComponent(employee.id)}`}
+                            className="hover:text-primary hover:underline"
+                          >
+                            {employee.person.firstName} {employee.person.lastName}
+                          </Link>
                         </h3>
                         <span
                           className={`rounded-full px-2.5 py-1 text-xs font-medium ${
@@ -367,10 +464,74 @@ export function UsersPage() {
                             )}
                           </dd>
                         </div>
+                        <div>
+                          <dt className="text-xs text-text-secondary">واحد کاری</dt>
+                          <dd className="mt-0.5 font-medium text-text-primary">
+                            {employee.orgContext?.workDepartmentName ?? (
+                              <span className="text-text-secondary">
+                                {employee.orgContext?.positionAssignmentTiming ===
+                                "ACTIVE"
+                                  ? "واحد کاری مشخص نشده (پیش‌فرض واحد پست)"
+                                  : (assignmentTimingLabel[
+                                      employee.orgContext
+                                        ?.positionAssignmentTiming ?? "NONE"
+                                    ] ?? "بدون انتساب پست")}
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-text-secondary">پست</dt>
+                          <dd className="mt-0.5 font-medium text-text-primary">
+                            {employee.orgContext?.positionTitle ?? (
+                              <span className="text-text-secondary">
+                                {assignmentTimingLabel[
+                                  employee.orgContext?.positionAssignmentTiming ??
+                                    "NONE"
+                                ] ?? "بدون انتساب پست"}
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-text-secondary">شغل</dt>
+                          <dd className="mt-0.5 font-medium text-text-primary">
+                            {employee.orgContext?.jobTitle ?? (
+                              <span className="text-text-secondary">
+                                {assignmentTimingLabel[
+                                  employee.orgContext?.jobAssignmentTiming ??
+                                    "NONE"
+                                ] ?? "بدون انتساب شغل"}
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-text-secondary">
+                            مدیر مستقیم
+                          </dt>
+                          <dd className="mt-0.5 font-medium text-text-primary">
+                            {employee.orgContext?.directManagerName ?? (
+                              <span className="text-text-secondary">
+                                {employee.orgContext?.directManagerReason
+                                  ? (directManagerReasonLabel[
+                                      employee.orgContext.directManagerReason
+                                    ] ?? employee.orgContext.directManagerReason)
+                                  : "بدون انتساب پست فعال"}
+                              </span>
+                            )}
+                          </dd>
+                        </div>
                       </dl>
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
+                    <Link
+                      to={`/employees/${encodeURIComponent(employee.id)}`}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary-light/20 px-3 text-xs font-semibold text-primary hover:bg-primary-light/40"
+                    >
+                      پروفایل و انتساب
+                    </Link>
                     <Button
                       type="button"
                       disabled={!employee.user}

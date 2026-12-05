@@ -84,6 +84,8 @@ export async function prepareForLogout() {
   }
 }
 
+const SELECTED_COMPANY_STORAGE_KEY = "hr.selectedCompanyId";
+
 api.interceptors.request.use((config) => {
   if (!isAuthEndpoint(config.url) && !config.signal) {
     const controller = new AbortController();
@@ -91,6 +93,14 @@ api.interceptors.request.use((config) => {
     request._authAbortController = controller;
     request.signal = controller.signal;
     protectedRequestControllers.add(controller);
+  }
+
+  if (typeof window !== "undefined") {
+    const companyId = window.localStorage.getItem(SELECTED_COMPANY_STORAGE_KEY);
+    if (companyId?.trim()) {
+      config.headers = config.headers ?? {};
+      config.headers["X-Company-Id"] = companyId.trim();
+    }
   }
 
   return config;

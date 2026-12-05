@@ -23,6 +23,8 @@ export type PositionFormValues = {
   managementLevel: ManagementLevel | "";
   capacity: string;
   status: PositionStatus;
+  departmentId: string;
+  parentPositionId: string;
 };
 
 export type PositionPayload = {
@@ -33,6 +35,8 @@ export type PositionPayload = {
   capacity: number;
   isManagerial: boolean;
   status: PositionStatus;
+  departmentId?: string | null;
+  parentPositionId?: string | null;
 };
 
 export type PositionRecord = PositionPayload & {
@@ -84,4 +88,6 @@ export const positionSchema = yup.object({
     .mixed<PositionStatus>()
     .oneOf(["ACTIVE", "INACTIVE"], "وضعیت پست معتبر نیست.")
     .required(),
+  departmentId: yup.string().optional(),
+  parentPositionId: yup.string().optional(),
 });

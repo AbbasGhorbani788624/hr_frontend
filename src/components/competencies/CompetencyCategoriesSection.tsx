@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
-import { Input } from "../ui/Input";
+import {
+  DebouncedSearchField,
+  useDebouncedSearch,
+} from "../../hooks/useDebouncedSearch";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { CompetencyCategoryForm } from "./CompetencyCategoryForm";
 import {
@@ -134,7 +137,8 @@ export function CompetencyCategoriesSection({
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [operationError, setOperationError] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const { draft: searchDraft, setDraft: setSearchDraft, query: searchTerm } =
+    useDebouncedSearch();
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [activeForm, setActiveForm] = useState<ActiveCategoryForm | null>(
     null,
@@ -279,19 +283,12 @@ export function CompetencyCategoriesSection({
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <div className="relative min-w-56 flex-1 sm:max-w-md">
-            <Search
-              className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-secondary"
-              aria-hidden="true"
-            />
-            <Input
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.currentTarget.value)}
-              placeholder="جست‌وجو در دسته‌بندی‌ها..."
-              aria-label="جست‌وجو در دسته‌بندی‌ها"
-              className="h-10 w-full rounded-xl border border-border bg-background py-2 pl-3 pr-9 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-            />
-          </div>
+          <DebouncedSearchField
+            value={searchDraft}
+            onChange={setSearchDraft}
+            placeholder="جست‌وجو در دسته‌بندی‌ها..."
+            aria-label="جست‌وجو در دسته‌بندی‌ها"
+          />
           <span className="text-xs text-text-secondary">
             {searchTerm.trim()
               ? `${visibleCategoryCount} دسته‌بندی در نتایج`

@@ -1,0 +1,195 @@
+import { Eye, LoaderCircle, Pencil, Plus } from "lucide-react";
+import { Button } from "../ui/Button";
+import { formatPersianDateRange } from "../../utils/persianDate";
+import { toFarsiNumber } from "../../utils/TofarsiNumber";
+import {
+  dataTableBodyCellClassName,
+  dataTableClassName,
+  dataTableHeadCellClassName,
+  rowActionIconButtonClassName,
+} from "../ui/tableStyles";
+import { adminGoalStatusFilterOptions, goalStatusLabel } from "./labels";
+import type { GoalDefinition } from "./types";
+
+type PerformanceGoalsGoalsListProps = {
+  title?: string;
+  subtitle?: string;
+  search: string;
+  statusFilter: string;
+  onSearchChange: (q: string) => void;
+  onStatusFilterChange: (s: string) => void;
+  loading: boolean;
+  goals: GoalDefinition[];
+  onViewGoal: (id: string) => void;
+  onEditGoal: (id: string) => void;
+  onCreateGoal: () => void;
+};
+
+export function PerformanceGoalsGoalsList({
+  title,
+  subtitle,
+  search,
+  statusFilter,
+  onSearchChange,
+  onStatusFilterChange,
+  loading,
+  goals,
+  onViewGoal,
+  onEditGoal,
+  onCreateGoal,
+}: PerformanceGoalsGoalsListProps) {
+  return (
+    <div className="space-y-4">
+      {title || subtitle ? (
+        <div>
+          {title ? (
+            <h3 className="text-sm font-bold text-text-primary">{title}</h3>
+          ) : null}
+          {subtitle ? (
+            <p className="mt-0.5 text-xs text-text-secondary">{subtitle}</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="جستجو در عنوان یا KPI…"
+          className="h-10 flex-1 rounded-lg border border-border bg-background px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
+        />
+        <select
+          value={statusFilter}
+          onChange={(e) => onStatusFilterChange(e.target.value)}
+          className="h-10 rounded-lg border border-border bg-background px-3 text-sm sm:min-w-[11rem]"
+        >
+          {adminGoalStatusFilterOptions.map((option) => (
+            <option key={option.value || "all"} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-12">
+          <LoaderCircle className="size-6 animate-spin text-primary" />
+        </div>
+      ) : goals.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border py-12">
+          <p className="text-sm text-text-secondary">
+            هدفی با این فیلترها یافت نشد.
+          </p>
+          <Button
+            type="button"
+            onClick={onCreateGoal}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-4 text-sm text-primary"
+          >
+            <Plus className="size-4" />
+            هدف جدید
+          </Button>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-lg border border-border">
+          <div className="overflow-x-auto">
+            <table className={dataTableClassName}>
+              <thead>
+                <tr className="border-b border-border bg-background/60 text-text-secondary">
+                  <th className={dataTableHeadCellClassName}>عنوان</th>
+                  <th className={dataTableHeadCellClassName}>KPI</th>
+                  <th className={dataTableHeadCellClassName}>مقدار هدف</th>
+                  <th className={dataTableHeadCellClassName}>بازه</th>
+                  <th className={dataTableHeadCellClassName}>وزن ٪</th>
+                  <th className={dataTableHeadCellClassName}>وضعیت</th>
+                  <th className={dataTableHeadCellClassName}>عملیات</th>
+                </tr>
+              </thead>
+              <tbody>
+                {goals.map((goal) => (
+                  <tr
+                    key={goal.id}
+                    className="border-b border-border/50 transition-colors last:border-0 hover:bg-background/40"
+                  >
+                    <td
+                      className={`${dataTableBodyCellClassName} max-w-[12rem] truncate text-right font-medium`}
+                      title={goal.title}
+                    >
+                      {goal.title}
+                    </td>
+                    <td
+                      className={`${dataTableBodyCellClassName} max-w-[8rem] truncate`}
+                      title={goal.kpi ?? undefined}
+                    >
+                      {goal.kpi ?? "—"}
+                    </td>
+                    <td className={dataTableBodyCellClassName}>
+                      {goal.targetValue != null
+                        ? toFarsiNumber(String(goal.targetValue))
+                        : goal.measurementType === "QUALITATIVE"
+                          ? "کیفی"
+                          : "—"}
+                    </td>
+                    <td
+                      className={`${dataTableBodyCellClassName} text-xs whitespace-nowrap`}
+                    >
+                      {goal.validFrom && goal.validTo
+                        ? formatPersianDateRange(goal.validFrom, goal.validTo)
+                        : "—"}
+                    </td>
+                    <td className={dataTableBodyCellClassName}>
+                      {goal.weight != null
+                        ? toFarsiNumber(String(goal.weight))
+                        : "—"}
+                    </td>
+                    <td className={dataTableBodyCellClassName}>
+                      <StatusPill status={goal.status} />
+                    </td>
+                    <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
+                      <span className="table-actions inline-flex gap-1">
+                        <button
+                          type="button"
+                          className={rowActionIconButtonClassName}
+                          aria-label="مشاهده"
+                          onClick={() => onViewGoal(goal.id)}
+                        >
+                          <Eye className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          className={rowActionIconButtonClassName}
+                          aria-label="ویرایش"
+                          onClick={() => onEditGoal(goal.id)}
+                        >
+                          <Pencil className="size-4" />
+                        </button>
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="border-t border-border bg-background/40 px-3 py-2 text-xs text-text-secondary">
+            {toFarsiNumber(String(goals.length))} هدف
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatusPill({ status }: { status: string }) {
+  const isActive = status === "ACTIVE";
+  return (
+    <span
+      className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
+        isActive
+          ? "bg-success/15 text-success"
+          : "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+      }`}
+    >
+      {goalStatusLabel[status] ?? status}
+    </span>
+  );
+}

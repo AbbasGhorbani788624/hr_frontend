@@ -2,11 +2,17 @@ import {
   BriefcaseBusiness,
   Building2,
   ChevronLeft,
+  Layers,
   Network,
   UserRound,
 } from "lucide-react";
 
-export type ProfileSection = "personal" | "job" | "position" | "company";
+export type ProfileSection =
+  | "personal"
+  | "job"
+  | "position"
+  | "organization"
+  | "company";
 
 type ProfileSectionTabsProps = {
   activeSection: ProfileSection;
@@ -43,6 +49,13 @@ const sections: {
     icon: Network,
   },
   {
+    id: "organization",
+    label: "جایگاه",
+    heading: "جایگاه من در سازمان",
+    description: "",
+    icon: Layers,
+  },
+  {
     id: "company",
     label: "شرکت",
     heading: "پروفایل شرکتی",
@@ -52,9 +65,10 @@ const sections: {
 ];
 
 const sectionDescriptions: Record<ProfileSection, string> = {
-  personal: "اطلاعات و ارزیابی فرد",
-  job: "اطلاعات پایه، عملکرد و شایستگی‌های شغلی",
-  position: "اطلاعات پایه، عملکرد و شایستگی‌های پست",
+  personal: "اطلاعات شخصی، سوابق و دستاوردها (قابل ویرایش)",
+  job: "شغل سازمان — فقط مشاهده",
+  position: "پست سازمان — فقط مشاهده",
+  organization: "ساختار، مدیران و زیرمجموعه — فقط مشاهده",
   company: "اطلاعات پایه و راهبردهای شرکت",
 };
 
@@ -92,11 +106,7 @@ export function ProfileSectionTabs({
       </aside>
 
       <div
-        className={`grid gap-2 rounded-2xl border border-border bg-surface p-2 shadow-sm ${
-          visibleSections.length === 3
-            ? "sm:grid-cols-3"
-            : "sm:grid-cols-2 xl:grid-cols-4"
-        }`}
+        className={`grid gap-2 rounded-2xl border border-border bg-surface p-2 shadow-sm sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5`}
         role="tablist"
         aria-label="بخش‌های پروفایل"
       >

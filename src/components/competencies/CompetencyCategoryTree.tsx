@@ -1,5 +1,10 @@
 import { FolderTree, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "../ui/Button";
+import {
+  rowActionButtonClassName,
+  rowActionButtonDangerClassName,
+  rowActionButtonPrimaryClassName,
+} from "../ui/tableStyles";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 
 export type CompetencyCategoryNode = {
@@ -76,7 +81,7 @@ function CategoryNode({
             <Button
               type="button"
               onClick={() => onAddChild(category.id)}
-              className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-primary hover:bg-primary-light"
+              className={rowActionButtonPrimaryClassName}
               aria-label={`افزودن زیرمجموعه برای ${category.name}`}
             >
               <Plus className="size-4" aria-hidden="true" />
@@ -85,7 +90,7 @@ function CategoryNode({
             <Button
               type="button"
               onClick={() => onEdit(category)}
-              className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-text-secondary hover:bg-background"
+              className={rowActionButtonClassName}
               aria-label={`ویرایش ${category.name}`}
             >
               <Pencil className="size-4" aria-hidden="true" />
@@ -100,7 +105,7 @@ function CategoryNode({
                   ? "حذف دائمی دسته‌بندی"
                   : "این دسته‌بندی زیرشاخه یا شایستگی مرتبط دارد"
               }
-              className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-40"
+              className={`${rowActionButtonDangerClassName} disabled:cursor-not-allowed disabled:opacity-40`}
               aria-label={`حذف ${category.name}`}
             >
               <Trash2 className="size-4" aria-hidden="true" />

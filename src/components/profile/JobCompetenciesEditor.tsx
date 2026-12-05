@@ -1,71 +1,65 @@
-import { useState } from "react";
-import { LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { LoaderCircle, Plus, Save } from "lucide-react";
+import * as yup from "yup";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
-import { toFarsiNumber } from "../../utils/TofarsiNumber";
+import { ExpectedCompetencySelfAssessmentRow } from "./ExpectedCompetencySelfAssessmentRow";
+import { PersonCompetencyRow } from "./PersonCompetencyRow";
+import { selfProfileResolutionQueryOptions } from "./profileInsightsQuery";
 import {
-  ProfileItemsTable,
-  type ProfileTableColumn,
-} from "./ProfileItemsTable";
+  buildExpectedSelfAssessmentRows,
+  supplementaryEntries,
+  type ExpectedSelfAssessmentRow,
+} from "./profileExpectedCompetencies";
+import {
+  effectiveCompetenciesForJobCatalog,
+  jobCompetencyEntryToPersonShape,
+  jobCompetencyOptionsToAvailable,
+} from "./jobCompetencyUtils";
+import { personCompetencySchema } from "./personCompetencySchema";
+import { toDraft, toPayload } from "./personCompetencyDraftUtils";
+import type { PersonCompetencyDraft } from "./personCompetencySchema";
 import type {
   JobAssignment,
   JobAssignmentResponse,
-  JobProfileCompetencyOption,
-  JobProfileLevel,
 } from "./jobProfileSchema";
 
-type CompetencyDraft = {
-  rowKey: string;
-  competencyId: string;
-  selfLevelId: string;
-  evidence: string;
-  competencyName: string;
-  fallbackLevel: JobProfileLevel | null;
-};
+const supplementarySchema = personCompetencySchema;
 
-type CompetencyField = "competencyId" | "selfLevelId";
-type CompetencyErrors = Record<
+type RowErrors = Record<
   string,
-  Partial<Record<CompetencyField, string>>
+  Partial<Record<"competencyId" | "selfLevelId" | "evidence", string>>
 >;
-
-const fieldClassName =
-  "mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
-
-const competencyTableColumns: ProfileTableColumn<CompetencyDraft>[] = [
-  { id: "name", header: "شایستگی", render: (row) => row.competencyName },
-  {
-    id: "level",
-    header: "سطح خودارزیابی",
-    render: (row) => row.fallbackLevel?.title ?? "",
-  },
-  { id: "evidence", header: "شواهد", render: (row) => row.evidence },
-];
 
 let nextRowId = 0;
 
-function createRowKey() {
+function createRowId() {
   nextRowId += 1;
-  return `job-competency-${nextRowId}`;
+  return `job-supplementary-${nextRowId}`;
 }
 
-function toDraft(
-  entry: JobAssignment["competencies"]["competencies"][number],
-): CompetencyDraft {
-  return {
-    rowKey: entry.id,
-    competencyId: entry.competencyId,
-    selfLevelId: entry.selfLevelId,
-    evidence: entry.evidence ?? "",
-    competencyName: entry.competencyName,
-    fallbackLevel: {
-      id: entry.selfLevelId,
-      level: entry.selfLevel,
-      title: entry.selfLevelTitle,
-      description: entry.selfLevelDescription,
-    },
-  };
+function SubBlock({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+      <header>
+        <h4 className="text-base font-bold text-text-primary">{title}</h4>
+        {subtitle ? (
+          <p className="mt-1 text-sm leading-6 text-text-secondary">{subtitle}</p>
+        ) : null}
+      </header>
+      {children}
+    </section>
+  );
 }
 
 export function JobCompetenciesEditor({
@@ -75,130 +69,180 @@ export function JobCompetenciesEditor({
   assignment: JobAssignment;
   onUpdated: (assignment: JobAssignment) => void;
 }) {
+  const resolutionQuery = useQuery(selfProfileResolutionQueryOptions());
+
+  const catalogOptions = assignment.job.competencies;
+  const catalogIds = useMemo(
+    () => new Set(catalogOptions.map((item) => item.competencyId)),
+    [catalogOptions],
+  );
+  const availableCompetencies = useMemo(
+    () => jobCompetencyOptionsToAvailable(catalogOptions),
+    [catalogOptions],
+  );
+
+  const savedAsPerson = useMemo(
+    () => assignment.competencies.competencies.map(jobCompetencyEntryToPersonShape),
+    [assignment.competencies.competencies],
+  );
+
+  const effectiveForAssignment = useMemo(() => {
+    return effectiveCompetenciesForJobCatalog(
+      resolutionQuery.data?.competencies ?? [],
+      assignment.jobId,
+      catalogIds,
+    );
+  }, [resolutionQuery.data?.competencies, assignment.jobId, catalogIds]);
+
+  const expectedIds = useMemo(
+    () => new Set(effectiveForAssignment.map((row) => row.data.competencyId)),
+    [effectiveForAssignment],
+  );
+
+  const baselineExpected = useMemo(() => {
+    if (resolutionQuery.isLoading) {
+      return [];
+    }
+    return buildExpectedSelfAssessmentRows(
+      effectiveForAssignment,
+      availableCompetencies,
+      savedAsPerson,
+    );
+  }, [
+    effectiveForAssignment,
+    availableCompetencies,
+    savedAsPerson,
+    resolutionQuery.isLoading,
+  ]);
+
+  const baselineSupplementary = useMemo(
+    () =>
+      supplementaryEntries(savedAsPerson, expectedIds).map((entry) =>
+        toDraft(entry, availableCompetencies),
+      ),
+    [savedAsPerson, expectedIds, availableCompetencies],
+  );
+
   const [description, setDescription] = useState(
     assignment.competencies.description ?? "",
   );
-  const [rows, setRows] = useState<CompetencyDraft[]>(() =>
-    assignment.competencies.competencies.map(toDraft),
-  );
-  const [errors, setErrors] = useState<CompetencyErrors>({});
+  const [expectedDraft, setExpectedDraft] = useState<
+    ExpectedSelfAssessmentRow[] | null
+  >(null);
+  const [supplementaryDraft, setSupplementaryDraft] = useState<
+    PersonCompetencyDraft[] | null
+  >(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const [editingRowKey, setEditingRowKey] = useState<string | null>(null);
+  const [supplementaryErrors, setSupplementaryErrors] = useState<RowErrors>({});
+  const [editingSupplementaryId, setEditingSupplementaryId] = useState<
+    string | null
+  >(null);
 
-  const availableCompetencies = assignment.job.competencies;
-
-  const clearFeedback = () => {
-    setSaveError("");
-  };
-
-  const updateRow = (rowKey: string, changes: Partial<CompetencyDraft>) => {
-    setRows((current) =>
-      current.map((row) =>
-        row.rowKey === rowKey ? { ...row, ...changes } : row,
-      ),
-    );
-    setErrors((current) => ({ ...current, [rowKey]: {} }));
-    clearFeedback();
-  };
-
-  const addRow = () => {
-    const rowKey = createRowKey();
-    setRows((current) => [
-      ...current,
-      {
-        rowKey,
-        competencyId: "",
-        selfLevelId: "",
-        evidence: "",
-        competencyName: "",
-        fallbackLevel: null,
-      },
-    ]);
-    setEditingRowKey(rowKey);
-    clearFeedback();
-  };
-
-  const removeRow = (rowKey: string) => {
-    setRows((current) => current.filter((row) => row.rowKey !== rowKey));
-    setEditingRowKey((current) => current === rowKey ? null : current);
-    setErrors((current) => {
-      const next = { ...current };
-      delete next[rowKey];
-      return next;
-    });
-    clearFeedback();
-  };
-
-  const validateRows = () => {
-    const nextErrors: CompetencyErrors = {};
-    const seenCompetencies = new Set<string>();
-    const availableById = new Map(
-      availableCompetencies.map((item) => [item.competencyId, item]),
-    );
-
-    for (const row of rows) {
-      const rowErrors: Partial<Record<CompetencyField, string>> = {};
-      if (!row.competencyId) {
-        rowErrors.competencyId = "یک شایستگی انتخاب کنید.";
-      } else if (seenCompetencies.has(row.competencyId)) {
-        rowErrors.competencyId = "هر شایستگی را فقط یک‌بار انتخاب کنید.";
-      }
-
-      if (row.competencyId) seenCompetencies.add(row.competencyId);
-
-      const competency = availableById.get(row.competencyId);
-      if (row.competencyId && !competency) {
-        rowErrors.competencyId =
-          "این شایستگی دیگر برای شغل انتخاب‌شده قابل ثبت نیست؛ آن را حذف یا جایگزین کنید.";
-      } else if (
-        competency &&
-        !competency.levels.some((level) => level.id === row.selfLevelId)
-      ) {
-        rowErrors.selfLevelId =
-          "سطح خوداظهاری را از سطح‌های همین شایستگی انتخاب کنید.";
-      }
-
-      if (!row.selfLevelId) {
-        rowErrors.selfLevelId = "سطح فعلی خوداظهاری الزامی است.";
-      }
-
-      if (Object.keys(rowErrors).length > 0) {
-        nextErrors[row.rowKey] = rowErrors;
-      }
+  useEffect(() => {
+    if (resolutionQuery.isFetching) {
+      return;
     }
+    setExpectedDraft(baselineExpected);
+    setSupplementaryDraft(baselineSupplementary);
+  }, [
+    baselineExpected,
+    baselineSupplementary,
+    resolutionQuery.isFetching,
+    assignment.id,
+  ]);
 
-    return nextErrors;
-  };
+  const expectedRows = expectedDraft ?? baselineExpected;
+  const supplementaryRows = supplementaryDraft ?? baselineSupplementary;
+
+  const supplementaryOptions = useMemo(() => {
+    const used = new Set([
+      ...expectedIds,
+      ...supplementaryRows.map((row) => row.competencyId).filter(Boolean),
+    ]);
+    return availableCompetencies.filter((item) => !used.has(item.competencyId));
+  }, [availableCompetencies, expectedIds, supplementaryRows]);
+
+  const clearFeedback = () => setSaveError("");
 
   const handleSave = async () => {
     clearFeedback();
-    const nextErrors = validateRows();
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
-      setEditingRowKey(Object.keys(nextErrors)[0]);
+    setSupplementaryErrors({});
+
+    const nextSupplementaryErrors: RowErrors = {};
+    await Promise.all(
+      supplementaryRows.map(async (row) => {
+        try {
+          await supplementarySchema.validate(row, { abortEarly: false });
+        } catch (error) {
+          if (!(error instanceof yup.ValidationError)) {
+            throw error;
+          }
+          for (const validationError of error.inner) {
+            if (
+              validationError.path !== "competencyId" &&
+              validationError.path !== "selfLevelId" &&
+              validationError.path !== "evidence"
+            ) {
+              continue;
+            }
+            nextSupplementaryErrors[row.rowId] ??= {};
+            nextSupplementaryErrors[row.rowId][validationError.path] ??=
+              validationError.message;
+          }
+        }
+      }),
+    );
+
+    if (Object.keys(nextSupplementaryErrors).length > 0) {
+      setSupplementaryErrors(nextSupplementaryErrors);
+      setEditingSupplementaryId(Object.keys(nextSupplementaryErrors)[0]);
       return;
     }
 
     setIsSaving(true);
     try {
+      const expectedPayload = expectedRows
+        .filter((row) => row.selfLevelId)
+        .map((row) => ({
+          competencyId: row.competencyId,
+          selfLevelId: row.selfLevelId,
+          evidence: row.evidence.trim() || null,
+        }));
+
+      const supplementaryPayload = supplementaryRows.map(toPayload);
+      const competencies = [...expectedPayload, ...supplementaryPayload];
+
       const { data } = await api.patch<JobAssignmentResponse>(
         `/me/profile/person/jobs/${encodeURIComponent(assignment.id)}/profile`,
         {
           competencies: {
             description: description.trim() || null,
-            competencies: rows.map((row) => ({
-              competencyId: row.competencyId,
-              selfLevelId: row.selfLevelId,
-              evidence: row.evidence.trim() || null,
-            })),
+            competencies,
           },
         },
       );
       setDescription(data.data.competencies.description ?? "");
-      setRows(data.data.competencies.competencies.map(toDraft));
       onUpdated(data.data);
-      setEditingRowKey(null);
+      const nextSaved = data.data.competencies.competencies.map(
+        jobCompetencyEntryToPersonShape,
+      );
+      const nextExpectedIds = new Set(
+        effectiveForAssignment.map((row) => row.data.competencyId),
+      );
+      setExpectedDraft(
+        buildExpectedSelfAssessmentRows(
+          effectiveForAssignment,
+          availableCompetencies,
+          nextSaved,
+        ),
+      );
+      setSupplementaryDraft(
+        supplementaryEntries(nextSaved, nextExpectedIds).map((entry) =>
+          toDraft(entry, availableCompetencies),
+        ),
+      );
+      setEditingSupplementaryId(null);
       toast.success("شایستگی‌های این سابقه شغلی ذخیره شدند.");
     } catch (error) {
       setSaveError(
@@ -209,15 +253,24 @@ export function JobCompetenciesEditor({
     }
   };
 
+  if (resolutionQuery.isLoading) {
+    return (
+      <div className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-text-secondary">
+        در حال بارگذاری انتظارات شایستگی…
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
         <h3 className="text-lg font-bold text-text-primary">
-          شایستگی‌های شغل: {assignment.job.title}
+          خودارزیابی شایستگی: {assignment.job.title}
         </h3>
         <p className="mt-1 text-sm leading-6 text-text-secondary">
-          انتخاب‌ها فقط از شایستگی‌های موردنیاز تعریف‌شده برای این شغل انجام
-          می‌شود و به همین سابقه تعلق دارد.
+          شایستگی‌های مورد انتظار از برآیند سطح شغل و شرکت برای همین عنوان شغلی
+          نمایش داده می‌شوند (فقط مواردی که در الزامات این شغل در کاتالوگ ثبت شده‌اند).
+          تکمیلی‌ها فقط از همان فهرست شایستگی‌های شغل انتخاب می‌شوند.
         </p>
         <label className="mt-5 block text-sm font-medium text-text-primary">
           توضیح تکمیلی بخش شغل
@@ -235,211 +288,145 @@ export function JobCompetenciesEditor({
         </label>
       </section>
 
-      {availableCompetencies.length === 0 && (
+      {catalogOptions.length === 0 && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6 text-text-primary">
-          برای این شغل شایستگی موردنیازی در کاتالوگ شرکت تعریف نشده است؛ تا
-          افزودن شایستگی موردنیاز، امکان ثبت شایستگی شغلی وجود ندارد.
+          برای این شغل شایستگی موردنیازی در کاتالوگ تعریف نشده است؛ تا تعریف
+          الزامات شغل، امکان ثبت خودارزیابی شایستگی وجود ندارد.
         </p>
       )}
 
-      <ProfileItemsTable
-        columns={competencyTableColumns}
-        data={rows.filter((row) =>
-          assignment.competencies.competencies.some(
-            (entry) => entry.id === row.rowKey,
-          ),
+      <SubBlock title="شایستگی‌های مورد انتظار (برآیند سازمان)">
+        {expectedRows.length === 0 ? (
+          <p className="text-sm leading-6 text-text-secondary">
+            برای این سابقه، شایستگی مؤثر در برآیند (متناسب با شغل و شرکت) که در
+            کاتالوگ این شغل هم تعریف شده باشد یافت نشد. در صورت نیاز از بخش
+            تکمیلی استفاده کنید یا انتظارات را در بالای پروفایل ببینید.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {expectedRows.map((row) => (
+              <ExpectedCompetencySelfAssessmentRow
+                key={row.competencyId}
+                row={row}
+                disabled={isSaving}
+                expectationHint="از انتظارات شغل و شرکت برای همین عنوان شغلی (سطح خودتان را وارد کنید)"
+                onChange={(changes) => {
+                  setExpectedDraft((current) => {
+                    const base = current ?? expectedRows;
+                    return base.map((item) =>
+                      item.competencyId === row.competencyId
+                        ? { ...item, ...changes }
+                        : item,
+                    );
+                  });
+                  clearFeedback();
+                }}
+              />
+            ))}
+          </div>
         )}
-        disabled={isSaving}
-        emptyMessage="هنوز شایستگی‌ای برای این سابقه ثبت نشده است."
-        getRowId={(row) => row.rowKey}
-        onEdit={(row) => setEditingRowKey(row.rowKey)}
-        onDelete={(row) => removeRow(row.rowKey)}
-      />
-      {rows.length === 0 && (
-        <p className="text-sm leading-6 text-text-secondary">
-          ذخیرهٔ آرایهٔ خالی، شایستگی‌های همین سابقه را پاک می‌کند.
-        </p>
-      )}
-      {rows.map((row, index) => {
-          if (row.rowKey !== editingRowKey) return null;
-          const rowErrors = errors[row.rowKey];
-          const selectedCompetency = availableCompetencies.find(
-            (item) => item.competencyId === row.competencyId,
-          );
-          const selectedByOtherRows = new Set(
-            rows
-              .filter(
-                (otherRow) =>
-                  otherRow.rowKey !== row.rowKey && otherRow.competencyId,
-              )
-              .map((otherRow) => otherRow.competencyId),
-          );
-          const options = availableCompetencies.filter(
-            (item) =>
-              !selectedByOtherRows.has(item.competencyId) ||
-              item.competencyId === row.competencyId,
-          );
-          const levels = selectedCompetency?.levels ?? [];
-          const hasFallbackCompetency =
-            Boolean(row.competencyId) && !selectedCompetency;
-          const hasFallbackLevel =
-            row.fallbackLevel &&
-            !levels.some((level) => level.id === row.fallbackLevel?.id);
+      </SubBlock>
 
-          return (
-            <article
-              key={row.rowKey}
-              className="space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5"
-            >
-              <header className="flex items-center justify-between gap-3">
-                <div>
-                  <h4 className="font-semibold text-text-primary">
-                    شایستگی {toFarsiNumber(index + 1)}
-                  </h4>
-                  {hasFallbackCompetency && (
-                    <p className="mt-1 text-xs leading-5 text-warning">
-                      این شایستگی دیگر در الزامات شغل نیست؛ برای ذخیره، آن را
-                      حذف یا با مورد مجاز جایگزین کنید.
-                    </p>
-                  )}
-                </div>
+      <SubBlock
+        title="شایستگی‌های تکمیلی (اختیاری)"
+        subtitle="از فهرست الزامات همین شغل؛ در برآیند انتظارات مؤثر لحاظ نمی‌شوند."
+      >
+        {supplementaryRows.length === 0 ? (
+          <p className="text-sm text-text-secondary">
+            مورد تکمیلی ثبت نشده — در صورت نیاز اضافه کنید.
+          </p>
+        ) : null}
+        <div className="space-y-4">
+          {supplementaryRows.map((row) =>
+            row.rowId === editingSupplementaryId ? (
+              <PersonCompetencyRow
+                key={row.rowId}
+                row={row}
+                rows={supplementaryRows}
+                availableCompetencies={availableCompetencies.filter(
+                  (item) =>
+                    !expectedIds.has(item.competencyId) ||
+                    item.competencyId === row.competencyId,
+                )}
+                errors={supplementaryErrors[row.rowId]}
+                disabled={isSaving}
+                variant="supplementary"
+                onChange={(rowId, changes) => {
+                  setSupplementaryDraft((current) => {
+                    const base = current ?? supplementaryRows;
+                    return base.map((item) =>
+                      item.rowId === rowId ? { ...item, ...changes } : item,
+                    );
+                  });
+                  clearFeedback();
+                }}
+                onRemove={(rowId) => {
+                  setSupplementaryDraft((current) => {
+                    const base = current ?? supplementaryRows;
+                    return base.filter((item) => item.rowId !== rowId);
+                  });
+                  setEditingSupplementaryId((current) =>
+                    current === rowId ? null : current,
+                  );
+                }}
+              />
+            ) : (
+              <div
+                key={row.rowId}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 py-3"
+              >
+                <span className="text-sm font-medium text-text-primary">
+                  {row.competencyName || "شایستگی تکمیلی"}
+                </span>
                 <Button
                   type="button"
                   disabled={isSaving}
-                  onClick={() => removeRow(row.rowKey)}
-                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/10 disabled:opacity-60"
+                  onClick={() => setEditingSupplementaryId(row.rowId)}
+                  className="text-sm font-semibold text-primary hover:underline disabled:opacity-60"
                 >
-                  <Trash2 aria-hidden="true" className="size-4" />
-                  حذف
+                  ویرایش
                 </Button>
-              </header>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="text-sm font-medium text-text-primary">
-                  شایستگی مرتبط با شغل *
-                  <select
-                    value={row.competencyId}
-                    onChange={(event) => {
-                      const competencyId = event.currentTarget.value;
-                      const option = availableCompetencies.find(
-                        (item) => item.competencyId === competencyId,
-                      );
-                      updateRow(row.rowKey, {
-                        competencyId,
-                        selfLevelId: "",
-                        competencyName: option?.name ?? "",
-                        fallbackLevel: null,
-                      });
-                    }}
-                    disabled={isSaving}
-                    aria-invalid={Boolean(rowErrors?.competencyId)}
-                    className={`${fieldClassName} ${
-                      rowErrors?.competencyId ? "border-danger" : ""
-                    }`}
-                  >
-                    <option value="">انتخاب شایستگی</option>
-                    {hasFallbackCompetency && (
-                      <option value={row.competencyId}>
-                        {row.competencyName || "شایستگی ناموجود"}
-                      </option>
-                    )}
-                    {options.map((option: JobProfileCompetencyOption) => (
-                      <option key={option.competencyId} value={option.competencyId}>
-                        {option.name}
-                      </option>
-                    ))}
-                  </select>
-                  {rowErrors?.competencyId && (
-                    <span className="mt-1 block text-xs text-danger" role="alert">
-                      {rowErrors.competencyId}
-                    </span>
-                  )}
-                  {selectedCompetency && (
-                    <span className="mt-1 block text-xs text-text-secondary">
-                      سطح مورد انتظار شغل: {selectedCompetency.requiredLevel.title}
-                    </span>
-                  )}
-                </label>
-
-                <label className="text-sm font-medium text-text-primary">
-                  سطح فعلی خوداظهاری *
-                  <select
-                    value={row.selfLevelId}
-                    onChange={(event) => {
-                      const selfLevelId = event.currentTarget.value;
-                      const level = levels.find(
-                        (item) => item.id === selfLevelId,
-                      );
-                      updateRow(row.rowKey, {
-                        selfLevelId,
-                        fallbackLevel: level ?? null,
-                      });
-                    }}
-                    disabled={isSaving || !row.competencyId}
-                    aria-invalid={Boolean(rowErrors?.selfLevelId)}
-                    className={`${fieldClassName} ${
-                      rowErrors?.selfLevelId ? "border-danger" : ""
-                    }`}
-                  >
-                    <option value="">انتخاب سطح</option>
-                    {hasFallbackLevel && row.fallbackLevel && (
-                      <option value={row.fallbackLevel.id}>
-                        سطح {toFarsiNumber(row.fallbackLevel.level)} —{" "}
-                        {row.fallbackLevel.title} (دیگر قابل انتخاب نیست)
-                      </option>
-                    )}
-                    {levels.map((level) => (
-                      <option key={level.id} value={level.id}>
-                        سطح {toFarsiNumber(level.level)} — {level.title}
-                      </option>
-                    ))}
-                  </select>
-                  {rowErrors?.selfLevelId && (
-                    <span className="mt-1 block text-xs text-danger" role="alert">
-                      {rowErrors.selfLevelId}
-                    </span>
-                  )}
-                </label>
-
-                <label className="text-sm font-medium text-text-primary sm:col-span-2">
-                  شواهد و نمونه تجربه
-                  <textarea
-                    maxLength={10000}
-                    rows={3}
-                    value={row.evidence}
-                    onChange={(event) =>
-                      updateRow(row.rowKey, {
-                        evidence: event.currentTarget.value,
-                      })
-                    }
-                    disabled={isSaving}
-                    className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60"
-                  />
-                </label>
               </div>
-            </article>
-          );
-      })}
+            ),
+          )}
+        </div>
+        <Button
+          type="button"
+          disabled={isSaving || supplementaryOptions.length === 0}
+          onClick={() => {
+            const rowId = createRowId();
+            setSupplementaryDraft((current) => [
+              ...(current ?? supplementaryRows),
+              {
+                rowId,
+                competencyId: "",
+                selfLevelId: "",
+                evidence: "",
+                selectedCompetency: null,
+                competencyName: "",
+                fallbackLevel: null,
+              },
+            ]);
+            setEditingSupplementaryId(rowId);
+            clearFeedback();
+          }}
+          className="inline-flex items-center gap-2 rounded-xl border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary-light/60 disabled:opacity-60"
+        >
+          <Plus aria-hidden="true" className="size-4" />
+          افزودن شایستگی تکمیلی
+        </Button>
+      </SubBlock>
 
-      <Button
-        type="button"
-        disabled={isSaving || availableCompetencies.length === 0}
-        onClick={addRow}
-        className="inline-flex items-center gap-2 rounded-xl border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary-light/60 disabled:opacity-60"
-      >
-        <Plus aria-hidden="true" className="size-4" />
-        افزودن شایستگی
-      </Button>
-
-      {saveError && (
+      {saveError ? (
         <p className="text-sm leading-6 text-danger" role="alert">
           {saveError}
         </p>
-      )}
+      ) : null}
+
       <div className="flex justify-end">
         <Button
           type="button"
-          disabled={isSaving}
+          disabled={isSaving || catalogOptions.length === 0}
           onClick={() => void handleSave()}
           className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
         >

@@ -211,7 +211,8 @@ function measureExperiencesCompletion(
   experiences: readonly PersonExperience[],
   minimumRows = 1,
 ): CompletionMeasure {
-  const totalRows = Math.max(experiences.length, minimumRows);
+  const _rowBaseline = Math.max(experiences.length, minimumRows);
+  void _rowBaseline;
   let filled = 0;
   let total = 0;
 
@@ -727,7 +728,7 @@ export function ProfileCompletionDashboard({
       />
       <ProfileProgressGroup
         title="شغل"
-        description="اطلاعات شغل و عملکرد مرتبط با شغل"
+        description="مشاهده شغل و انتظارات سازمان (فقط خواندنی)"
         icon={BriefcaseBusiness}
         palette="blue"
         progress={jobProgress}
@@ -737,7 +738,7 @@ export function ProfileCompletionDashboard({
       />
       <ProfileProgressGroup
         title="پست"
-        description="اطلاعات پست سازمانی و عملکرد در پست"
+        description="مشاهده پست و انتظارات سازمان (فقط خواندنی)"
         icon={Network}
         palette="violet"
         progress={positionProgress}

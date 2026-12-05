@@ -3,6 +3,10 @@ import { toast } from "sonner";
 import { LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
+import {
+  rowActionButtonClassName,
+  rowActionButtonDangerClassName,
+} from "../ui/tableStyles";
 import { Modal } from "../ui/Modal";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { CompetencyLevelForm } from "./CompetencyLevelForm";
@@ -299,7 +303,7 @@ export function CompetencyLevelsPanel({
                   <Button
                     type="button"
                     onClick={() => startEdit(level)}
-                    className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-text-secondary hover:bg-background"
+                    className={rowActionButtonClassName}
                   >
                     <Pencil className="size-4" aria-hidden="true" />
                     ویرایش
@@ -311,7 +315,7 @@ export function CompetencyLevelsPanel({
                       setOperationError("");
                       setLevelToDelete(level);
                     }}
-                    className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
+                    className={rowActionButtonDangerClassName}
                   >
                     {deletingId === level.id ? (
                       <LoaderCircle

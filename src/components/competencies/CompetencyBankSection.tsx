@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   ChevronLeft,
@@ -6,18 +6,33 @@ import {
   LoaderCircle,
   Pencil,
   Plus,
-  Search,
-  SlidersHorizontal,
   Layers3,
   Trash2,
 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
-import { Input } from "../ui/Input";
+import {
+  dataTableBodyCellClassName,
+  dataTableClassName,
+  dataTableHeadCellClassName,
+  rowActionButtonClassName,
+  rowActionButtonDangerClassName,
+  rowActionButtonPrimaryClassName,
+  tableActionsClassName,
+} from "../ui/tableStyles";
 import { Modal } from "../ui/Modal";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { CompetencyForm } from "./CompetencyForm";
+import {
+  DebouncedSearchField,
+  useDebouncedSearch,
+} from "../../hooks/useDebouncedSearch";
 import { CompetencyLevelsPanel } from "./CompetencyLevelsPanel";
+import { CompetencyDeleteDependenciesModal } from "./CompetencyDeleteDependenciesModal";
+import {
+  impactFromDeleteError,
+  type CompetencyDeleteImpact,
+} from "./competencyDeleteImpact";
 import type { CategoryParentOption } from "./CompetencyCategoryTree";
 import type {
   CompetencyFormValues,
@@ -170,8 +185,16 @@ export function CompetencyBankSection({
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [operationError, setOperationError] = useState("");
-  const [searchDraft, setSearchDraft] = useState("");
-  const [search, setSearch] = useState("");
+  const {
+    draft: searchDraft,
+    setDraft: setSearchDraft,
+    query: search,
+  } = useDebouncedSearch({
+    onQueryChange: () => {
+      setPage(1);
+      setIsLoading(true);
+    },
+  });
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [page, setPage] = useState(1);
   const [pagination, setPagination] =
@@ -184,6 +207,13 @@ export function CompetencyBankSection({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [competencyToDelete, setCompetencyToDelete] =
     useState<Competency | null>(null);
+  const [deleteImpact, setDeleteImpact] = useState<CompetencyDeleteImpact | null>(
+    null,
+  );
+  const [impactModalOpen, setImpactModalOpen] = useState(false);
+  const [impactLoading, setImpactLoading] = useState(false);
+  const [impactLoadError, setImpactLoadError] = useState("");
+  const [checkingDependencies, setCheckingDependencies] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -268,19 +298,6 @@ export function CompetencyBankSection({
   const categoriesAreLoading =
     isLoadingCategories || loadedCategoryRevision !== categoryRevision;
 
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const nextSearch = searchDraft.trim();
-    if (nextSearch === search && page === 1) {
-      refreshList();
-      return;
-    }
-
-    setPage(1);
-    setSearch(nextSearch);
-    setIsLoading(true);
-  };
-
   const saveCompetency = async (payload: CompetencyPayload) => {
     if (activeForm?.mode === "edit") {
       await api.patch<CompetencyResponse>(
@@ -302,12 +319,27 @@ export function CompetencyBankSection({
     refreshList();
   };
 
-  const deleteCompetency = async () => {
-    if (!competencyToDelete) {
-      return;
-    }
+  const resetDeleteFlow = () => {
+    setCompetencyToDelete(null);
+    setDeleteImpact(null);
+    setImpactModalOpen(false);
+    setImpactLoading(false);
+    setImpactLoadError("");
+    setCheckingDependencies(false);
+    setOperationError("");
+  };
 
-    const competency = competencyToDelete;
+  const impactEndpoint = (competencyId: string) =>
+    `${competencyEndpoint(companyId)}/${encodeURIComponent(competencyId)}/delete-impact`;
+
+  const fetchDeleteImpact = async (competencyId: string) => {
+    const { data } = await api.get<{ success: true; data: CompetencyDeleteImpact }>(
+      impactEndpoint(competencyId),
+    );
+    return data.data;
+  };
+
+  const performPermanentDelete = async (competency: Competency) => {
     setDeletingId(competency.id);
     setOperationError("");
     try {
@@ -315,14 +347,66 @@ export function CompetencyBankSection({
         `${competencyEndpoint(companyId)}/${encodeURIComponent(competency.id)}`,
       );
       toast.success("شایستگی به‌صورت دائمی حذف شد.");
-      setCompetencyToDelete(null);
+      resetDeleteFlow();
       refreshList();
     } catch (error) {
-      setOperationError(
-        getApiErrorMessage(error, "حذف شایستگی انجام نشد."),
-      );
+      const impact = impactFromDeleteError(error);
+      if (impact) {
+        setDeleteImpact({
+          ...impact,
+          competencyId: competency.id,
+          competencyName: competency.name,
+        });
+        setImpactModalOpen(true);
+        setImpactLoadError("");
+      } else {
+        setOperationError(
+          getApiErrorMessage(error, "حذف شایستگی انجام نشد."),
+        );
+      }
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const beginDeleteAfterConfirm = async () => {
+    if (!competencyToDelete) return;
+
+    const competency = competencyToDelete;
+    setCheckingDependencies(true);
+    setOperationError("");
+    setImpactLoadError("");
+    try {
+      const impact = await fetchDeleteImpact(competency.id);
+      setDeleteImpact(impact);
+      if (impact.canDelete) {
+        await performPermanentDelete(competency);
+        return;
+      }
+      setImpactModalOpen(true);
+    } catch (error) {
+      setOperationError(
+        getApiErrorMessage(error, "بررسی وابستگی‌های شایستگی انجام نشد."),
+      );
+    } finally {
+      setCheckingDependencies(false);
+    }
+  };
+
+  const recheckDeleteImpact = async () => {
+    if (!competencyToDelete) return;
+
+    setImpactLoading(true);
+    setImpactLoadError("");
+    try {
+      const impact = await fetchDeleteImpact(competencyToDelete.id);
+      setDeleteImpact(impact);
+    } catch (error) {
+      setImpactLoadError(
+        getApiErrorMessage(error, "به‌روزرسانی گزارش وابستگی انجام نشد."),
+      );
+    } finally {
+      setImpactLoading(false);
     }
   };
 
@@ -364,29 +448,14 @@ export function CompetencyBankSection({
           </Button>
         </div>
 
-        <form
-          className="mt-5 flex flex-wrap items-end gap-3"
-          onSubmit={submitSearch}
-        >
-          <div className="relative min-w-56 flex-1 sm:max-w-md">
-            <label
-              htmlFor="competency-search"
-              className="mb-2 block text-sm font-medium text-text-primary"
-            >
-              جست‌وجو
-            </label>
-            <Search
-              className="pointer-events-none absolute right-3 top-[2.65rem] size-4 text-text-secondary"
-              aria-hidden="true"
-            />
-            <Input
-              id="competency-search"
-              value={searchDraft}
-              onChange={(event) => setSearchDraft(event.currentTarget.value)}
-              placeholder="نام یا کد شایستگی..."
-              className="h-10 w-full rounded-xl border border-border bg-background py-2 pl-3 pr-9 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-            />
-          </div>
+        <div className="mt-5 flex flex-wrap items-end gap-3">
+          <DebouncedSearchField
+            id="competency-search"
+            label="جست‌وجو"
+            value={searchDraft}
+            onChange={setSearchDraft}
+            placeholder="نام یا کد شایستگی..."
+          />
           <div className="min-w-44">
             <label
               htmlFor="competency-status-filter"
@@ -412,14 +481,7 @@ export function CompetencyBankSection({
               <option value="INACTIVE">غیرفعال</option>
             </select>
           </div>
-          <Button
-            type="submit"
-            className="flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-text-primary hover:bg-background"
-          >
-            <SlidersHorizontal className="size-4" aria-hidden="true" />
-            اعمال جست‌وجو
-          </Button>
-        </form>
+        </div>
       </div>
 
       {operationError && (
@@ -471,62 +533,69 @@ export function CompetencyBankSection({
         </div>
       ) : (
         <>
-          <ul className="space-y-3">
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className={`min-w-[72rem] ${dataTableClassName}`}>
+              <thead className="border-b border-border bg-background text-xs text-text-secondary">
+                <tr>
+                  <th className={dataTableHeadCellClassName}>نام شایستگی</th>
+                  <th className={dataTableHeadCellClassName}>وضعیت</th>
+                  <th className={dataTableHeadCellClassName}>دسته</th>
+                  <th className={dataTableHeadCellClassName}>نوع</th>
+                  <th className={dataTableHeadCellClassName}>روش سنجش</th>
+                  <th className={dataTableHeadCellClassName}>سطح‌ها</th>
+                  <th className={dataTableHeadCellClassName}>توضیحات</th>
+                  <th className={dataTableHeadCellClassName}>عملیات</th>
+                </tr>
+              </thead>
+              <tbody>
             {competencies.map((competency) => (
-              <li
-                key={competency.id}
-                className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="break-words text-base font-bold text-text-primary">
+              <Fragment key={competency.id}>
+                <tr className="border-b border-border last:border-b-0">
+                  <td className={dataTableBodyCellClassName}>
+                    <span className="block truncate" title={competency.name}>
                         {competency.name}
-                      </h3>
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                          competency.status === "ACTIVE"
-                            ? "bg-success/10 text-success"
-                            : "bg-background text-text-secondary"
-                        }`}
-                      >
-                        {competency.status === "ACTIVE" ? "فعال" : "غیرفعال"}
-                      </span>
-                      {competency.code && (
-                        <span className="rounded-full bg-background px-2.5 py-1 text-xs text-text-secondary">
-                          کد: <bdi>{toFarsiNumber(competency.code)}</bdi>
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-2 text-xs text-text-secondary">
-                      {competency.categoryId && (
-                        <span className="rounded-lg border border-border px-2 py-1">
-                          دسته:{" "}
-                          {categoriesById.get(competency.categoryId) ??
-                            "دسته‌بندی ثبت‌شده"}
-                        </span>
-                      )}
-                      {competency.competencyType && (
-                        <span className="rounded-lg border border-border px-2 py-1">
-                          {typeLabels[competency.competencyType]}
-                        </span>
-                      )}
-                      {competency.measurementMethod && (
-                        <span className="rounded-lg border border-border px-2 py-1">
-                          سنجش: {measurementLabels[competency.measurementMethod]}
-                        </span>
-                      )}
-                      <span className="rounded-lg border border-border px-2 py-1">
-                        {toFarsiNumber(competency._count.levels)} سطح
-                      </span>
-                    </div>
-                    {competency.description && (
-                      <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-text-secondary">
-                        {competency.description}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1">
+                    </span>
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                        competency.status === "ACTIVE"
+                          ? "bg-success/10 text-success"
+                          : "bg-background text-text-secondary"
+                      }`}
+                    >
+                      {competency.status === "ACTIVE" ? "فعال" : "غیرفعال"}
+                    </span>
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    {competency.categoryId
+                      ? categoriesById.get(competency.categoryId) ??
+                        "دسته‌بندی ثبت‌شده"
+                      : "—"}
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    {competency.competencyType
+                      ? typeLabels[competency.competencyType]
+                      : "—"}
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    {competency.measurementMethod
+                      ? measurementLabels[competency.measurementMethod]
+                      : "—"}
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    {toFarsiNumber(competency._count.levels)}
+                  </td>
+                  <td className={dataTableBodyCellClassName}>
+                    <span
+                      className="block truncate"
+                      title={competency.description ?? ""}
+                    >
+                      {competency.description || "—"}
+                    </span>
+                  </td>
+                  <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
+                    <div className={tableActionsClassName}>
                     <Button
                       type="button"
                       onClick={() =>
@@ -534,7 +603,7 @@ export function CompetencyBankSection({
                           current === competency.id ? null : competency.id,
                         )
                       }
-                      className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-primary hover:bg-primary-light"
+                      className={rowActionButtonPrimaryClassName}
                     >
                       <Layers3 className="size-4" aria-hidden="true" />
                       سطح‌ها
@@ -542,7 +611,7 @@ export function CompetencyBankSection({
                     <Button
                       type="button"
                       onClick={() => startEdit(competency)}
-                      className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-text-secondary hover:bg-background"
+                      className={rowActionButtonClassName}
                     >
                       <Pencil className="size-4" aria-hidden="true" />
                       ویرایش
@@ -554,7 +623,7 @@ export function CompetencyBankSection({
                         setOperationError("");
                         setCompetencyToDelete(competency);
                       }}
-                      className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
+                      className={rowActionButtonDangerClassName}
                     >
                       {deletingId === competency.id ? (
                         <LoaderCircle
@@ -566,19 +635,27 @@ export function CompetencyBankSection({
                       )}
                       حذف دائمی
                     </Button>
-                  </div>
-                </div>
-
+                    </div>
+                  </td>
+                </tr>
                 {expandedLevelsId === competency.id && (
-                  <CompetencyLevelsPanel
-                    key={competency.id}
-                    competencyId={competency.id}
-                    competencyName={competency.name}
-                  />
+                  <tr>
+                    <td colSpan={8} className="table-actions-cell px-4 py-4">
+                      <div className="table-content-cell">
+                        <CompetencyLevelsPanel
+                          key={competency.id}
+                          competencyId={competency.id}
+                          competencyName={competency.name}
+                        />
+                      </div>
+                    </td>
+                  </tr>
                 )}
-              </li>
+              </Fragment>
             ))}
-          </ul>
+              </tbody>
+            </table>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
             <p className="text-sm text-text-secondary">
@@ -615,42 +692,44 @@ export function CompetencyBankSection({
         </>
       )}
       <Modal
-        isOpen={competencyToDelete !== null}
+        isOpen={competencyToDelete !== null && !impactModalOpen}
         title="حذف دائمی شایستگی"
         description="این عملیات قابل بازگشت نیست."
-        onClose={() => {
-          setCompetencyToDelete(null);
-          setOperationError("");
-        }}
-        closeDisabled={deletingId !== null}
+        onClose={resetDeleteFlow}
+        closeDisabled={checkingDependencies || deletingId !== null}
         footer={
           <>
             <Button
               type="button"
-              onClick={() => {
-                setCompetencyToDelete(null);
-                setOperationError("");
-              }}
-              disabled={deletingId !== null}
+              onClick={resetDeleteFlow}
+              disabled={checkingDependencies || deletingId !== null}
               className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
             >
               انصراف
             </Button>
             <Button
               type="button"
-              onClick={() => void deleteCompetency()}
-              disabled={!competencyToDelete || deletingId !== null}
+              onClick={() => void beginDeleteAfterConfirm()}
+              disabled={
+                !competencyToDelete ||
+                checkingDependencies ||
+                deletingId !== null
+              }
               className="h-10 rounded-xl bg-danger px-4 text-sm font-semibold text-white hover:bg-danger/90 disabled:opacity-50"
             >
-              {deletingId !== null ? "در حال حذف..." : "حذف دائمی"}
+              {checkingDependencies
+                ? "در حال بررسی..."
+                : deletingId !== null
+                  ? "در حال حذف..."
+                  : "ادامه و بررسی وابستگی‌ها"}
             </Button>
           </>
         }
       >
         <p className="text-sm leading-6 text-text-secondary">
           شایستگی «{competencyToDelete?.name}» و سطح‌های وابسته به آن برای همیشه
-          حذف شوند؟ اگر در سابقه، ارزیابی، پروفایل یا شغل/پست استفاده شده باشد،
-          Backend حذف را رد می‌کند.
+          حذف شوند؟ ابتدا وابستگی‌ها در سیستم بررسی می‌شود. غیرفعال‌سازی شایستگی
+          جدا از حذف دائمی است و تاریخچه ارزیابی‌ها را حفظ می‌کند.
         </p>
         {operationError && (
           <p
@@ -661,6 +740,22 @@ export function CompetencyBankSection({
           </p>
         )}
       </Modal>
+
+      <CompetencyDeleteDependenciesModal
+        isOpen={impactModalOpen && competencyToDelete !== null}
+        competencyName={competencyToDelete?.name ?? ""}
+        impact={deleteImpact}
+        isLoading={impactLoading}
+        loadError={impactLoadError}
+        isDeleting={deletingId === competencyToDelete?.id}
+        onClose={resetDeleteFlow}
+        onRecheck={() => void recheckDeleteImpact()}
+        onConfirmDelete={() => {
+          if (competencyToDelete) {
+            void performPermanentDelete(competencyToDelete);
+          }
+        }}
+      />
     </section>
   );
 }

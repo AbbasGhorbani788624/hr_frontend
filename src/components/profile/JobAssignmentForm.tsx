@@ -141,9 +141,6 @@ export function JobAssignmentForm({
             <p className="text-xs font-medium text-text-secondary">عنوان شغل</p>
             <p className="mt-2 text-sm font-semibold text-text-primary">
               {assignment.job.title}
-              {assignment.job.code
-                ? ` (${assignment.job.code})`
-                : ""}
             </p>
             <p className="mt-1 text-xs leading-5 text-text-secondary">
               برای تغییر واقعی شغل از عملیات «تغییر شغل» استفاده کنید.

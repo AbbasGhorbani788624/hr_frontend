@@ -1,16 +1,24 @@
-import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
-import { lazy, Suspense } from "react";
+import {
+  createBrowserRouter,
+  Navigate,
+  RouterProvider,
+  useParams,
+} from "react-router";
+import { lazy } from "react";
 import {
   AuthLoadingFallback,
   AuthProvider,
   RequireAuth,
 } from "./auth/AuthContext";
 import { useAuth } from "./auth/auth-context";
+import { hasEmployeeProfile } from "./auth/authEmployee";
 import { LoginPage } from "./pages/LoginPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { EmployeeCreatePage } from "./pages/EmployeeCreatePage";
 import { UsersPage } from "./pages/UsersPage";
 import { DashboardLayout } from "./components/dashboard/DashboardLayout";
+import { DashboardPageShell } from "./components/dashboard/DashboardPageShell";
+import { CompanyProvider } from "./company/CompanyContext";
 
 const SuperAdminCompaniesPage = lazy(() =>
   import("./pages/SuperAdminCompaniesPage").then((module) => ({
@@ -27,25 +35,44 @@ const CompetenciesPage = lazy(() =>
     default: module.CompetenciesPage,
   })),
 );
-const JobsPage = lazy(() =>
-  import("./pages/JobsPage").then((module) => ({
-    default: module.JobsPage,
+const StructurePage = lazy(() =>
+  import("./pages/StructurePage").then((module) => ({
+    default: module.StructurePage,
   })),
 );
-const PositionsPage = lazy(() =>
-  import("./pages/PositionsPage").then((module) => ({
-    default: module.PositionsPage,
+const ExpectationsPage = lazy(() =>
+  import("./pages/ExpectationsPage").then((module) => ({
+    default: module.ExpectationsPage,
   })),
 );
+const EmployeeDetailPage = lazy(() =>
+  import("./pages/EmployeeDetailPage").then((module) => ({
+    default: module.EmployeeDetailPage,
+  })),
+);
+function AuthAwareLoading({ children }) {
+  const { isLoading } = useAuth();
+  if (isLoading) {
+    return <AuthLoadingFallback />;
+  }
+  return children;
+}
 
 function LoginRoute() {
-  const { isAuthenticated, isLoading, login, error, clearError } = useAuth();
+  const { isAuthenticated, isLoading, login, error, clearError, hasAnyRole } =
+    useAuth();
 
   if (isLoading) {
     return <AuthLoadingFallback />;
   }
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    if (hasAnyRole(["SUPER_ADMIN"])) {
+      return <Navigate to="/admin/companies" replace />;
+    }
+    if (hasAnyRole(["COMPANY_ADMIN"])) {
+      return <Navigate to="/structure" replace />;
+    }
+    return <Navigate to="/profile" replace />;
   }
 
   return (
@@ -56,28 +83,44 @@ function LoginRoute() {
 function DashboardRoute() {
   const { hasAnyRole } = useAuth();
 
-  if (hasAnyRole(["SUPER_ADMIN"])) {
-    return <Navigate to="/admin/companies" replace />;
-  }
-
   return (
-    <RequireAuth>
-      <DashboardLayout>
-        <section className="flex min-h-full "></section>
-      </DashboardLayout>
-    </RequireAuth>
+    <AuthAwareLoading>
+      {hasAnyRole(["SUPER_ADMIN"]) ? (
+        <Navigate to="/admin/companies" replace />
+      ) : hasAnyRole(["COMPANY_ADMIN"]) ? (
+        <Navigate to="/structure" replace />
+      ) : (
+        <RequireAuth>
+          <Navigate to="/profile" replace />
+        </RequireAuth>
+      )}
+    </AuthAwareLoading>
   );
 }
 
 function ProfileRoute() {
-  const { hasAnyRole } = useAuth();
+  const { hasAnyRole, user } = useAuth();
 
-  if (hasAnyRole(["SUPER_ADMIN"])) {
-    return <Navigate to="/admin/profile" replace />;
+  return (
+    <AuthAwareLoading>
+      <ProfileRouteContent hasAnyRole={hasAnyRole} user={user} />
+    </AuthAwareLoading>
+  );
+}
+
+function ProfileRouteContent({ hasAnyRole, user }) {
+  if (!hasEmployeeProfile(user)) {
+    if (hasAnyRole(["SUPER_ADMIN"])) {
+      return <Navigate to="/admin/profile" replace />;
+    }
+    if (hasAnyRole(["COMPANY_ADMIN"])) {
+      return <Navigate to="/structure" replace />;
+    }
+    return <Navigate to="/" replace />;
   }
 
   return (
-    <RequireAuth>
+    <RequireAuth preserveDashboardShell>
       <DashboardLayout>
         <ProfilePage />
       </DashboardLayout>
@@ -93,7 +136,7 @@ function RequireCompanyAdmin({ children }) {
   }
 
   return (
-    <RequireAuth requiredRoles={["COMPANY_ADMIN"]}>
+    <RequireAuth requiredRoles={["COMPANY_ADMIN"]} preserveDashboardShell>
       {children}
     </RequireAuth>
   );
@@ -121,24 +164,20 @@ function UsersRoute() {
 
 function SuperAdminProfileRoute() {
   return (
-    <RequireAuth requiredRoles={["SUPER_ADMIN"]}>
-      <Suspense fallback={<AuthLoadingFallback />}>
-        <DashboardLayout>
-          <SuperAdminProfilePage />
-        </DashboardLayout>
-      </Suspense>
+    <RequireAuth requiredRoles={["SUPER_ADMIN"]} preserveDashboardShell>
+      <DashboardPageShell>
+        <SuperAdminProfilePage />
+      </DashboardPageShell>
     </RequireAuth>
   );
 }
 
 function SuperAdminCompaniesRoute() {
   return (
-    <RequireAuth requiredRoles={["SUPER_ADMIN"]}>
-      <Suspense fallback={<AuthLoadingFallback />}>
-        <DashboardLayout>
-          <SuperAdminCompaniesPage />
-        </DashboardLayout>
-      </Suspense>
+    <RequireAuth requiredRoles={["SUPER_ADMIN"]} preserveDashboardShell>
+      <DashboardPageShell>
+        <SuperAdminCompaniesPage />
+      </DashboardPageShell>
     </RequireAuth>
   );
 }
@@ -146,37 +185,63 @@ function SuperAdminCompaniesRoute() {
 function CompetenciesRoute() {
   return (
     <RequireCompanyAdmin>
-      <Suspense fallback={<AuthLoadingFallback />}>
-        <DashboardLayout>
-          <CompetenciesPage />
-        </DashboardLayout>
-      </Suspense>
+      <DashboardPageShell>
+        <CompetenciesPage />
+      </DashboardPageShell>
     </RequireCompanyAdmin>
   );
 }
 
-function JobsRoute() {
+function StructureRoute() {
   return (
     <RequireCompanyAdmin>
-      <Suspense fallback={<AuthLoadingFallback />}>
-        <DashboardLayout>
-          <JobsPage />
-        </DashboardLayout>
-      </Suspense>
+      <DashboardPageShell>
+        <StructurePage />
+      </DashboardPageShell>
     </RequireCompanyAdmin>
   );
 }
 
-function PositionsRoute() {
+function OrganizationRoute() {
+  return <Navigate to="/structure?step=units" replace />;
+}
+
+function StructureJobDetailRedirect() {
+  const { jobId = "" } = useParams();
+  return (
+    <Navigate
+      to={`/structure?step=jobs${jobId ? `&jobId=${encodeURIComponent(jobId)}` : ""}`}
+      replace
+    />
+  );
+}
+
+function WorkforceRoute() {
+  return <Navigate to="/structure?step=positions" replace />;
+}
+
+function ExpectationsRoute() {
   return (
     <RequireCompanyAdmin>
-      <Suspense fallback={<AuthLoadingFallback />}>
-        <DashboardLayout>
-          <PositionsPage />
-        </DashboardLayout>
-      </Suspense>
+      <DashboardPageShell>
+        <ExpectationsPage />
+      </DashboardPageShell>
     </RequireCompanyAdmin>
   );
+}
+
+function EmployeeDetailRoute() {
+  return (
+    <RequireCompanyAdmin>
+      <DashboardPageShell loadingMessage="در حال بارگذاری پروفایل کارمند…">
+        <EmployeeDetailPage />
+      </DashboardPageShell>
+    </RequireCompanyAdmin>
+  );
+}
+
+function ProfileCompanyRedirect() {
+  return <Navigate to="/profile?section=company" replace />;
 }
 
 const router = createBrowserRouter([
@@ -194,6 +259,10 @@ const router = createBrowserRouter([
   },
   {
     path: "/users",
+    element: <UsersRoute />,
+  },
+  {
+    path: "/employees",
     element: <UsersRoute />,
   },
   {
@@ -218,11 +287,47 @@ const router = createBrowserRouter([
   },
   {
     path: "/jobs",
-    element: <JobsRoute />,
+    element: <Navigate to="/structure?step=jobs" replace />,
+  },
+  {
+    path: "/jobs/career-paths",
+    element: <Navigate to="/structure?step=jobs" replace />,
+  },
+  {
+    path: "/jobs/:jobId",
+    element: <StructureJobDetailRedirect />,
   },
   {
     path: "/positions",
-    element: <PositionsRoute />,
+    element: <Navigate to="/structure?step=positions" replace />,
+  },
+  {
+    path: "/structure",
+    element: <StructureRoute />,
+  },
+  {
+    path: "/organization",
+    element: <OrganizationRoute />,
+  },
+  {
+    path: "/workforce",
+    element: <WorkforceRoute />,
+  },
+  {
+    path: "/expectations",
+    element: <ExpectationsRoute />,
+  },
+  {
+    path: "/employees/:employeeId",
+    element: <EmployeeDetailRoute />,
+  },
+  {
+    path: "/profile/company",
+    element: <ProfileCompanyRedirect />,
+  },
+  {
+    path: "/settings/company",
+    element: <ProfileCompanyRedirect />,
   },
   {
     path: "*",
@@ -233,7 +338,9 @@ const router = createBrowserRouter([
 export function AppRouter() {
   return (
     <AuthProvider>
-      <RouterProvider router={router} />
+      <CompanyProvider>
+        <RouterProvider router={router} />
+      </CompanyProvider>
     </AuthProvider>
   );
 }

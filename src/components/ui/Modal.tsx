@@ -149,7 +149,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-text-primary/40 p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-text-primary/40 p-4"
       onMouseDown={handleBackdropClick}
       dir="rtl"
     >
@@ -160,9 +160,9 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`my-auto w-full ${sizeClasses[size]} overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl outline-none`}
+        className={`flex max-h-[min(90vh,calc(100vh-2rem))] w-full flex-col ${sizeClasses[size]} overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl outline-none`}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div className="min-w-0">
             <h2 id={titleId} className="text-base font-bold text-text-primary">
               {title}
@@ -186,9 +186,11 @@ export function Modal({
             <X className="size-4" aria-hidden="true" />
           </button>
         </header>
-        <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          {children}
+        </div>
         {footer && (
-          <footer className="flex flex-wrap justify-end gap-2 border-t border-border px-5 py-4">
+          <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border bg-surface px-5 py-4">
             {footer}
           </footer>
         )}

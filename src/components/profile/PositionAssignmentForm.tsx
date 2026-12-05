@@ -6,7 +6,6 @@ import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { PersianDatePicker } from "../ui/PersianDatePicker";
 import { PersianNumberInput } from "../ui/PersianNumberInput";
-import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import {
   positionAssignmentSchema,
   positionAssignmentTypes,
@@ -211,7 +210,7 @@ export function PositionAssignmentForm({
               <option value="">انتخاب پست</option>
               {availablePositions.map((position) => (
                 <option key={position.id} value={position.id}>
-                  {position.title} — {toFarsiNumber(position.positionCode)}
+                  {position.title}
                 </option>
               ))}
             </select>
