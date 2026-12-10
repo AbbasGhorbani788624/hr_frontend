@@ -1,0 +1,170 @@
+.ai-studio .chat-message-user {
+  border: 1px solid color-mix(in srgb, var(--app-primary) 22%, var(--app-border));
+  background: color-mix(in srgb, var(--app-primary) 10%, var(--app-surface));
+  color: var(--app-text-primary);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--app-primary) 8%, transparent);
+}
+
+.ai-studio .chat-message-assistant {
+  border: 1px solid color-mix(in srgb, var(--app-border) 90%, transparent);
+  background: color-mix(in srgb, var(--app-surface) 88%, var(--app-background));
+}
+
+.ai-studio .gui-root,
+.ai-studio .gui-prose {
+  text-align: right;
+}
+
+.ai-studio .ai-chat-sidebar {
+  min-width: 0;
+}
+
+.ai-studio {
+  --ai-studio-foreground: var(--app-text-primary);
+  --ai-studio-card: var(--app-surface);
+  --ai-studio-card-foreground: var(--app-text-primary);
+  --ai-studio-muted: var(--app-sidebar);
+  --ai-studio-muted-foreground: var(--app-text-secondary);
+  --ai-studio-accent: var(--app-sidebar);
+  --ai-studio-accent-foreground: var(--app-text-primary);
+  --ai-studio-primary-foreground: var(--app-surface);
+  --ai-studio-destructive: var(--app-danger);
+  --ai-studio-destructive-foreground: var(--app-surface);
+  --ai-studio-sidebar-accent: var(--app-border);
+  --ai-studio-sidebar-foreground: var(--app-text-primary);
+}
+
+.ai-studio.dark {
+  --ai-studio-primary-foreground: var(--app-background);
+  --ai-studio-destructive-foreground: var(--app-background);
+}
+
+.ai-studio .chat-composer-bar {
+  align-items: flex-end;
+}
+
+.ai-studio .chat-composer-action {
+  width: 2.25rem;
+  min-height: 2.25rem;
+  align-self: flex-end;
+}
+
+.ai-studio .chat-composer-send,
+.ai-studio .chat-composer-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  color: #fff;
+  opacity: 1;
+  padding: 0;
+}
+
+.ai-studio .chat-composer-send svg,
+.ai-studio .chat-composer-cancel svg {
+  display: block;
+}
+
+.ai-studio .chat-composer-send {
+  background-color: var(--app-primary);
+}
+
+.ai-studio .chat-composer-send:hover {
+  filter: brightness(0.92);
+}
+
+.ai-studio .chat-composer-send:disabled {
+  filter: saturate(0.8);
+  opacity: 1;
+}
+
+.ai-studio .chat-composer-cancel {
+  background-color: var(--app-danger);
+}
+
+.ai-studio table.gui-table th,
+.ai-studio table.gui-table td {
+  vertical-align: top !important;
+  overflow-wrap: anywhere;
+}
+
+.ai-studio table.gui-table th,
+.ai-studio table.gui-table td {
+  text-align: right !important;
+}
+
+.ai-studio table.gui-table th[data-align="left"],
+.ai-studio table.gui-table td[data-align="left"] {
+  text-align: left !important;
+}
+
+.ai-studio table.gui-table th[data-align="center"],
+.ai-studio table.gui-table td[data-align="center"] {
+  text-align: center !important;
+}
+
+.ai-studio table.gui-table th[data-align="right"],
+.ai-studio table.gui-table td[data-align="right"] {
+  text-align: right !important;
+}
+
+.ai-studio table.gui-table td {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.ai-studio .gui-root,
+.ai-studio .gui-section,
+.ai-studio .gui-prose,
+.ai-studio .gui-grid,
+.ai-studio .gui-layout-row,
+.ai-studio .gui-layout-col,
+.ai-studio .gui-stack > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ai-studio .gui-root,
+.ai-studio .gui-prose {
+  overflow-wrap: anywhere;
+}
+
+.ai-studio .gui-card .gui-card {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ai-studio .gui-code,
+.ai-studio .gui-prose pre,
+.ai-studio .gui-prose pre code,
+.ai-studio .gui-json,
+.ai-studio .gui-math {
+  direction: ltr;
+  text-align: left;
+}
+
+.ai-studio .gui-prose .gui-code pre {
+  margin: 0;
+  background: transparent;
+}
+
+.ai-studio .gui-table-wrap,
+.ai-studio .gui-code,
+.ai-studio .gui-grid > *,
+.ai-studio .gui-layout-row > *,
+.ai-studio .gui-layout-col > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ai-studio table.gui-table td > :not(.table-actions):not(table) {
+  display: revert;
+  width: auto;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
