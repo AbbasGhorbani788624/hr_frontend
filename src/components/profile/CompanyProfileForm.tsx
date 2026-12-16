@@ -182,7 +182,7 @@ export function CompanyProfileForm() {
           ["performance", "عملکرد"],
           ["competencies", "شایستگی"],
         ] as const).map(([tab, label]) => (
-          <button
+          <Button
             key={tab}
             type="button"
             role="tab"
@@ -195,7 +195,7 @@ export function CompanyProfileForm() {
             }`}
           >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
 

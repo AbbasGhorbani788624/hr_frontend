@@ -26,6 +26,31 @@ const SuperAdminCompaniesPage = lazy(() =>
     default: module.SuperAdminCompaniesPage,
   })),
 );
+const SuperAdminCompanyDetailsPage = lazy(() =>
+  import("./pages/SuperAdminCompanyDetailsPage").then((module) => ({
+    default: module.SuperAdminCompanyDetailsPage,
+  })),
+);
+const SuperAdminUsersPage = lazy(() =>
+  import("./pages/SuperAdminUsersPage").then((module) => ({
+    default: module.SuperAdminUsersPage,
+  })),
+);
+const SuperAdminAuditLogsPage = lazy(() =>
+  import("./pages/SuperAdminAuditLogsPage").then((module) => ({
+    default: module.SuperAdminAuditLogsPage,
+  })),
+);
+const SuperAdminSecurityPage = lazy(() =>
+  import("./pages/SuperAdminSecurityPage").then((module) => ({
+    default: module.SuperAdminSecurityPage,
+  })),
+);
+const SuperAdminDashboardPage = lazy(() =>
+  import("./pages/SuperAdminDashboardPage").then((module) => ({
+    default: module.SuperAdminDashboardPage,
+  })),
+);
 const SuperAdminProfilePage = lazy(() =>
   import("./pages/SuperAdminProfilePage").then((module) => ({
     default: module.SuperAdminProfilePage,
@@ -44,6 +69,36 @@ const StructurePage = lazy(() =>
 const ExpectationsPage = lazy(() =>
   import("./pages/ExpectationsPage").then((module) => ({
     default: module.ExpectationsPage,
+  })),
+);
+const EvaluationPage = lazy(() =>
+  import("./pages/EvaluationPage").then((module) => ({
+    default: module.EvaluationPage,
+  })),
+);
+const EvaluationTemplatesPage = lazy(() =>
+  import("./pages/EvaluationTemplatesPage").then((module) => ({
+    default: module.EvaluationTemplatesPage,
+  })),
+);
+const EvaluationParticipationPage = lazy(() =>
+  import("./pages/EvaluationParticipationPage").then((module) => ({
+    default: module.EvaluationParticipationPage,
+  })),
+);
+const EvaluationAssignmentPage = lazy(() =>
+  import("./pages/EvaluationAssignmentPage").then((module) => ({
+    default: module.EvaluationAssignmentPage,
+  })),
+);
+const EvaluationExternalPage = lazy(() =>
+  import("./pages/EvaluationExternalPage").then((module) => ({
+    default: module.EvaluationExternalPage,
+  })),
+);
+const CompanyCustomRolesPage = lazy(() =>
+  import("./pages/CompanyCustomRolesPage").then((module) => ({
+    default: module.CompanyCustomRolesPage,
   })),
 );
 const EmployeeDetailPage = lazy(() =>
@@ -68,7 +123,7 @@ function LoginRoute() {
   }
   if (isAuthenticated) {
     if (hasAnyRole(["SUPER_ADMIN"])) {
-      return <Navigate to="/admin/companies" replace />;
+      return <Navigate to="/admin/dashboard" replace />;
     }
     if (hasAnyRole(["COMPANY_ADMIN"])) {
       return <Navigate to="/structure" replace />;
@@ -87,7 +142,7 @@ function DashboardRoute() {
   return (
     <AuthAwareLoading>
       {hasAnyRole(["SUPER_ADMIN"]) ? (
-        <Navigate to="/admin/companies" replace />
+        <Navigate to="/admin/dashboard" replace />
       ) : hasAnyRole(["COMPANY_ADMIN"]) ? (
         <Navigate to="/structure" replace />
       ) : (
@@ -133,7 +188,7 @@ function RequireCompanyAdmin({ children }) {
   const { hasAnyRole } = useAuth();
 
   if (hasAnyRole(["SUPER_ADMIN"])) {
-    return <Navigate to="/admin/companies" replace />;
+    return <Navigate to="/admin/dashboard" replace />;
   }
 
   return (
@@ -178,6 +233,56 @@ function SuperAdminCompaniesRoute() {
     <RequireAuth requiredRoles={["SUPER_ADMIN"]} preserveDashboardShell>
       <DashboardPageShell>
         <SuperAdminCompaniesPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
+function SuperAdminCompanyDetailsRoute() {
+  return (
+    <RequireAuth requiredRoles={["SUPER_ADMIN"]} preserveDashboardShell>
+      <DashboardPageShell>
+        <SuperAdminCompanyDetailsPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
+function SuperAdminUsersRoute() {
+  return (
+    <RequireAuth requiredRoles={["SUPER_ADMIN"]} preserveDashboardShell>
+      <DashboardPageShell>
+        <SuperAdminUsersPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
+function SuperAdminAuditLogsRoute() {
+  return (
+    <RequireAuth requiredRoles={["SUPER_ADMIN"]} preserveDashboardShell>
+      <DashboardPageShell>
+        <SuperAdminAuditLogsPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
+function SuperAdminSecurityRoute() {
+  return (
+    <RequireAuth requiredRoles={["SUPER_ADMIN"]} preserveDashboardShell>
+      <DashboardPageShell>
+        <SuperAdminSecurityPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
+function SuperAdminDashboardRoute() {
+  return (
+    <RequireAuth requiredRoles={["SUPER_ADMIN"]} preserveDashboardShell>
+      <DashboardPageShell loadingMessage="در حال بارگذاری داشبورد سامانه…">
+        <SuperAdminDashboardPage />
       </DashboardPageShell>
     </RequireAuth>
   );
@@ -231,6 +336,71 @@ function ExpectationsRoute() {
   );
 }
 
+function CompanyCustomRolesRoute() {
+  return (
+    <RequireCompanyAdmin>
+      <DashboardPageShell loadingMessage="در حال بارگذاری نقش‌ها…">
+        <CompanyCustomRolesPage />
+      </DashboardPageShell>
+    </RequireCompanyAdmin>
+  );
+}
+
+function EvaluationRoute() {
+  const { hasAnyRole, isLoading, user } = useAuth();
+  if (isLoading) {
+    return <AuthLoadingFallback />;
+  }
+  if (hasAnyRole(["SUPER_ADMIN"])) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+  if (!hasAnyRole(["COMPANY_ADMIN"])) {
+    return (
+      <Navigate
+        to={hasEmployeeProfile(user) ? "/evaluation/participation" : "/profile"}
+        replace
+      />
+    );
+  }
+  return (
+    <RequireCompanyAdmin>
+      <DashboardPageShell loadingMessage="در حال بارگذاری ارزیابی ۳۶۰°…">
+        <EvaluationPage />
+      </DashboardPageShell>
+    </RequireCompanyAdmin>
+  );
+}
+
+function EvaluationTemplatesRoute() {
+  return (
+    <RequireCompanyAdmin>
+      <DashboardPageShell loadingMessage="در حال بارگذاری قالب‌های ارزیابی…">
+        <EvaluationTemplatesPage />
+      </DashboardPageShell>
+    </RequireCompanyAdmin>
+  );
+}
+
+function EvaluationParticipationRoute() {
+  return (
+    <RequireAuth preserveDashboardShell>
+      <DashboardPageShell loadingMessage="در حال بارگذاری کارتابل ارزیابی…">
+        <EvaluationParticipationPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
+function EvaluationAssignmentRoute() {
+  return (
+    <RequireAuth preserveDashboardShell>
+      <DashboardPageShell loadingMessage="در حال بارگذاری اهداف ارزیابی…">
+        <EvaluationAssignmentPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
 function EmployeeDetailRoute() {
   return (
     <RequireCompanyAdmin>
@@ -281,8 +451,28 @@ const router = createBrowserRouter([
     element: <EmployeeCreateRoute />,
   },
   {
+    path: "/admin/dashboard",
+    element: <SuperAdminDashboardRoute />,
+  },
+  {
+    path: "/admin/companies/:companyId",
+    element: <SuperAdminCompanyDetailsRoute />,
+  },
+  {
     path: "/admin/companies",
     element: <SuperAdminCompaniesRoute />,
+  },
+  {
+    path: "/admin/users",
+    element: <SuperAdminUsersRoute />,
+  },
+  {
+    path: "/admin/audit-logs",
+    element: <SuperAdminAuditLogsRoute />,
+  },
+  {
+    path: "/admin/security",
+    element: <SuperAdminSecurityRoute />,
   },
   {
     path: "/admin/profile",
@@ -327,6 +517,30 @@ const router = createBrowserRouter([
   {
     path: "/expectations",
     element: <ExpectationsRoute />,
+  },
+  {
+    path: "/settings/custom-roles",
+    element: <CompanyCustomRolesRoute />,
+  },
+  {
+    path: "/evaluation",
+    element: <EvaluationRoute />,
+  },
+  {
+    path: "/evaluation/templates",
+    element: <EvaluationTemplatesRoute />,
+  },
+  {
+    path: "/evaluation/participation",
+    element: <EvaluationParticipationRoute />,
+  },
+  {
+    path: "/evaluation/assignments/:assignmentId",
+    element: <EvaluationAssignmentRoute />,
+  },
+  {
+    path: "/evaluation/external/:assignmentId",
+    element: <EvaluationExternalPage />,
   },
   {
     path: "/ai-studio",

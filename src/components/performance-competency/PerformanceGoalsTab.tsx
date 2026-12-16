@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../../lib/api";
+import { api, getApiErrorMessage } from "../../lib/api";
+import { ExpectationsOwnerReadyGate } from "./ExpectationsOwnerReadyGate";
+import { GoalModeBanner } from "./GoalModeBanner";
 import { GoalDetailDrawer } from "./GoalDetailDrawer";
 import { PerformanceGoalFormModal } from "./PerformanceGoalFormModal";
 import { ExpectationsOwnerPanel } from "./ExpectationsOwnerPanel";
 import { PerformanceGoalsGoalsList } from "./PerformanceGoalsGoalsList";
 import type { GoalDefinition, OrgScope } from "./types";
 import { useGoalsListProfile } from "./useGoalsListProfile";
-import type { EmployeeScopeOption } from "./EmployeeScopeSelector";
-import { ExpectationsEmployeeSelectPanel } from "./ExpectationsEmployeeSelectPanel";
+import { PerformanceGoalAiWorkspace } from "./PerformanceGoalAiWorkspace";
+import { useOrgEntityOptions } from "./useOrgEntityOptions";
 
 type PerformanceGoalsTabProps = {
   companyId: string;
@@ -17,9 +19,6 @@ type PerformanceGoalsTabProps = {
   entityId: string;
   onScopeChange: (scope: OrgScope) => void;
   onEntityChange: (entityId: string) => void;
-  selectedEmployees: EmployeeScopeOption[];
-  onEmployeeSelectionChange: (employees: EmployeeScopeOption[]) => void;
-  onBatchOwnersCompleted: (employeeIds: string[]) => void;
 };
 
 export function PerformanceGoalsTab({
@@ -29,9 +28,6 @@ export function PerformanceGoalsTab({
   entityId,
   onScopeChange,
   onEntityChange,
-  selectedEmployees,
-  onEmployeeSelectionChange,
-  onBatchOwnersCompleted,
 }: PerformanceGoalsTabProps) {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState("");
@@ -39,6 +35,8 @@ export function PerformanceGoalsTab({
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editGoalId, setEditGoalId] = useState<string | null>(null);
+  const aiScope =
+    scope === "POSITION" || scope === "JOB" ? scope : null;
 
   const entityKey = scope === "COMPANY" ? companyId : entityId;
   const ownerReady = scope === "COMPANY" || Boolean(entityId);
@@ -60,10 +58,18 @@ export function PerformanceGoalsTab({
       ).data.data,
   });
 
-  const canAddGoal =
-    ownerReady && (scope !== "EMPLOYEE" || selectedEmployees.length > 0);
+  const { options: ownerOptions } = useOrgEntityOptions(
+    companyId,
+    scope,
+    companyName,
+    false,
+  );
+  const ownerTitle =
+    ownerOptions.find((o) => o.id === entityId)?.label ?? entityId;
+
+  const isAiOnlyOwner = Boolean(aiScope);
+  const canAddGoal = !isAiOnlyOwner && ownerReady;
   const canManageGoals = ownerReady;
-  const selectedEmployeeIds = selectedEmployees.map((employee) => employee.id);
 
   const filteredGoals = useMemo(() => {
     let rows = goalsQuery.data ?? [];
@@ -98,9 +104,23 @@ export function PerformanceGoalsTab({
     setFormOpen(true);
   };
 
+  const goalsError =
+    goalsQuery.isError
+      ? getApiErrorMessage(goalsQuery.error, "بارگذاری فهرست اهداف ناموفق بود.")
+      : null;
+
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+      <section
+        className="rounded-2xl border border-border bg-surface p-4 sm:p-5"
+        aria-labelledby="goals-owner-step-title"
+      >
+        <p
+          id="goals-owner-step-title"
+          className="mb-3 text-xs font-semibold uppercase tracking-wide text-primary"
+        >
+          گام ۱ · انتخاب مالک هدف
+        </p>
         <ExpectationsOwnerPanel
           companyId={companyId}
           companyName={companyName}
@@ -110,15 +130,25 @@ export function PerformanceGoalsTab({
           onScopeChange={onScopeChange}
           onEntityChange={onEntityChange}
         />
-      </div>
+      </section>
 
-      {scope === "EMPLOYEE" ? (
-        <ExpectationsEmployeeSelectPanel
+      {!ownerReady ? (
+        <ExpectationsOwnerReadyGate scope={scope} panelMode="goals" />
+      ) : null}
+
+      {ownerReady ? (
+        <GoalModeBanner scope={scope} ownerTitle={ownerTitle} />
+      ) : null}
+
+      {ownerReady && aiScope && entityId ? (
+        <PerformanceGoalAiWorkspace
+          key={`${aiScope}:${entityId}`}
           companyId={companyId}
-          selectedEmployees={selectedEmployees}
-          activeEmployeeId={entityId}
-          onSelectionChange={onEmployeeSelectionChange}
-          onActiveEmployeeChange={onEntityChange}
+          companyName={companyName}
+          scope={aiScope}
+          ownerId={entityId}
+          ownerTitle={ownerTitle}
+          onSaved={() => void invalidateGoals()}
         />
       ) : null}
 
@@ -130,6 +160,7 @@ export function PerformanceGoalsTab({
             onSearchChange={setSearch}
             onStatusFilterChange={setStatusFilter}
             loading={goalsQuery.isLoading}
+            errorMessage={goalsError}
             goals={filteredGoals}
             showAddButton={canAddGoal}
             canManageRows={canManageGoals}
@@ -139,6 +170,14 @@ export function PerformanceGoalsTab({
               setFormOpen(true);
             }}
             onCreateGoal={openCreateGoal}
+            listTitle={
+              isAiOnlyOwner ? "گام ۴ · اهداف ذخیره‌شده" : "گام ۲ · اهداف تعریف‌شده"
+            }
+            emptyStateHint={
+              isAiOnlyOwner
+                ? "هنوز هدفی ذخیره نشده. از بخش هوش مصنوعی بالا تولید و ذخیره کنید."
+                : undefined
+            }
           />
         </div>
       ) : null}
@@ -169,18 +208,6 @@ export function PerformanceGoalsTab({
         onSuccess={() => void invalidateGoals()}
         initialScope={scope}
         initialOwnerId={scope === "COMPANY" ? companyId : entityId}
-        initialOwnerIds={
-          scope === "EMPLOYEE" && !editGoalId ? selectedEmployeeIds : undefined
-        }
-        initialOwnerLabels={
-          scope === "EMPLOYEE" && !editGoalId
-            ? selectedEmployees.map(({ id, name, employeeCode }) => ({
-                id,
-                name: employeeCode ? `${name} (${employeeCode})` : name,
-              }))
-            : undefined
-        }
-        onBatchOwnersCompleted={onBatchOwnersCompleted}
         editGoalId={editGoalId}
       />
     </div>

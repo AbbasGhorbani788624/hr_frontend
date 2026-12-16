@@ -1,3 +1,4 @@
+import { Textarea } from "../ui/Textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Save } from "lucide-react";
 import { useState } from "react";
@@ -66,7 +67,7 @@ function TextAreaField({
   return (
     <label className="block text-sm font-medium text-text-primary">
       {label}
-      <textarea
+      <Textarea
         value={value}
         onChange={(event) => onChange(event.target.value)}
         rows={rows}

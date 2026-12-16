@@ -1,8 +1,11 @@
+import { Textarea } from "../components/ui/Textarea";
+import { Select } from "../components/ui/Select";
 import { useState, type FormEvent } from "react";
 import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  Eye,
   LoaderCircle,
   Pencil,
   Plus,
@@ -12,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../lib/api";
 import { Button } from "../components/ui/Button";
@@ -22,6 +26,7 @@ import {
   rowActionIconButtonClassName,
   rowActionIconButtonDangerClassName,
   rowActionIconButtonSuccessClassName,
+  tableActionsClassName,
 } from "../components/ui/tableStyles";
 import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
@@ -56,6 +61,15 @@ type CompanyRecord = {
   id: string;
   isActive: boolean;
   createdAt: string;
+  updatedAt: string;
+  userCount: number;
+  primaryAdmin: {
+    id: string;
+    username: string;
+    email: string;
+    isActive: boolean;
+    name: string;
+  } | null;
 } & {
   [K in keyof CompanyFormValues]: CompanyFormValues[K] | null;
 };
@@ -283,7 +297,7 @@ function TextAreaField({
   return (
     <label htmlFor={id} className="block min-w-0 space-y-1.5">
       <span className="text-sm font-medium text-text-primary">{label}</span>
-      <textarea
+      <Textarea
         id={id}
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
@@ -330,7 +344,7 @@ function CompanyFields({ values, onChange, isCreating }: CompanyFieldsProps) {
           <span className="text-sm font-medium text-text-primary">
             منطقه فعالیت
           </span>
-          <select
+          <Select
             id="company-region"
             value={values.region}
             onChange={(event) =>
@@ -345,7 +359,7 @@ function CompanyFields({ values, onChange, isCreating }: CompanyFieldsProps) {
           >
             <option value="IRAN">ایران</option>
             <option value="INTERNATIONAL">بین‌المللی</option>
-          </select>
+          </Select>
         </label>
         <TextField
           id="company-sub-industry"
@@ -442,6 +456,7 @@ export function SuperAdminCompaniesPage() {
     useState<CompanyRecord | null>(null);
   const [companyValues, setCompanyValues] = useState(createEmptyCompanyValues);
   const [adminValues, setAdminValues] = useState(createEmptyAdminValues);
+  const [createInitialAdmin, setCreateInitialAdmin] = useState(false);
   const [userValues, setUserValues] = useState(createEmptyUserValues);
   const [editUserValues, setEditUserValues] = useState(createEmptyEditUserValues);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
@@ -463,16 +478,28 @@ export function SuperAdminCompaniesPage() {
     onQueryChange: () => setPage(1),
   });
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE" | "ALL">("ACTIVE");
+  const [sortBy, setSortBy] = useState<
+    "name" | "status" | "createdAt" | "updatedAt"
+  >("createdAt");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [isSaving, setIsSaving] = useState(false);
   const [isChangingStatus, setIsChangingStatus] = useState(false);
   const [formError, setFormError] = useState("");
 
   const companiesQuery = useQuery({
-    queryKey: ["super-admin", "companies", page, search, status],
+    queryKey: [
+      "super-admin",
+      "companies",
+      page,
+      search,
+      status,
+      sortBy,
+      sortOrder,
+    ],
     queryFn: async () =>
       (
         await api.get<CompaniesResponse>("/admin/companies", {
-          params: { page, limit: pageSize, search, status },
+          params: { page, limit: pageSize, search, status, sortBy, sortOrder },
         })
       ).data,
   });
@@ -507,6 +534,7 @@ export function SuperAdminCompaniesPage() {
     setSelectedCompany(null);
     setCompanyValues(createEmptyCompanyValues());
     setAdminValues(createEmptyAdminValues());
+    setCreateInitialAdmin(false);
     setFormError("");
     setModalMode("create-company");
   };
@@ -589,18 +617,26 @@ export function SuperAdminCompaniesPage() {
       if (modalMode === "create-company") {
         await api.post("/admin/companies", {
           company: toCompanyPayload(companyValues),
-          admin: {
-            firstName: adminValues.firstName.trim(),
-            lastName: adminValues.lastName.trim(),
-            username: adminValues.username.trim(),
-            email: adminValues.email.trim(),
-            password: adminValues.password,
-            ...(adminValues.phone.trim()
-              ? { phone: adminValues.phone.trim() }
-              : {}),
-          },
+          ...(createInitialAdmin
+            ? {
+                admin: {
+                  firstName: adminValues.firstName.trim(),
+                  lastName: adminValues.lastName.trim(),
+                  username: adminValues.username.trim(),
+                  email: adminValues.email.trim(),
+                  password: adminValues.password,
+                  ...(adminValues.phone.trim()
+                    ? { phone: adminValues.phone.trim() }
+                    : {}),
+                },
+              }
+            : {}),
         });
-        toast.success("شرکت و ادمین اولیه با موفقیت ایجاد شدند.");
+        toast.success(
+          createInitialAdmin
+            ? "شرکت و ادمین اولیه با موفقیت ایجاد شدند."
+            : "شرکت با موفقیت ایجاد شد.",
+        );
         setPage(1);
       } else if (modalMode === "edit-company" && selectedCompany) {
         await api.patch(
@@ -765,32 +801,70 @@ export function SuperAdminCompaniesPage() {
             id="company-search"
             value={searchDraft}
             onChange={setSearchDraft}
-            placeholder="نام شرکت، صنعت"
+            placeholder="نام، شناسه، صنعت یا ادمین اصلی"
             aria-label="جست‌وجوی شرکت"
             maxLength={100}
             wrapperClassName="min-w-0 w-full flex-1 md:max-w-xl"
           />
 
-          <label className="block space-y-1.5 text-sm font-medium text-text-primary">
-            وضعیت شرکت
-            <select
-              value={status}
-              onChange={(event) => {
-                const nextStatus = event.currentTarget.value;
-                setStatus(
-                  nextStatus === "INACTIVE" || nextStatus === "ALL"
-                    ? nextStatus
-                    : "ACTIVE",
-                );
-                setPage(1);
-              }}
-              className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 sm:min-w-40"
-            >
-              <option value="ACTIVE">فعال</option>
-              <option value="INACTIVE">غیرفعال</option>
-              <option value="ALL">همه</option>
-            </select>
-          </label>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block space-y-1.5 text-sm font-medium text-text-primary">
+              وضعیت شرکت
+              <Select
+                value={status}
+                onChange={(event) => {
+                  const nextStatus = event.currentTarget.value;
+                  setStatus(
+                    nextStatus === "INACTIVE" || nextStatus === "ALL"
+                      ? nextStatus
+                      : "ACTIVE",
+                  );
+                  setPage(1);
+                }}
+                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              >
+                <option value="ACTIVE">فعال</option>
+                <option value="INACTIVE">غیرفعال</option>
+                <option value="ALL">همه</option>
+              </Select>
+            </label>
+            <label className="block space-y-1.5 text-sm font-medium text-text-primary">
+              مرتب‌سازی بر اساس
+              <Select
+                value={sortBy}
+                onChange={(event) => {
+                  setSortBy(
+                    event.currentTarget.value as
+                      | "name"
+                      | "status"
+                      | "createdAt"
+                      | "updatedAt",
+                  );
+                  setPage(1);
+                }}
+                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              >
+                <option value="createdAt">تاریخ ایجاد</option>
+                <option value="updatedAt">آخرین به‌روزرسانی</option>
+                <option value="name">نام شرکت</option>
+                <option value="status">وضعیت</option>
+              </Select>
+            </label>
+            <label className="block space-y-1.5 text-sm font-medium text-text-primary">
+              ترتیب
+              <Select
+                value={sortOrder}
+                onChange={(event) => {
+                  setSortOrder(event.currentTarget.value === "asc" ? "asc" : "desc");
+                  setPage(1);
+                }}
+                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              >
+                <option value="desc">نزولی</option>
+                <option value="asc">صعودی</option>
+              </Select>
+            </label>
+          </div>
         </div>
 
         {companiesQuery.isLoading ? (
@@ -811,20 +885,29 @@ export function SuperAdminCompaniesPage() {
         ) : companiesQuery.data?.data.length ? (
           <>
             <div className="data-table-viewport mt-5 rounded-xl border border-border">
-              <table className={`min-w-[760px] ${dataTableClassName}`}>
+              <table className={`min-w-[1120px] ${dataTableClassName}`}>
                 <thead className="bg-background text-text-secondary">
                   <tr>
                     <th scope="col" className={dataTableHeadCellClassName}>
                       شرکت
                     </th>
                     <th scope="col" className={dataTableHeadCellClassName}>
-                      منطقه
+                      شناسه
+                    </th>
+                    <th scope="col" className={dataTableHeadCellClassName}>
+                      ادمین اصلی
+                    </th>
+                    <th scope="col" className={dataTableHeadCellClassName}>
+                      کاربران
                     </th>
                     <th scope="col" className={dataTableHeadCellClassName}>
                       وضعیت
                     </th>
                     <th scope="col" className={dataTableHeadCellClassName}>
                       تاریخ ایجاد
+                    </th>
+                    <th scope="col" className={dataTableHeadCellClassName}>
+                      آخرین به‌روزرسانی
                     </th>
                     <th scope="col" className={dataTableHeadCellClassName}>
                       عملیات
@@ -855,9 +938,25 @@ export function SuperAdminCompaniesPage() {
                       <td
                         className={`${dataTableBodyCellClassName} text-text-secondary`}
                       >
-                        {company.region === "INTERNATIONAL"
-                          ? "بین‌المللی"
-                          : "ایران"}
+                        <bdi className="text-xs">{company.id}</bdi>
+                      </td>
+                      <td className={dataTableBodyCellClassName}>
+                        {company.primaryAdmin ? (
+                          <span>
+                            <span className="block font-medium">
+                              {company.primaryAdmin.name ||
+                                company.primaryAdmin.username}
+                            </span>
+                            <span className="block text-xs text-text-secondary">
+                              <bdi>{company.primaryAdmin.email}</bdi>
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-text-secondary">ثبت نشده</span>
+                        )}
+                      </td>
+                      <td className={dataTableBodyCellClassName}>
+                        {toFarsiNumber(String(company.userCount))}
                       </td>
                       <td className={dataTableBodyCellClassName}>
                         <span
@@ -875,13 +974,27 @@ export function SuperAdminCompaniesPage() {
                       >
                         {formatPersianDate(company.createdAt) || "—"}
                       </td>
+                      <td
+                        className={`${dataTableBodyCellClassName} text-text-secondary`}
+                      >
+                        {formatPersianDate(company.updatedAt) || "—"}
+                      </td>
                       <td className={dataTableBodyCellClassName}>
-                        <div className="flex items-center justify-center gap-1">
+                        <div className={tableActionsClassName}>
+                          <Link
+                            to={`/admin/companies/${encodeURIComponent(company.id)}`}
+                            className={`${rowActionIconButtonClassName} inline-flex items-center justify-center`}
+                            aria-label={`جزئیات ${company.name}`}
+                            title="مشاهده جزئیات"
+                          >
+                            <Eye className="size-4" aria-hidden="true" />
+                          </Link>
                           <Button
                             type="button"
                             onClick={() => openEditCompany(company)}
                             className={rowActionIconButtonClassName}
                             aria-label={`ویرایش ${company.name}`}
+                            title="ویرایش شرکت"
                           >
                             <Pencil className="size-4" aria-hidden="true" />
                           </Button>
@@ -890,6 +1003,7 @@ export function SuperAdminCompaniesPage() {
                             onClick={() => openCompanyUsers(company)}
                             className={rowActionIconButtonClassName}
                             aria-label={`کاربران ${company.name}`}
+                            title="کاربران شرکت"
                           >
                             <Users className="size-4" aria-hidden="true" />
                           </Button>
@@ -899,6 +1013,7 @@ export function SuperAdminCompaniesPage() {
                             disabled={!company.isActive || isChangingStatus}
                             className={rowActionIconButtonClassName}
                             aria-label={`ساخت کاربر برای ${company.name}`}
+                            title="ساخت کاربر"
                           >
                             <UserPlus className="size-4" aria-hidden="true" />
                           </Button>
@@ -913,6 +1028,7 @@ export function SuperAdminCompaniesPage() {
                               disabled={isChangingStatus}
                               className={rowActionIconButtonDangerClassName}
                               aria-label={`غیرفعال‌سازی ${company.name}`}
+                              title="غیرفعال‌سازی شرکت"
                             >
                               <Power className="size-4" aria-hidden="true" />
                             </Button>
@@ -923,6 +1039,7 @@ export function SuperAdminCompaniesPage() {
                               disabled={isChangingStatus}
                               className={rowActionIconButtonSuccessClassName}
                               aria-label={`فعال‌سازی ${company.name}`}
+                              title="فعال‌سازی شرکت"
                             >
                               <RotateCcw
                                 className="size-4"
@@ -989,7 +1106,7 @@ export function SuperAdminCompaniesPage() {
         title={modalTitle}
         description={
           modalMode === "create-company"
-            ? "اطلاعات شرکت و ادمین اولیه را وارد کنید."
+            ? "اطلاعات شرکت را وارد کنید؛ ایجاد ادمین اولیه اختیاری است."
             : modalMode === "create-user"
               ? `حساب جدید برای شرکت «${selectedCompany?.name ?? ""}» بسازید.`
               : modalMode === "company-users"
@@ -1151,15 +1268,18 @@ export function SuperAdminCompaniesPage() {
                           </span>
                         </td>
                         <td className={dataTableBodyCellClassName}>
-                          <Button
-                            type="button"
-                            onClick={() => openEditCompanyUser(row)}
-                            disabled={!row.user}
-                            className={rowActionIconButtonClassName}
-                            aria-label="ویرایش کاربر"
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
+                          <div className={tableActionsClassName}>
+                            <Button
+                              type="button"
+                              onClick={() => openEditCompanyUser(row)}
+                              disabled={!row.user}
+                              className={rowActionIconButtonClassName}
+                              aria-label="ویرایش کاربر"
+                              title="ویرایش کاربر"
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1171,8 +1291,9 @@ export function SuperAdminCompaniesPage() {
         ) : modalMode === "deactivate-company" ? (
           <div className="space-y-3">
             <p className="text-sm leading-6 text-text-secondary">
-              کاربران شرکت دیگر به امکانات سازمانی آن دسترسی نخواهند داشت.
-              می‌توانید شرکت را بعداً دوباره فعال کنید.
+            کاربران این شرکت به منابع همین شرکت دسترسی نخواهند داشت و
+            اطلاعات یا کارکنان حذف نمی‌شوند. دسترسی هر کاربر به شرکت‌های فعال
+            دیگرش باقی می‌ماند؛ شرکت را می‌توانید بعداً دوباره فعال کنید.
             </p>
             {formError && (
               <p className="text-sm text-danger" role="alert">
@@ -1192,7 +1313,7 @@ export function SuperAdminCompaniesPage() {
                   <span className="text-sm font-medium text-text-primary">
                     نقش کاربر
                   </span>
-                  <select
+                  <Select
                     value={editUserValues.roleCode}
                     onChange={(event) =>
                       setEditUserValues((current) => ({
@@ -1207,10 +1328,10 @@ export function SuperAdminCompaniesPage() {
                   >
                     <option value="EMPLOYEE">کاربر عادی</option>
                     <option value="COMPANY_ADMIN">ادمین شرکت</option>
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm">
-                  <input
+                  <Input
                     type="checkbox"
                     checked={editUserValues.isActive}
                     onChange={(e) =>
@@ -1296,7 +1417,7 @@ export function SuperAdminCompaniesPage() {
                   <span className="text-sm font-medium text-text-primary">
                     نقش کاربر
                   </span>
-                  <select
+                  <Select
                     value={userValues.roleCode}
                     onChange={(event) =>
                       setUserValues((current) => ({
@@ -1311,7 +1432,7 @@ export function SuperAdminCompaniesPage() {
                   >
                     <option value="EMPLOYEE">کاربر عادی</option>
                     <option value="COMPANY_ADMIN">ادمین شرکت</option>
-                  </select>
+                  </Select>
                 </label>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <TextField
@@ -1419,100 +1540,118 @@ export function SuperAdminCompaniesPage() {
                 </div>
                 {modalMode === "create-company" && (
                   <div className="border-t border-border pt-5">
-                    <h3 className="mb-3 text-sm font-bold text-text-primary">
-                      ادمین اولیه شرکت
-                    </h3>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <TextField
-                        id="admin-first-name"
-                        label="نام"
-                        value={adminValues.firstName}
-                        onChange={(value) =>
-                          setAdminValues((current) => ({
-                            ...current,
-                            firstName: value,
-                          }))
+                    <label className="flex items-start gap-2 text-sm font-medium text-text-primary">
+                      <Input
+                        type="checkbox"
+                        checked={createInitialAdmin}
+                        onChange={(event) =>
+                          setCreateInitialAdmin(event.currentTarget.checked)
                         }
-                        required
-                        maxLength={100}
-                        autoComplete="given-name"
+                        className="mt-1"
                       />
-                      <TextField
-                        id="admin-last-name"
-                        label="نام خانوادگی"
-                        value={adminValues.lastName}
-                        onChange={(value) =>
-                          setAdminValues((current) => ({
-                            ...current,
-                            lastName: value,
-                          }))
-                        }
-                        required
-                        maxLength={100}
-                        autoComplete="family-name"
-                      />
-                      <TextField
-                        id="admin-username"
-                        label="نام کاربری"
-                        value={adminValues.username}
-                        onChange={(value) =>
-                          setAdminValues((current) => ({
-                            ...current,
-                            username: value,
-                          }))
-                        }
-                        required
-                        minLength={3}
-                        maxLength={100}
-                        pattern="[A-Za-z0-9._-]+"
-                        autoComplete="username"
-                      />
-                      <TextField
-                        id="admin-email"
-                        label="ایمیل"
-                        type="email"
-                        value={adminValues.email}
-                        onChange={(value) =>
-                          setAdminValues((current) => ({
-                            ...current,
-                            email: value,
-                          }))
-                        }
-                        required
-                        maxLength={255}
-                        autoComplete="email"
-                      />
-                      <TextField
-                        id="admin-password"
-                        label="گذرواژه اولیه"
-                        type="password"
-                        value={adminValues.password}
-                        onChange={(value) =>
-                          setAdminValues((current) => ({
-                            ...current,
-                            password: value,
-                          }))
-                        }
-                        required
-                        minLength={5}
-                        maxLength={20}
-                        autoComplete="new-password"
-                      />
-                      <TextField
-                        id="admin-phone"
-                        label="شماره همراه (اختیاری)"
-                        value={adminValues.phone}
-                        onChange={(value) =>
-                          setAdminValues((current) => ({
-                            ...current,
-                            phone: value,
-                          }))
-                        }
-                        pattern="09[0-9]{9}"
-                        maxLength={11}
-                        autoComplete="tel"
-                      />
-                    </div>
+                      ایجاد ادمین اولیه برای شرکت
+                    </label>
+                    <p className="mt-2 text-xs leading-5 text-text-secondary">
+                      در صورت انتخاب، ساخت شرکت و حساب ادمین در یک تراکنش انجام می‌شود.
+                    </p>
+                    {createInitialAdmin && (
+                      <>
+                        <h3 className="mb-3 mt-4 text-sm font-bold text-text-primary">
+                          اطلاعات ادمین اولیه
+                        </h3>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <TextField
+                            id="admin-first-name"
+                            label="نام"
+                            value={adminValues.firstName}
+                            onChange={(value) =>
+                              setAdminValues((current) => ({
+                                ...current,
+                                firstName: value,
+                              }))
+                            }
+                            required
+                            maxLength={100}
+                            autoComplete="given-name"
+                          />
+                          <TextField
+                            id="admin-last-name"
+                            label="نام خانوادگی"
+                            value={adminValues.lastName}
+                            onChange={(value) =>
+                              setAdminValues((current) => ({
+                                ...current,
+                                lastName: value,
+                              }))
+                            }
+                            required
+                            maxLength={100}
+                            autoComplete="family-name"
+                          />
+                          <TextField
+                            id="admin-username"
+                            label="نام کاربری"
+                            value={adminValues.username}
+                            onChange={(value) =>
+                              setAdminValues((current) => ({
+                                ...current,
+                                username: value,
+                              }))
+                            }
+                            required
+                            minLength={3}
+                            maxLength={100}
+                            pattern="[A-Za-z0-9._-]+"
+                            autoComplete="username"
+                          />
+                          <TextField
+                            id="admin-email"
+                            label="ایمیل"
+                            type="email"
+                            value={adminValues.email}
+                            onChange={(value) =>
+                              setAdminValues((current) => ({
+                                ...current,
+                                email: value,
+                              }))
+                            }
+                            required
+                            maxLength={255}
+                            autoComplete="email"
+                          />
+                          <TextField
+                            id="admin-password"
+                            label="گذرواژه اولیه"
+                            type="password"
+                            value={adminValues.password}
+                            onChange={(value) =>
+                              setAdminValues((current) => ({
+                                ...current,
+                                password: value,
+                              }))
+                            }
+                            required
+                            minLength={5}
+                            maxLength={20}
+                            autoComplete="new-password"
+                          />
+                          <TextField
+                            id="admin-phone"
+                            label="شماره همراه (اختیاری)"
+                            value={adminValues.phone}
+                            onChange={(value) =>
+                              setAdminValues((current) => ({
+                                ...current,
+                                phone: value,
+                              }))
+                            }
+                            pattern="09[0-9]{9}"
+                            maxLength={11}
+                            autoComplete="tel"
+                          />
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
               </>

@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
@@ -132,7 +133,7 @@ export function QuickCreateManagerPositionModal({
         </label>
         <label className="block text-sm font-medium text-text-primary">
           سطح مدیریتی
-          <select
+          <Select
             value={managementLevel}
             onChange={(e) =>
               setManagementLevel(e.target.value as ManagementLevel)
@@ -144,7 +145,7 @@ export function QuickCreateManagerPositionModal({
                 {managementLevelLabels[level]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {unitNotCreatedYet ? (
           <p className="text-xs leading-5 text-text-secondary">

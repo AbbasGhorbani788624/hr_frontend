@@ -1,3 +1,4 @@
+import { Input } from "../ui/Input";
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Save, Trash2 } from "lucide-react";
@@ -258,7 +259,7 @@ export function AdminEmployeeProfilePanel({
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <label className="flex items-center gap-2 text-sm">
-          <input
+          <Input
             type="checkbox"
             checked={values.user.isActive}
             onChange={(e) =>

@@ -5,10 +5,16 @@ import gregorian from "react-date-object/calendars/gregorian";
 import persian from "react-date-object/calendars/persian";
 import gregorian_en from "react-date-object/locales/gregorian_en";
 import persian_fa from "react-date-object/locales/persian_fa";
+import TimePickerModule from "react-multi-date-picker/plugins/time_picker";
 
 const DatePicker = (
   DatePickerModule as typeof DatePickerModule & {
     default: typeof DatePickerModule;
+  }
+).default;
+const TimePicker = (
+  TimePickerModule as typeof TimePickerModule & {
+    default: typeof TimePickerModule;
   }
 ).default;
 
@@ -24,32 +30,37 @@ type PersianDatePickerProps = {
   describedBy?: string;
   placeholder?: string;
   clearable?: boolean;
+  includeTime?: boolean;
 };
 
-function toPersianDate(value: string) {
+function toPersianDate(value: string, includeTime: boolean) {
   const isoDate = value.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
     return null;
   }
 
+  const dateValue = includeTime ? value.slice(0, 16) : isoDate;
+  const dateFormat = includeTime ? "YYYY-MM-DDTHH:mm" : "YYYY-MM-DD";
   const date = new DateObject({
-    date: isoDate,
-    format: "YYYY-MM-DD",
+    date: dateValue,
+    format: dateFormat,
     calendar: gregorian,
     locale: gregorian_en,
   });
 
-  if (!date.isValid || date.format("YYYY-MM-DD") !== isoDate) {
+  if (!date.isValid || date.format(dateFormat) !== dateValue) {
     return null;
   }
 
   return date.convert(persian, persian_fa);
 }
 
-function toGregorianDate(date: DateObject) {
+function toGregorianDate(date: DateObject, includeTime: boolean) {
+  const dateFormat = includeTime ? "YYYY-MM-DDTHH:mm" : "YYYY-MM-DD";
   return new DateObject(date)
     .convert(gregorian, gregorian_en)
-    .format("YYYY-MM-DD");
+    .setDigits(gregorian_en.digits)
+    .format(dateFormat);
 }
 
 export function PersianDatePicker({
@@ -64,17 +75,26 @@ export function PersianDatePicker({
   describedBy,
   placeholder = "انتخاب تاریخ",
   clearable,
+  includeTime = false,
 }: PersianDatePickerProps) {
   const canClear = clearable ?? !required;
+  const displayFormat = includeTime ? "YYYY/MM/DD HH:mm" : "YYYY/MM/DD";
 
   return (
     <div className="relative w-full" dir="rtl">
       <DatePicker
-        value={toPersianDate(value)}
-        onChange={(date) => onChange(date ? toGregorianDate(date) : "")}
+        value={toPersianDate(value, includeTime)}
+        onChange={(date) =>
+          onChange(date ? toGregorianDate(date, includeTime) : "")
+        }
         calendar={persian}
         locale={persian_fa}
-        format="YYYY/MM/DD"
+        format={displayFormat}
+        plugins={
+          includeTime
+            ? [<TimePicker key="time-picker" position="bottom" hideSeconds />]
+            : undefined
+        }
         calendarPosition="bottom-right"
         className="font-[Dana]"
         containerClassName="w-full"

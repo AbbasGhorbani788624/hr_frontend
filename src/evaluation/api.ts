@@ -1,0 +1,1222 @@
+import axios from "axios";
+import { api } from "../lib/api";
+
+type ApiEnvelope<T> = {
+  success: true;
+  data: T;
+};
+
+export type EvaluationCycleStatus =
+  | "DRAFT"
+  | "SCHEDULED"
+  | "ACTIVE"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export type EvaluationCycle = {
+  id: string;
+  companyId: string;
+  cycleNumber: number;
+  name: string;
+  description: string | null;
+  purpose: string | null;
+  status: EvaluationCycleStatus;
+  startDate: string;
+  endDate: string;
+  initialEndsAt: string;
+  duringEndsAt: string;
+  finalEndsAt: string;
+  activatedAt: string | null;
+  updatedAt: string;
+  assignmentCount?: number;
+};
+
+export type EvaluationAssignment = {
+  id: string;
+  cycleId: string;
+  relationship:
+    | "TOP_DOWN"
+    | "BOTTOM_UP"
+    | "PEER"
+    | "INTERNAL_CUSTOMER"
+    | "EXTERNAL_CUSTOMER"
+    | null;
+  status: string;
+  currentPhase: "INITIAL" | "DURING" | "FINAL" | null;
+  evaluateeEmployeeId: string;
+  evaluatorEmployeeId: string | null;
+  evaluatorExternalContactId: string | null;
+  orgSnapshot?: { assignmentSource?: EvaluationAssignmentSource } | null;
+  evaluatee?: { id: string; employeeCode: string | null; name: string | null };
+  evaluatorEmployee?: {
+    id: string;
+    employeeCode: string | null;
+    name: string | null;
+  };
+  evaluatorExternal?: {
+    id: string;
+    displayName: string;
+    email: string | null;
+  };
+};
+
+export type EvaluationAssignmentSnapshot = {
+  id: string;
+  assignmentId: string;
+  kind: "FINAL_EVALUATION" | "SELF_ASSESSMENT";
+  formSource: "ADMIN_DEFINED" | "AI_GENERATED";
+  templateId: string | null;
+  templateVersion: number | null;
+  schema: {
+    title?: string;
+    relationship?: string;
+    questions?: EvaluationFormQuestion[];
+  };
+};
+
+export type EvaluationAssignmentDetail = EvaluationAssignment & {
+  finalFormSnapshot?: EvaluationAssignmentSnapshot | null;
+  cycle?: EvaluationCycle;
+  phases?: EvaluationParticipationAssignment["phases"];
+};
+
+export type EvaluationActivationReadiness = {
+  cycleStatus: EvaluationCycleStatus;
+  assignmentCount: number;
+  missingRelationshipCount: number;
+  missingEvaluatorCount: number;
+  requiredRelationships: string[];
+  templatesByRelationship: Record<
+    string,
+    {
+      ready: boolean;
+      templateId: string | null;
+      version: number | null;
+      questionCount: number;
+    }
+  >;
+  canActivate: boolean;
+};
+
+export type EvaluationEmployee = {
+  id: string;
+  employeeCode: string | null;
+  employmentStatus: "ACTIVE" | "ON_LEAVE" | "TERMINATED";
+  person: { firstName: string; lastName: string };
+  orgContext?: {
+    workDepartmentName: string | null;
+    positionTitle: string | null;
+    directManagerEmployeeId: string | null;
+    directManagerName: string | null;
+    directManagerReason: string | null;
+  } | null;
+};
+
+export type EvaluationEmployeePage = {
+  success: true;
+  data: EvaluationEmployee[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+};
+
+export type EvaluationRelationship =
+  | "TOP_DOWN"
+  | "BOTTOM_UP"
+  | "PEER"
+  | "INTERNAL_CUSTOMER"
+  | "EXTERNAL_CUSTOMER";
+
+export type EvaluationAssignmentSource =
+  | "POSITION_MANAGER"
+  | "POSITION_HIERARCHY"
+  | "DEPARTMENT_MANAGER"
+  | "MANUAL";
+
+export type EvaluationParticipantSelection = {
+  relationship: EvaluationRelationship;
+  departmentIds?: string[];
+  employeeIds?: string[];
+  includeDescendants?: boolean;
+  evaluatorEmployeeId?: string;
+  externalContact?: {
+    displayName: string;
+    email: string;
+    organization?: string;
+    phone?: string;
+  };
+};
+
+export type EvaluationAssignmentProposal = {
+  evaluateeEmployeeId: string;
+  evaluatorEmployeeId: string | null;
+  evaluatee?: {
+    id: string;
+    employeeCode: string | null;
+    name: string | null;
+  } | null;
+  evaluator?: {
+    id: string;
+    employeeCode: string | null;
+    name: string | null;
+  } | null;
+  evaluatorExternalContactId?: string | null;
+  source: EvaluationAssignmentSource;
+  status: "VALID" | "INCOMPLETE";
+  warningCode: string | null;
+  evaluatorExternalContact?: {
+    displayName: string;
+    email: string;
+    organization?: string;
+    phone?: string;
+  };
+};
+
+export type EvaluationAssignmentPreview = {
+  relationship: EvaluationRelationship;
+  assignments: EvaluationAssignmentProposal[];
+  warnings: { code: string; count: number }[];
+  summary: {
+    evaluateeCount: number;
+    uniqueEvaluatorCount: number;
+    assignmentCount: number;
+    validCount: number;
+    incompleteCount: number;
+  };
+};
+
+export type EvaluationDepartment = {
+  id: string;
+  name: string;
+  parentId: string | null;
+  managerPositionId: string | null;
+  isSalesUnit: boolean;
+  resolvedManager?: {
+    managerEmployee: {
+      id: string;
+      firstName: string | null;
+      lastName: string | null;
+    } | null;
+    ambiguous: boolean;
+    status: string;
+  };
+};
+
+export type EvaluationHealth = {
+  companyId: string;
+  module: string;
+  implementationPhase: number;
+  status: string;
+  message: string;
+};
+
+export type EvaluationParticipationAssignment = EvaluationAssignment & {
+  participationRole: "EVALUATEE" | "EVALUATOR" | null;
+  phaseOverdue: boolean;
+  cycle?: EvaluationCycle;
+  phases?: {
+    id: string;
+    phase: "INITIAL" | "DURING" | "FINAL";
+    status: string;
+    opensAt: string;
+    closesAt: string;
+    closedAt: string | null;
+  }[];
+};
+
+export type EvaluationCycleInput = {
+  name: string;
+  description?: string;
+  purpose?: string;
+  startDate: string;
+  endDate: string;
+  initialEndsAt: string;
+  duringEndsAt: string;
+  finalEndsAt: string;
+};
+
+export type EvaluationFormRelationship =
+  | "BOTTOM_UP"
+  | "PEER"
+  | "INTERNAL_CUSTOMER"
+  | "EXTERNAL_CUSTOMER";
+
+export type EvaluationFormQuestionType =
+  | "TEXT"
+  | "SINGLE_CHOICE"
+  | "MULTIPLE_CHOICE"
+  | "YES_NO"
+  | "RATING_SCALE";
+
+export type EvaluationFormQuestionConfig = {
+  options?: { id?: string; label: string }[];
+  min?: number;
+  max?: number;
+  minLabel?: string;
+  maxLabel?: string;
+};
+
+export type EvaluationFormQuestion = {
+  id?: string;
+  sortOrder?: number;
+  questionType: EvaluationFormQuestionType;
+  prompt: string;
+  required: boolean;
+  config: EvaluationFormQuestionConfig;
+};
+
+export type EvaluationFormQuestionInput = Omit<
+  EvaluationFormQuestion,
+  "id" | "sortOrder"
+>;
+
+export type EvaluationFormTemplate = {
+  id: string;
+  companyId: string;
+  relationship: EvaluationFormRelationship;
+  title: string;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  version: number | null;
+  publishedAt: string | null;
+  archivedAt: string | null;
+  questionCount?: number;
+  questions?: EvaluationFormQuestion[];
+};
+
+export type EvaluationGoalStatus =
+  | "DRAFT"
+  | "PENDING_AGREEMENT"
+  | "LOCKED";
+
+export type EvaluationGoalRatingScale = {
+  levels: {
+    score: number;
+    label: string;
+    description: string;
+  }[];
+};
+
+export type EvaluationGoal = {
+  id: string;
+  assignmentId: string;
+  sortOrder: number;
+  title: string;
+  successCriteria: string;
+  ratingScale: EvaluationGoalRatingScale;
+  status: EvaluationGoalStatus;
+  createdAt: string;
+  updatedAt: string;
+  revisions?: {
+    id: string;
+    revisionNo: number;
+    source: string;
+    aiRunId: string | null;
+    snapshot: {
+      title: string;
+      successCriteria: string;
+      ratingScale: EvaluationGoalRatingScale;
+    };
+    createdAt: string;
+  }[];
+};
+
+export type EvaluationGoalInput = {
+  id?: string;
+  title: string;
+  successCriteria: string;
+  ratingScale: EvaluationGoalRatingScale;
+};
+
+export type EvaluationGoalsAgreementStatus = {
+  assignmentId: string;
+  goalsSubmittedForAgreementAt: string | null;
+  evaluateeGoalsApprovedAt: string | null;
+  evaluatorGoalsApprovedAt: string | null;
+  hasAiSuggestion: boolean;
+  goalCounts: Partial<Record<EvaluationGoalStatus, number>>;
+  assignmentStatus: string;
+  currentPhase: "INITIAL" | "DURING" | "FINAL" | null;
+};
+
+export type EvaluationSelfAssessment = {
+  id: string;
+  assignmentId: string;
+  status: "DRAFT" | "SUBMITTED";
+  responses: Record<string, unknown>;
+  submittedAt: string | null;
+  formSnapshotId: string;
+  aiRunId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  formSchema?: {
+    title?: string;
+    aiRunId?: string;
+    promptVersion?: string;
+    questions: EvaluationFormQuestion[];
+  };
+};
+
+export type EvaluationFinalForm = {
+  id: string;
+  assignmentId: string;
+  status: "DRAFT" | "SUBMITTED";
+  responses: Record<string, unknown>;
+  submittedAt: string | null;
+  submittedByEmployeeId: string | null;
+  submittedByExternalContactId: string | null;
+  formSnapshotId: string;
+  aiRunId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  formSchema?: {
+    title?: string;
+    relationship?: string;
+    questions: EvaluationFormQuestion[];
+  };
+};
+
+export type EvaluationExternalFinalFormResponse = {
+  assignmentId: string;
+  relationship: string;
+  externalContact: {
+    id: string;
+    displayName: string;
+  };
+  finalForm: EvaluationFinalForm | null;
+};
+
+export type EvaluationExternalAccessGrant = {
+  grantId: string;
+  token: string;
+  expiresAt: string;
+  assignmentId: string;
+  externalContactId: string;
+};
+
+export type EvaluationAnalysisAgentKind =
+  | "FAIRNESS_REVIEW"
+  | "COMPLETENESS_REVIEW"
+  | "REALISM_REVIEW"
+  | "SYNTHESIS_REPORT";
+
+export type EvaluationAnalysisAgentStatus = {
+  aiRunId: string;
+  status: "RUNNING" | "COMPLETED" | "FAILED";
+  error: string | null;
+  hasReport: boolean;
+  createdAt: string;
+};
+
+export type EvaluationAgentFinding = {
+  title: string;
+  detail: string;
+  severity: "low" | "medium" | "high";
+};
+
+export type EvaluationAgentReport = {
+  id: string;
+  assignmentId: string;
+  aiRunId: string;
+  agentKind: EvaluationAnalysisAgentKind;
+  report: {
+    summary?: string;
+    findings?: EvaluationAgentFinding[];
+    recommendations?: string[];
+    title?: string;
+    executiveSummary?: string;
+    strengths?: string[];
+    developmentAreas?: string[];
+    goalAlignmentNarrative?: string;
+    overallNarrative?: string;
+    reviewHighlights?: {
+      fairness?: string;
+      completeness?: string;
+      realism?: string;
+    };
+  };
+  createdAt: string;
+  aiRun?: {
+    id: string;
+    status: "RUNNING" | "COMPLETED" | "FAILED";
+    kind: EvaluationAnalysisAgentKind;
+    error?: string;
+  };
+};
+
+export type EvaluationAnalysis = {
+  assignmentId: string;
+  agents: Partial<
+    Record<EvaluationAnalysisAgentKind, EvaluationAnalysisAgentStatus | null>
+  >;
+  reports: EvaluationAgentReport[];
+};
+
+export type EvaluationPublishedSnapshot = {
+  version: number;
+  relationship: string;
+  title: string;
+  executiveSummary: string;
+  strengths: string[];
+  developmentAreas: string[];
+  goalAlignmentNarrative: string;
+  overallNarrative: string;
+  reviewHighlights: Record<string, unknown>;
+};
+
+export type EvaluationResult = {
+  id: string;
+  assignmentId: string;
+  status: "DRAFT" | "PUBLISHED";
+  draftSnapshot?: {
+    synthesis?: {
+      report?: EvaluationAgentReport["report"];
+    };
+  };
+  publishedSnapshot?: EvaluationPublishedSnapshot | null;
+  publishedAt: string | null;
+  publishedById?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type EvaluationInteraction = {
+  id: string;
+  assignmentId: string;
+  participantRole: "EVALUATEE" | "EVALUATOR";
+  authorEmployeeId: string;
+  createdAt: string;
+  mine: boolean;
+  rawContent?: string;
+  processedContent?: string;
+  publishedContent?: string;
+  counterpartMessage?: string | null;
+};
+
+export type EvaluationInteractionsResponse = {
+  viewerRole: "EVALUATEE" | "EVALUATOR";
+  duringPhaseOpen: boolean;
+  items: EvaluationInteraction[];
+};
+
+export type EvaluationEvidenceCategory =
+  | "ACTIVITY"
+  | "ACHIEVEMENT"
+  | "OBSERVATION"
+  | "OTHER";
+
+export type EvaluationEvidence = {
+  id: string;
+  assignmentId: string;
+  source: "EVALUATEE" | "EVALUATOR";
+  category: EvaluationEvidenceCategory;
+  title: string;
+  description: string | null;
+  fileId: string | null;
+  authorEmployeeId: string;
+  createdAt: string;
+  updatedAt: string;
+  file?: {
+    id: string;
+    fileName: string;
+    mimeType: string;
+    fileSize: number | string;
+  } | null;
+};
+
+const companyPath = (companyId: string) =>
+  `/companies/${encodeURIComponent(companyId)}`;
+
+export async function getEvaluationHealth(companyId: string) {
+  const { data } = await api.get<ApiEnvelope<EvaluationHealth>>(
+    `${companyPath(companyId)}/evaluation/health`,
+  );
+  return data.data;
+}
+
+export async function getEvaluationParticipationAssignments(companyId: string) {
+  const { data } = await api.get<
+    ApiEnvelope<EvaluationParticipationAssignment[]>
+  >(`${companyPath(companyId)}/evaluation/participation-assignments`);
+  return data.data;
+}
+
+export async function listEvaluationCycles(
+  companyId: string,
+  status?: EvaluationCycleStatus,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationCycle[]>>(
+    `${companyPath(companyId)}/evaluation-cycles`,
+    { params: status ? { status } : undefined },
+  );
+  return data.data;
+}
+
+export async function getEvaluationCycle(
+  companyId: string,
+  cycleId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationCycle>>(
+    `${companyPath(companyId)}/evaluation-cycles/${encodeURIComponent(cycleId)}`,
+  );
+  return data.data;
+}
+
+export async function createEvaluationCycle(
+  companyId: string,
+  input: EvaluationCycleInput,
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationCycle>>(
+    `${companyPath(companyId)}/evaluation-cycles`,
+    input,
+  );
+  return data.data;
+}
+
+export async function updateEvaluationCycle(
+  companyId: string,
+  cycleId: string,
+  input: Partial<EvaluationCycleInput>,
+) {
+  const { data } = await api.patch<ApiEnvelope<EvaluationCycle>>(
+    `${companyPath(companyId)}/evaluation-cycles/${encodeURIComponent(cycleId)}`,
+    input,
+  );
+  return data.data;
+}
+
+export async function deleteEvaluationCycle(
+  companyId: string,
+  cycleId: string,
+) {
+  const { data } = await api.delete<
+    ApiEnvelope<{ id: string; deletedAssignmentCount: number }>
+  >(
+    `${companyPath(companyId)}/evaluation-cycles/${encodeURIComponent(cycleId)}`,
+  );
+  return data.data;
+}
+
+export async function getEvaluationCycleReadiness(
+  companyId: string,
+  cycleId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationActivationReadiness>>(
+    `${companyPath(companyId)}/evaluation-cycles/${encodeURIComponent(cycleId)}/activation-readiness`,
+  );
+  return data.data;
+}
+
+export async function syncEvaluationParticipants(
+  companyId: string,
+  cycleId: string,
+  input:
+    | EvaluationParticipantSelection
+    | {
+        relationship: EvaluationRelationship;
+        assignments: {
+          evaluateeEmployeeId: string;
+          evaluatorEmployeeId?: string;
+          source: EvaluationAssignmentSource;
+          externalContact?: {
+            displayName: string;
+            email: string;
+            organization?: string;
+            phone?: string;
+          };
+        }[];
+      },
+) {
+  const { data } = await api.post<
+    ApiEnvelope<{
+      addedCount: number;
+      skippedExistingCount: number;
+      skippedNoValidEvaluatorCount?: number;
+      assignments: EvaluationAssignment[];
+    }>
+  >(
+    `${companyPath(companyId)}/evaluation-cycles/${encodeURIComponent(cycleId)}/participants`,
+    input,
+  );
+  return data.data;
+}
+
+export async function previewEvaluationParticipants(
+  companyId: string,
+  cycleId: string,
+  input: EvaluationParticipantSelection,
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationAssignmentPreview>>(
+    `${companyPath(companyId)}/evaluation-cycles/${encodeURIComponent(cycleId)}/participants/preview`,
+    input,
+  );
+  return data.data;
+}
+
+export async function listEvaluationAssignments(
+  companyId: string,
+  cycleId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationAssignment[]>>(
+    `${companyPath(companyId)}/evaluation-cycles/${encodeURIComponent(cycleId)}/assignments`,
+  );
+  return data.data;
+}
+
+export async function getEvaluationAssignment(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationAssignmentDetail>>(
+    `${companyPath(companyId)}/evaluation-assignments/${encodeURIComponent(assignmentId)}`,
+  );
+  return data.data;
+}
+
+export async function updateEvaluationAssignment(
+  companyId: string,
+  assignmentId: string,
+  input: {
+    relationship: NonNullable<EvaluationAssignment["relationship"]>;
+    evaluatorEmployeeId: string | null;
+  },
+) {
+  const { data } = await api.patch<ApiEnvelope<EvaluationAssignment>>(
+    `${companyPath(companyId)}/evaluation-assignments/${encodeURIComponent(assignmentId)}`,
+    input,
+  );
+  return data.data;
+}
+
+export async function deleteEvaluationAssignment(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.delete<
+    ApiEnvelope<{ deleted: boolean; assignmentId: string }>
+  >(
+    `${companyPath(companyId)}/evaluation-assignments/${encodeURIComponent(assignmentId)}`,
+  );
+  return data.data;
+}
+
+export async function activateEvaluationCycle(
+  companyId: string,
+  cycleId: string,
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationCycle>>(
+    `${companyPath(companyId)}/evaluation-cycles/${encodeURIComponent(cycleId)}/activate`,
+  );
+  return data.data;
+}
+
+export async function listEvaluationDepartments(companyId: string) {
+  const departments: EvaluationDepartment[] = [];
+  let page = 1;
+  let totalPages = 1;
+  while (page <= totalPages) {
+    const { data } = await api.get<
+      ApiEnvelope<{
+        items: EvaluationDepartment[];
+        meta: { totalPages: number };
+      }>
+    >(`${companyPath(companyId)}/departments`, {
+      params: {
+        page,
+        pageSize: 100,
+        status: "ACTIVE",
+        includeResolvedManager: true,
+      },
+    });
+    departments.push(...data.data.items);
+    totalPages = data.data.meta.totalPages;
+    page += 1;
+  }
+  return departments;
+}
+
+export async function listEvaluationEmployees(
+  companyId: string,
+  page: number,
+  search: string,
+  workDepartmentScope?: string | string[],
+) {
+  const workDepartmentIds = Array.isArray(workDepartmentScope)
+    ? workDepartmentScope
+    : undefined;
+  const workDepartmentId = Array.isArray(workDepartmentScope)
+    ? undefined
+    : workDepartmentScope;
+  const { data } = await api.get<EvaluationEmployeePage>(
+    `${companyPath(companyId)}/employees`,
+    {
+      params: {
+        page,
+        limit: 100,
+        search: search || undefined,
+        employmentStatus: "ACTIVE",
+        workDepartmentId,
+        workDepartmentIds,
+        includeOrgContext: true,
+      },
+      paramsSerializer: { indexes: null },
+    },
+  );
+  return data;
+}
+
+export async function listEvaluationFormTemplates(
+  companyId: string,
+  relationship: EvaluationFormRelationship,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationFormTemplate[]>>(
+    `${companyPath(companyId)}/evaluation-form-templates`,
+    { params: { relationship } },
+  );
+  return data.data;
+}
+
+export async function getEvaluationFormTemplate(
+  companyId: string,
+  templateId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationFormTemplate>>(
+    `${companyPath(companyId)}/evaluation-form-templates/${encodeURIComponent(templateId)}`,
+  );
+  return data.data;
+}
+
+export async function createEvaluationFormTemplate(
+  companyId: string,
+  input: { relationship: EvaluationFormRelationship; title: string },
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationFormTemplate>>(
+    `${companyPath(companyId)}/evaluation-form-templates`,
+    input,
+  );
+  return data.data;
+}
+
+export async function updateEvaluationFormTemplate(
+  companyId: string,
+  templateId: string,
+  input: { title: string },
+) {
+  const { data } = await api.patch<ApiEnvelope<EvaluationFormTemplate>>(
+    `${companyPath(companyId)}/evaluation-form-templates/${encodeURIComponent(templateId)}`,
+    input,
+  );
+  return data.data;
+}
+
+export async function replaceEvaluationFormQuestions(
+  companyId: string,
+  templateId: string,
+  questions: EvaluationFormQuestionInput[],
+) {
+  const { data } = await api.put<ApiEnvelope<EvaluationFormTemplate>>(
+    `${companyPath(companyId)}/evaluation-form-templates/${encodeURIComponent(templateId)}/questions`,
+    { questions },
+  );
+  return data.data;
+}
+
+export async function publishEvaluationFormTemplate(
+  companyId: string,
+  templateId: string,
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationFormTemplate>>(
+    `${companyPath(companyId)}/evaluation-form-templates/${encodeURIComponent(templateId)}/publish`,
+  );
+  return data.data;
+}
+
+const assignmentPath = (companyId: string, assignmentId: string) =>
+  `${companyPath(companyId)}/evaluation-assignments/${encodeURIComponent(assignmentId)}`;
+
+export async function listEvaluationGoals(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationGoal[]>>(
+    `${assignmentPath(companyId, assignmentId)}/goals`,
+  );
+  return data.data;
+}
+
+export async function getEvaluationGoalsAgreementStatus(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationGoalsAgreementStatus>>(
+    `${assignmentPath(companyId, assignmentId)}/goals/agreement-status`,
+  );
+  return data.data;
+}
+
+export async function suggestEvaluationGoals(
+  companyId: string,
+  assignmentId: string,
+  input: { userPrompt?: string; goalCount?: number },
+) {
+  const { data } = await api.post<
+    ApiEnvelope<{ aiRunId: string; goals: EvaluationGoal[] }>
+  >(`${assignmentPath(companyId, assignmentId)}/goals/suggest-ai`, input);
+  return data.data;
+}
+
+export async function replaceEvaluationGoals(
+  companyId: string,
+  assignmentId: string,
+  goals: EvaluationGoalInput[],
+) {
+  const { data } = await api.put<ApiEnvelope<EvaluationGoal[]>>(
+    `${assignmentPath(companyId, assignmentId)}/goals`,
+    { goals },
+  );
+  return data.data;
+}
+
+export async function submitEvaluationGoalsForAgreement(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.post<
+    ApiEnvelope<{ submittedAt: string; goals: EvaluationGoal[] }>
+  >(`${assignmentPath(companyId, assignmentId)}/goals/submit-for-agreement`);
+  return data.data;
+}
+
+export async function approveEvaluationGoals(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.post<
+    ApiEnvelope<EvaluationGoalsAgreementStatus & { locked: boolean }>
+  >(`${assignmentPath(companyId, assignmentId)}/goals/approve`);
+  return data.data;
+}
+
+export async function getEvaluationSelfAssessment(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationSelfAssessment | null>>(
+    `${assignmentPath(companyId, assignmentId)}/self-assessment`,
+  );
+  return data.data;
+}
+
+export async function generateEvaluationSelfAssessment(
+  companyId: string,
+  assignmentId: string,
+  input: { userPrompt?: string },
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationSelfAssessment>>(
+    `${assignmentPath(companyId, assignmentId)}/self-assessment/generate`,
+    input,
+  );
+  return data.data;
+}
+
+export async function patchEvaluationSelfAssessmentResponses(
+  companyId: string,
+  assignmentId: string,
+  responses: Record<string, unknown>,
+) {
+  const { data } = await api.patch<ApiEnvelope<EvaluationSelfAssessment>>(
+    `${assignmentPath(companyId, assignmentId)}/self-assessment/responses`,
+    { responses },
+  );
+  return data.data;
+}
+
+export async function submitEvaluationSelfAssessment(
+  companyId: string,
+  assignmentId: string,
+  responses?: Record<string, unknown>,
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationSelfAssessment>>(
+    `${assignmentPath(companyId, assignmentId)}/self-assessment/submit`,
+    responses ? { responses } : {},
+  );
+  return data.data;
+}
+
+export async function listEvaluationInteractions(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationInteractionsResponse>>(
+    `${assignmentPath(companyId, assignmentId)}/interactions`,
+  );
+  return data.data;
+}
+
+export async function createEvaluationInteraction(
+  companyId: string,
+  assignmentId: string,
+  rawContent: string,
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationInteraction>>(
+    `${assignmentPath(companyId, assignmentId)}/interactions`,
+    { rawContent },
+  );
+  return data.data;
+}
+
+export async function listEvaluationEvidence(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationEvidence[]>>(
+    `${assignmentPath(companyId, assignmentId)}/evidence`,
+  );
+  return data.data;
+}
+
+export async function createEvaluationEvidence(
+  companyId: string,
+  assignmentId: string,
+  input: {
+    title: string;
+    description?: string;
+    category: EvaluationEvidenceCategory;
+    fileId?: string;
+  },
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationEvidence>>(
+    `${assignmentPath(companyId, assignmentId)}/evidence`,
+    input,
+  );
+  return data.data;
+}
+
+export async function updateEvaluationEvidence(
+  companyId: string,
+  assignmentId: string,
+  evidenceId: string,
+  input: {
+    title?: string;
+    description?: string | null;
+    category?: EvaluationEvidenceCategory;
+    fileId?: string | null;
+  },
+) {
+  const { data } = await api.patch<ApiEnvelope<EvaluationEvidence>>(
+    `${assignmentPath(companyId, assignmentId)}/evidence/${encodeURIComponent(evidenceId)}`,
+    input,
+  );
+  return data.data;
+}
+
+export async function getEvaluationFinalForm(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationFinalForm | null>>(
+    `${assignmentPath(companyId, assignmentId)}/final-form`,
+  );
+  return data.data;
+}
+
+export async function generateEvaluationFinalForm(
+  companyId: string,
+  assignmentId: string,
+  input: { userPrompt?: string },
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationFinalForm>>(
+    `${assignmentPath(companyId, assignmentId)}/final-form/generate`,
+    input,
+  );
+  return data.data;
+}
+
+export async function bootstrapEvaluationFinalForm(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.post<
+    ApiEnvelope<{
+      skipped: boolean;
+      reason?: string;
+      formResponseId?: string;
+      snapshotId?: string;
+      externalAccess?: unknown;
+    }>
+  >(`${assignmentPath(companyId, assignmentId)}/final-form/bootstrap`);
+  return data.data;
+}
+
+export async function patchEvaluationFinalFormResponses(
+  companyId: string,
+  assignmentId: string,
+  responses: Record<string, unknown>,
+) {
+  const { data } = await api.patch<ApiEnvelope<EvaluationFinalForm>>(
+    `${assignmentPath(companyId, assignmentId)}/final-form/responses`,
+    { responses },
+  );
+  return data.data;
+}
+
+export async function submitEvaluationFinalForm(
+  companyId: string,
+  assignmentId: string,
+  responses?: Record<string, unknown>,
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationFinalForm>>(
+    `${assignmentPath(companyId, assignmentId)}/final-form/submit`,
+    responses ? { responses } : {},
+  );
+  return data.data;
+}
+
+export async function issueEvaluationExternalAccess(
+  companyId: string,
+  assignmentId: string,
+  input: { expiresAt?: string; revokeExisting?: boolean } = {},
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationExternalAccessGrant>>(
+    `${companyPath(companyId)}/evaluation-assignments/${encodeURIComponent(assignmentId)}/external-access`,
+    input,
+  );
+  return data.data;
+}
+
+export async function revokeEvaluationExternalAccess(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.post<
+    ApiEnvelope<{ revokedCount: number }>
+  >(
+    `${companyPath(companyId)}/evaluation-assignments/${encodeURIComponent(assignmentId)}/external-access/revoke`,
+  );
+  return data.data;
+}
+
+const externalApiBaseUrl = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:4000"
+).replace(/\/+$/, "");
+
+const externalEvaluationApi = axios.create({
+  baseURL: `${externalApiBaseUrl}/api/evaluation/external`,
+  withCredentials: false,
+});
+
+export async function getExternalEvaluationFinalForm(
+  assignmentId: string,
+  token: string,
+) {
+  const { data } = await externalEvaluationApi.get<
+    ApiEnvelope<EvaluationExternalFinalFormResponse>
+  >(`/assignments/${encodeURIComponent(assignmentId)}/final-form`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return data.data;
+}
+
+export async function patchExternalEvaluationFinalForm(
+  assignmentId: string,
+  token: string,
+  responses: Record<string, unknown>,
+) {
+  const { data } = await externalEvaluationApi.patch<
+    ApiEnvelope<{
+      assignmentId: string;
+      externalContactId: string;
+      grantId: string;
+      finalForm: EvaluationFinalForm;
+    }>
+  >(
+    `/assignments/${encodeURIComponent(assignmentId)}/final-form/responses`,
+    { responses },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return data.data;
+}
+
+export async function submitExternalEvaluationFinalForm(
+  assignmentId: string,
+  token: string,
+  responses?: Record<string, unknown>,
+) {
+  const { data } = await externalEvaluationApi.post<
+    ApiEnvelope<{
+      assignmentId: string;
+      externalContactId: string;
+      finalForm: EvaluationFinalForm;
+    }>
+  >(
+    `/assignments/${encodeURIComponent(assignmentId)}/final-form/submit`,
+    responses ? { responses } : {},
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return data.data;
+}
+
+export async function runEvaluationAnalysis(
+  companyId: string,
+  assignmentId: string,
+  forceRetry = false,
+) {
+  const { data } = await api.post<
+    ApiEnvelope<{
+      assignmentId: string;
+      resultId: string;
+      reviews: unknown;
+      synthesis: unknown;
+    }>
+  >(
+    `${companyPath(companyId)}/evaluation-assignments/${encodeURIComponent(assignmentId)}/analysis/run`,
+    { forceRetry },
+  );
+  return data.data;
+}
+
+export async function getEvaluationAnalysis(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationAnalysis>>(
+    `${companyPath(companyId)}/evaluation-assignments/${encodeURIComponent(assignmentId)}/analysis`,
+  );
+  return data.data;
+}
+
+export async function getEvaluationResult(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.get<ApiEnvelope<EvaluationResult | null>>(
+    `${companyPath(companyId)}/evaluation-assignments/${encodeURIComponent(assignmentId)}/result`,
+  );
+  return data.data;
+}
+
+export async function publishEvaluationResult(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.post<ApiEnvelope<EvaluationResult>>(
+    `${companyPath(companyId)}/evaluation-assignments/${encodeURIComponent(assignmentId)}/result/publish`,
+  );
+  return data.data;
+}
+
+export async function processEvaluationPhaseSchedule(
+  companyId: string,
+  input: { asOf?: string } = {},
+) {
+  const { data } = await api.post<
+    ApiEnvelope<{
+      initialToDuringCount: number;
+      duringToFinalCount: number;
+      finalCompletedCount: number;
+    }>
+  >(`${companyPath(companyId)}/evaluation/process-phase-schedule`, input);
+  return data.data;
+}

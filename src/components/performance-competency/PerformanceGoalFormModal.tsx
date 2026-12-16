@@ -1,3 +1,5 @@
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Plus, Trash2 } from "lucide-react";
@@ -48,6 +50,9 @@ type PerformanceGoalFormModalProps = {
   initialOwnerLabels?: { id: string; name: string }[];
   onBatchOwnersCompleted?: (employeeIds: string[]) => void;
   editGoalId?: string | null;
+  prefillValues?: PerformanceGoalFormValues | null;
+  persistMode?: "api" | "callback";
+  onPersist?: (values: PerformanceGoalFormValues) => void;
 };
 
 class PartialEmployeeGoalSaveError extends Error {
@@ -143,6 +148,9 @@ export function PerformanceGoalFormModal({
   initialOwnerLabels = [],
   onBatchOwnersCompleted,
   editGoalId = null,
+  prefillValues = null,
+  persistMode = "api",
+  onPersist,
 }: PerformanceGoalFormModalProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<PerformanceGoalFormValues>(() =>
@@ -202,6 +210,14 @@ export function PerformanceGoalFormModal({
       const owner =
         initialOwnerId ??
         (initialScope === "COMPANY" ? companyId : "");
+      if (prefillValues) {
+        setValues({
+          ...prefillValues,
+          scope: initialScope,
+          ownerId: owner,
+        });
+        return;
+      }
       setValues(emptyGoalForm(companyId, initialScope));
       setValues((prev) => ({
         ...prev,
@@ -217,6 +233,7 @@ export function PerformanceGoalFormModal({
     companyId,
     initialScope,
     initialOwnerId,
+    prefillValues,
   ]);
 
   const { options: ownerOptions } = useOrgEntityOptions(
@@ -241,6 +258,11 @@ export function PerformanceGoalFormModal({
       setErrors(validation);
       if (Object.keys(validation).length > 0) {
         throw new Error("validation");
+      }
+
+      if (persistMode === "callback" && onPersist) {
+        onPersist(values);
+        return { profileIds: [], completedEmployeeIds: [] };
       }
 
       const payload = buildGoalApiPayload(values);
@@ -412,7 +434,7 @@ export function PerformanceGoalFormModal({
                 <span>
                   سطح هدف <span className="text-danger">*</span>
                 </span>
-                <select
+                <Select
                   value={values.scope}
                   disabled={isEdit || isEmployeeBatch}
                   onChange={(e) => setScope(e.target.value as OrgScope)}
@@ -427,7 +449,7 @@ export function PerformanceGoalFormModal({
                       {scopeLabel[scope]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
 
               <label className="block space-y-1">
@@ -444,20 +466,20 @@ export function PerformanceGoalFormModal({
                         <li key={employee.id}>{employee.name}</li>
                       ))}
                     </ul>
-                    <button
+                    <Button
                       type="button"
                       onClick={onClose}
                       className="text-xs font-medium text-primary hover:underline"
                     >
                       بازگشت به انتخاب کارمند
-                    </button>
+                    </Button>
                   </div>
                 ) : values.scope === "COMPANY" ? (
                   <div className={`flex items-center ${fieldClass} text-text-secondary`}>
                     {companyName || "شرکت جاری"}
                   </div>
                 ) : (
-                  <select
+                  <Select
                     value={values.ownerId}
                     disabled={isEdit}
                     onChange={(e) =>
@@ -471,7 +493,7 @@ export function PerformanceGoalFormModal({
                         {option.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 )}
                 <FieldError message={errors.ownerId} />
               </label>
@@ -496,7 +518,7 @@ export function PerformanceGoalFormModal({
               <span>
                 شرح هدف <span className="text-danger">*</span>
               </span>
-              <textarea
+              <Textarea
                 value={values.description}
                 rows={3}
                 onChange={(e) =>
@@ -532,7 +554,7 @@ export function PerformanceGoalFormModal({
                 <span>
                   روش اندازه‌گیری <span className="text-danger">*</span>
                 </span>
-                <select
+                <Select
                   value={values.measurementType}
                   onChange={(e) => {
                     const measurementType = e.target
@@ -560,7 +582,7 @@ export function PerformanceGoalFormModal({
                       {option.label}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <FieldError message={errors.measurementType} />
               </label>
 
@@ -569,7 +591,7 @@ export function PerformanceGoalFormModal({
                   <span>
                     واحد اندازه‌گیری <span className="text-danger">*</span>
                   </span>
-                  <select
+                  <Select
                     value={values.unit}
                     onChange={(e) =>
                       setValues((p) => ({ ...p, unit: e.target.value }))
@@ -582,7 +604,7 @@ export function PerformanceGoalFormModal({
                         {option.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <FieldError message={errors.unit} />
                 </label>
               ) : null}
@@ -618,7 +640,7 @@ export function PerformanceGoalFormModal({
                   required
                   error={errors.measurementDirection}
                 >
-                  <select
+                  <Select
                     value={values.measurementDirection}
                     onChange={(e) =>
                       setValues((p) => ({
@@ -635,7 +657,7 @@ export function PerformanceGoalFormModal({
                         {option.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </FormField>
               </div>
             ) : null}
@@ -681,7 +703,7 @@ export function PerformanceGoalFormModal({
                         }))
                       }
                     />
-                    <select
+                    <Select
                       value={row.achievementLevel}
                       onChange={(e) =>
                         setValues((p) => ({
@@ -704,8 +726,8 @@ export function PerformanceGoalFormModal({
                           {option.label}
                         </option>
                       ))}
-                    </select>
-                    <textarea
+                    </Select>
+                    <Textarea
                       value={row.description}
                       rows={2}
                       placeholder="توضیحات"
@@ -722,7 +744,7 @@ export function PerformanceGoalFormModal({
                       }
                     />
                     <div className="sm:col-span-2 flex justify-end">
-                      <button
+                      <Button
                         type="button"
                         className="inline-flex items-center gap-1 text-xs text-danger"
                         onClick={() =>
@@ -736,7 +758,7 @@ export function PerformanceGoalFormModal({
                       >
                         <Trash2 className="size-3.5" />
                         حذف
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ))}
@@ -749,7 +771,7 @@ export function PerformanceGoalFormModal({
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1">
                 <span>منبع داده</span>
-                <select
+                <Select
                   value={values.dataSource}
                   onChange={(e) =>
                     setValues((p) => ({
@@ -766,7 +788,7 @@ export function PerformanceGoalFormModal({
                       {option.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               {values.dataSource === "OTHER" ? (
                 <label className="block space-y-1">
@@ -811,7 +833,7 @@ export function PerformanceGoalFormModal({
               error={errors.measurementFrequency}
               hint="بازه اعتبار هدف با تناوب اندازه‌گیری متفاوت است؛ مثلاً هدف یک‌ساله می‌تواند ماهانه اندازه‌گیری شود."
             >
-              <select
+              <Select
                 value={values.measurementFrequency}
                 onChange={(e) =>
                   setValues((p) => ({
@@ -828,7 +850,7 @@ export function PerformanceGoalFormModal({
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </FormField>
           </FormSection>
 

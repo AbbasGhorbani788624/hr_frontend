@@ -1,3 +1,5 @@
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
@@ -173,7 +175,7 @@ export function CompetencyRequirementRow({
           >
             شایستگی *
           </label>
-          <select
+          <Select
             id={`${row.rowId}-competency`}
             value={row.competencyId}
             disabled={disabled || isInactive}
@@ -205,7 +207,7 @@ export function CompetencyRequirementRow({
                 {competency.name}
               </option>
             ))}
-          </select>
+          </Select>
           {errors?.competencyId && (
             <p className="mt-1 text-xs text-danger" role="alert">
               {errors.competencyId}
@@ -220,7 +222,7 @@ export function CompetencyRequirementRow({
           >
             سطح موردنیاز *
           </label>
-          <select
+          <Select
             id={`${row.rowId}-level`}
             value={row.requiredLevelId}
             disabled={
@@ -253,7 +255,7 @@ export function CompetencyRequirementRow({
                 سطح {toFarsiNumber(level.level)} — {level.title}
               </option>
             ))}
-          </select>
+          </Select>
           {currentLevelError && (
             <div className="mt-1 flex items-center justify-between gap-2">
               <p className="text-xs leading-5 text-danger" role="alert">
@@ -280,7 +282,7 @@ export function CompetencyRequirementRow({
           >
             اهمیت
           </label>
-          <select
+          <Select
             id={`${row.rowId}-importance`}
             value={row.importance}
             disabled={disabled || isInactive}
@@ -300,7 +302,7 @@ export function CompetencyRequirementRow({
                 {importanceLabels[importance]}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div className="md:col-span-2 xl:col-span-3">
@@ -310,7 +312,7 @@ export function CompetencyRequirementRow({
           >
             توضیحات
           </label>
-          <textarea
+          <Textarea
             id={`${row.rowId}-description`}
             value={row.description}
             maxLength={10000}

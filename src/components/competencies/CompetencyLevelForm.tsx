@@ -1,3 +1,4 @@
+import { Textarea } from "../ui/Textarea";
 import { useState, type FormEvent } from "react";
 import * as yup from "yup";
 import { LoaderCircle, Plus, Save, Trash2, X } from "lucide-react";
@@ -257,7 +258,7 @@ export function CompetencyLevelForm({
           >
             توضیحات
           </label>
-          <textarea
+          <Textarea
             id="level-description"
             value={values.description}
             onChange={(event) =>
@@ -315,7 +316,7 @@ export function CompetencyLevelForm({
                 key={`indicator-${index}`}
                 className="flex items-start gap-2"
               >
-                <textarea
+                <Textarea
                   aria-label={`شاخص رفتاری ${toFarsiNumber(index + 1)}`}
                   value={indicator}
                   onChange={(event) =>

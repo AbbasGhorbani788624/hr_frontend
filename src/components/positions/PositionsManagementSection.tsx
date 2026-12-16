@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -323,7 +324,7 @@ export function PositionsManagementSection({
             >
               وضعیت
             </label>
-            <select
+            <Select
               id="position-status-filter"
               value={statusFilter}
               onChange={(event) => {
@@ -339,7 +340,7 @@ export function PositionsManagementSection({
               <option value="">همه</option>
               <option value="ACTIVE">فعال</option>
               <option value="INACTIVE">غیرفعال</option>
-            </select>
+            </Select>
           </div>
         </div>
       </div>
@@ -418,7 +419,7 @@ export function PositionsManagementSection({
                   <th className={dataTableHeadCellClassName}>واحد</th>
                   <th className={dataTableHeadCellClassName}>نوع</th>
                   <th className={dataTableHeadCellClassName}>سطح مدیریتی</th>
-                  <th className={dataTableHeadCellClassName}>شرح</th>
+                  <th className={dataTableHeadCellClassName}>هدف / شرح</th>
                   <th className={dataTableHeadCellClassName}>عملیات</th>
                 </tr>
               </thead>
@@ -461,9 +462,13 @@ export function PositionsManagementSection({
                   <td className={dataTableBodyCellClassName}>
                     <span
                       className="block truncate"
-                      title={position.description ?? ""}
+                      title={
+                        [position.purpose, position.description]
+                          .filter(Boolean)
+                          .join("\n\n") || ""
+                      }
                     >
-                      {position.description || "—"}
+                      {position.purpose || position.description || "—"}
                     </span>
                   </td>
                   <td className={`${dataTableBodyCellClassName} table-actions-cell`}>

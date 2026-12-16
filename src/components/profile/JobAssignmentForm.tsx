@@ -1,3 +1,6 @@
+import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useState, type FormEvent } from "react";
 import * as yup from "yup";
 import { LoaderCircle, Save, X } from "lucide-react";
@@ -149,7 +152,7 @@ export function JobAssignmentForm({
         ) : (
           <label className="text-sm font-medium text-text-primary sm:col-span-2">
             عنوان شغل *
-            <select
+            <Select
               required
               value={values.jobId}
               onChange={(event) =>
@@ -167,7 +170,7 @@ export function JobAssignmentForm({
                   {job.title}
                 </option>
               ))}
-            </select>
+            </Select>
             {errors.jobId && (
               <span className="mt-1 block text-xs text-danger" role="alert">
                 {errors.jobId}
@@ -215,7 +218,7 @@ export function JobAssignmentForm({
 
         <label className="text-sm font-medium text-text-primary">
           وضعیت سابقه
-          <select
+          <Select
             value={values.status}
             onChange={(event) =>
               updateValue(
@@ -228,11 +231,11 @@ export function JobAssignmentForm({
           >
             <option value="ACTIVE">فعال</option>
             <option value="INACTIVE">غیرفعال</option>
-          </select>
+          </Select>
         </label>
 
         <label className="flex items-center gap-3 self-end rounded-xl border border-border bg-background p-3 text-sm font-medium text-text-primary">
-          <input
+          <Input
             type="checkbox"
             checked={values.isPrimary}
             onChange={(event) =>
@@ -251,7 +254,7 @@ export function JobAssignmentForm({
 
         <label className="text-sm font-medium text-text-primary">
           سطح تسلط به شغل
-          <select
+          <Select
             value={values.proficiencyLevel}
             onChange={(event) =>
               updateValue(
@@ -268,12 +271,12 @@ export function JobAssignmentForm({
                 {proficiencyLabels[level]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="text-sm font-medium text-text-primary sm:col-span-2">
           توضیحات
-          <textarea
+          <Textarea
             maxLength={10000}
             rows={3}
             value={values.description}

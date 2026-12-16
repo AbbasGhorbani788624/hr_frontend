@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -463,7 +464,7 @@ export function CompetencyBankSection({
             >
               وضعیت
             </label>
-            <select
+            <Select
               id="competency-status-filter"
               value={statusFilter}
               onChange={(event) => {
@@ -479,7 +480,7 @@ export function CompetencyBankSection({
               <option value="">همه</option>
               <option value="ACTIVE">فعال</option>
               <option value="INACTIVE">غیرفعال</option>
-            </select>
+            </Select>
           </div>
         </div>
       </div>

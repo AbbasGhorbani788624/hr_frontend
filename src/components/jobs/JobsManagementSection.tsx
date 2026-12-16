@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -61,8 +62,9 @@ export function JobsManagementSection({
   onOpenJobDetail?: (jobId: string) => void;
 }) {
   const [jobs, setJobs] = useState<JobRecord[]>([]);
-  const [pagination, setPagination] =
-    useState<JobsResponse["pagination"] | null>(null);
+  const [pagination, setPagination] = useState<
+    JobsResponse["pagination"] | null
+  >(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [operationError, setOperationError] = useState("");
@@ -84,7 +86,9 @@ export function JobsManagementSection({
   );
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [jobToDelete, setJobToDelete] = useState<JobRecord | null>(null);
-  const [jobToDeactivate, setJobToDeactivate] = useState<JobRecord | null>(null);
+  const [jobToDeactivate, setJobToDeactivate] = useState<JobRecord | null>(
+    null,
+  );
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
   useEffect(() => {
     if (!initialEditJobId) {
@@ -135,7 +139,9 @@ export function JobsManagementSection({
       })
       .catch((error: unknown) => {
         if (isMounted) {
-          setLoadError(getApiErrorMessage(error, "دریافت فهرست مشاغل انجام نشد."));
+          setLoadError(
+            getApiErrorMessage(error, "دریافت فهرست مشاغل انجام نشد."),
+          );
         }
       })
       .finally(() => {
@@ -215,9 +221,7 @@ export function JobsManagementSection({
       setPage(1);
       refreshJobs();
     } catch (error) {
-      setOperationError(
-        getApiErrorMessage(error, "حذف شغل انجام نشد."),
-      );
+      setOperationError(getApiErrorMessage(error, "حذف شغل انجام نشد."));
     } finally {
       setDeletingId(null);
     }
@@ -263,7 +267,7 @@ export function JobsManagementSection({
             >
               وضعیت
             </label>
-            <select
+            <Select
               id="job-status-filter"
               value={statusFilter}
               onChange={(event) => {
@@ -279,7 +283,7 @@ export function JobsManagementSection({
               <option value="">همه</option>
               <option value="ACTIVE">فعال</option>
               <option value="INACTIVE">غیرفعال</option>
-            </select>
+            </Select>
           </div>
         </div>
       </div>
@@ -355,108 +359,119 @@ export function JobsManagementSection({
                 </tr>
               </thead>
               <tbody>
-            {jobs.map((job) => (
-              <tr key={job.id} className="border-b border-border last:border-b-0">
-                <td className={dataTableBodyCellClassName}>
-                  <span className="block truncate" title={job.title}>
-                    {job.title}
-                  </span>
-                </td>
-                <td className={dataTableBodyCellClassName}>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                      job.status === "ACTIVE"
-                        ? "bg-success/10 text-success"
-                        : "bg-background text-text-secondary"
-                    }`}
+                {jobs.map((job) => (
+                  <tr
+                    key={job.id}
+                    className="border-b border-border last:border-b-0"
                   >
-                    {job.status === "ACTIVE" ? "فعال" : "غیرفعال"}
-                  </span>
-                </td>
-                <td className={dataTableBodyCellClassName}>
-                  {job.jobFamily?.name ?? "—"}
-                </td>
-                <td className={dataTableBodyCellClassName}>
-                  {job.jobLevel?.name ?? "—"}
-                </td>
-                <td className={dataTableBodyCellClassName}>
-                  {showCareerHierarchy ? "—" : (job.parentJob?.title ?? "—")}
-                </td>
-                <td className={dataTableBodyCellClassName}>
-                  {job.employmentCategory ?? "—"}
-                </td>
-                <td className={dataTableBodyCellClassName}>
-                  {job.minimumExperience == null
-                    ? "—"
-                    : `${toFarsiNumber(job.minimumExperience)} سال`}
-                </td>
-                <td className={dataTableBodyCellClassName}>
-                  <span
-                    className="block truncate"
-                    title={job.supplementaryDescription ?? ""}
-                  >
-                    {job.supplementaryDescription || "—"}
-                  </span>
-                </td>
-                <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
-                  <div className={tableActionsClassName}>
-                    {onOpenJobDetail ? (
-                      <Button
-                        type="button"
-                        onClick={() => onOpenJobDetail(job.id)}
-                        className={rowActionButtonClassName}
+                    <td className={dataTableBodyCellClassName}>
+                      <span className="block truncate" title={job.title}>
+                        {job.title}
+                      </span>
+                    </td>
+                    <td className={dataTableBodyCellClassName}>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                          job.status === "ACTIVE"
+                            ? "bg-success/10 text-success"
+                            : "bg-background text-text-secondary"
+                        }`}
                       >
-                        <Eye className="size-4" aria-hidden="true" />
-                        جزئیات
-                      </Button>
-                    ) : null}
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        setOperationError("");
-                        setActiveJob(job);
-                      }}
-                      className={rowActionButtonClassName}
-                    >
-                      <Pencil className="size-4" aria-hidden="true" />
-                      ویرایش
-                    </Button>
-                    {job.status === "ACTIVE" ? (
-                      <Button
-                        type="button"
-                        disabled={deactivatingId === job.id}
-                        onClick={() => {
-                          setOperationError("");
-                          setJobToDeactivate(job);
-                        }}
-                        className={rowActionButtonClassName}
+                        {job.status === "ACTIVE" ? "فعال" : "غیرفعال"}
+                      </span>
+                    </td>
+                    <td className={dataTableBodyCellClassName}>
+                      {job.jobFamily?.name ?? "—"}
+                    </td>
+                    <td className={dataTableBodyCellClassName}>
+                      {job.jobLevel?.name ?? "—"}
+                    </td>
+                    <td className={dataTableBodyCellClassName}>
+                      {showCareerHierarchy
+                        ? "—"
+                        : (job.parentJob?.title ?? "—")}
+                    </td>
+                    <td className={dataTableBodyCellClassName}>
+                      {job.employmentCategory ?? "—"}
+                    </td>
+                    <td className={dataTableBodyCellClassName}>
+                      {job.minimumExperience == null
+                        ? "—"
+                        : `${toFarsiNumber(job.minimumExperience)} سال`}
+                    </td>
+                    <td className={dataTableBodyCellClassName}>
+                      <span
+                        className="block truncate"
+                        title={
+                          [job.purpose, job.supplementaryDescription]
+                            .filter(Boolean)
+                            .join("\n\n") || ""
+                        }
                       >
-                        غیرفعال
-                      </Button>
-                    ) : null}
-                    <Button
-                      type="button"
-                      disabled={deletingId === job.id}
-                      onClick={() => {
-                        setOperationError("");
-                        setJobToDelete(job);
-                      }}
-                      className={rowActionButtonDangerClassName}
+                        {job.purpose || job.supplementaryDescription || "—"}
+                      </span>
+                    </td>
+                    <td
+                      className={`${dataTableBodyCellClassName} table-actions-cell`}
                     >
-                      {deletingId === job.id ? (
-                        <LoaderCircle
-                          className="size-4 animate-spin"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      )}
-                      حذف دائمی
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                      <div className={tableActionsClassName}>
+                        {onOpenJobDetail ? (
+                          <Button
+                            type="button"
+                            onClick={() => onOpenJobDetail(job.id)}
+                            className={rowActionButtonClassName}
+                          >
+                            <Eye className="size-4" aria-hidden="true" />
+                            جزئیات
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            setOperationError("");
+                            setActiveJob(job);
+                          }}
+                          className={rowActionButtonClassName}
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                          ویرایش
+                        </Button>
+                        {job.status === "ACTIVE" ? (
+                          <Button
+                            type="button"
+                            disabled={deactivatingId === job.id}
+                            onClick={() => {
+                              setOperationError("");
+                              setJobToDeactivate(job);
+                            }}
+                            className={rowActionButtonClassName}
+                          >
+                            غیرفعال
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          disabled={deletingId === job.id}
+                          onClick={() => {
+                            setOperationError("");
+                            setJobToDelete(job);
+                          }}
+                          className={rowActionButtonDangerClassName}
+                        >
+                          {deletingId === job.id ? (
+                            <LoaderCircle
+                              className="size-4 animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          )}
+                          حذف دائمی
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -574,9 +589,8 @@ export function JobsManagementSection({
       >
         <p className="text-sm leading-6 text-text-secondary">
           شغل «{jobToDelete?.title}» برای همیشه حذف شود؟ ارتباط‌های پست–شغل،
-          شایستگی و شغل‌های فرزند بدون انتساب کارمند به‌صورت خودکار پاک
-          می‌شوند. انتساب کارمند مانع حذف است؛ در آن صورت از «غیرفعال»
-          استفاده کنید.
+          شایستگی و شغل‌های فرزند بدون انتساب کارمند به‌صورت خودکار پاک می‌شوند.
+          انتساب کارمند مانع حذف است؛ در آن صورت از «غیرفعال» استفاده کنید.
         </p>
         {operationError && (
           <p

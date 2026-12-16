@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import { LoaderCircle } from "lucide-react";
 import type { OrgScope } from "./types";
 import { scopeLabel } from "./labels";
@@ -49,7 +50,7 @@ export function OrgScopeEntitySelect({
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="block space-y-1.5 text-sm">
         <span className="font-medium text-text-primary">سطح سازمانی</span>
-        <select
+        <Select
           value={scope}
           onChange={(event) => {
             onScopeChange(event.target.value as OrgScope);
@@ -61,7 +62,7 @@ export function OrgScopeEntitySelect({
               {scopeLabel[item]}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
 
       <div className="block space-y-1.5 text-sm">
@@ -81,7 +82,7 @@ export function OrgScopeEntitySelect({
             موجودیتی برای این سطح ثبت نشده است.
           </p>
         ) : (
-          <select
+          <Select
             value={entityId}
             onChange={(event) => onEntityChange(event.target.value)}
             className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
@@ -92,7 +93,7 @@ export function OrgScopeEntitySelect({
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         )}
       </div>
     </div>

@@ -268,9 +268,11 @@ function adaptChatBlocks(
     if (block) blocks.push(block);
   }
 
+  const blocksWithEmbeddedForms = promoteEmbeddedFormBlocks(blocks);
+
   const response = generativeUIResponseSchema.safeParse({
     version: 1,
-    blocks,
+    blocks: blocksWithEmbeddedForms,
   });
   if (!response.success) {
     return {
@@ -605,8 +607,113 @@ function summarizeShape(
   return { type: typeof value };
 }
 
+function coerceCardFieldsToFormBlock(raw: Record<string, unknown>): unknown {
+  if (
+    raw.type !== "card" ||
+    !Array.isArray(raw.fields) ||
+    raw.fields.length === 0
+  ) {
+    return raw;
+  }
+  const title =
+    typeof raw.title === "string" && raw.title.trim().length > 0
+      ? raw.title
+      : "فرم";
+  return {
+    type: "form",
+    title,
+    fields: raw.fields,
+    ...(typeof raw.description === "string"
+      ? { description: raw.description }
+      : {}),
+    ...(typeof raw.submitLabel === "string"
+      ? { submitLabel: raw.submitLabel }
+      : {}),
+  };
+}
+
+function promoteEmbeddedFormBlocks(blocks: ContentBlock[]): ContentBlock[] {
+  const promoted: ContentBlock[] = [];
+  for (const block of blocks) {
+    if (block.type !== "text") {
+      promoted.push(block);
+      continue;
+    }
+    const extracted = extractFormBlocksFromAssistantText(block.content);
+    if (!extracted.forms.length) {
+      promoted.push(block);
+      continue;
+    }
+    if (extracted.remainingText.trim()) {
+      promoted.push({ type: "text", content: extracted.remainingText });
+    }
+    promoted.push(...extracted.forms);
+  }
+  return promoted;
+}
+
+function extractFormBlocksFromAssistantText(text: string): {
+  remainingText: string;
+  forms: ContentBlock[];
+} {
+  const forms: ContentBlock[] = [];
+  let remainingText = text;
+  const fencePattern = /```(?:json)?\s*([\s\S]*?)```/gi;
+  let match: RegExpExecArray | null;
+  while ((match = fencePattern.exec(text)) !== null) {
+    forms.push(...parseFormCandidates(match[1].trim()));
+    remainingText = remainingText.replace(match[0], "").trim();
+  }
+  if (!forms.length && text.trim().startsWith("{")) {
+    const fromRaw = parseFormCandidates(text.trim());
+    if (fromRaw.length) {
+      forms.push(...fromRaw);
+      remainingText = "";
+    }
+  }
+  return { remainingText, forms };
+}
+
+function parseFormCandidates(rawJson: string): ContentBlock[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return [];
+  }
+  const items: unknown[] = [];
+  if (isRecord(parsed) && Array.isArray(parsed.blocks)) {
+    items.push(...parsed.blocks);
+  } else if (Array.isArray(parsed)) {
+    items.push(...parsed);
+  } else if (isRecord(parsed)) {
+    items.push(parsed);
+  }
+  const forms: ContentBlock[] = [];
+  for (const item of items) {
+    const normalized = normalizeCompatibleBlock(item);
+    const parsedBlock = parseContentBlock(normalized);
+    if (parsedBlock.success && parsedBlock.data.type === "form") {
+      forms.push(parsedBlock.data);
+    }
+  }
+  return forms;
+}
+
 function normalizeCompatibleBlock(raw: unknown): unknown {
   if (!isRecord(raw)) return raw;
+
+  const asForm = coerceCardFieldsToFormBlock(raw);
+  if (asForm !== raw) {
+    return {
+      ...asForm,
+      fields: Array.isArray((asForm as Record<string, unknown>).fields)
+        ? ((asForm as Record<string, unknown>).fields as unknown[]).map(
+            (field, index) => normalizeFormField(field, index),
+          )
+        : [],
+    };
+  }
 
   if (raw.type === "card") {
     const nestedContent = isRecord(raw.content) ? raw.content : {};

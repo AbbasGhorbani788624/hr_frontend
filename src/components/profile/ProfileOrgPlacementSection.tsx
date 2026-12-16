@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, LoaderCircle } from "lucide-react";
@@ -160,7 +161,7 @@ function CollapsiblePanel({
 }) {
   return (
     <div className="rounded-2xl border border-border bg-surface shadow-sm">
-      <button
+      <Button
         type="button"
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-right sm:px-5"
         aria-expanded={isOpen}
@@ -181,7 +182,7 @@ function CollapsiblePanel({
             isOpen ? "rotate-180" : ""
           }`}
         />
-      </button>
+      </Button>
       {isOpen ? (
         <div className="border-t border-border px-2 py-4 sm:px-4">
           {children}

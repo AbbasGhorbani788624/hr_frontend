@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { ChevronDown, type LucideIcon } from "lucide-react";
 import type { SyntheticEvent } from "react";
 
@@ -40,7 +41,7 @@ export function SidebarItem({
   return (
     <div className="group relative">
       <div className="flex items-center gap-1">
-        <button
+        <Button
           type="button"
           onClick={onClick}
           className={`flex min-w-0 flex-1 items-center rounded-xl text-right text-sm font-medium transition-colors cursor-pointer ${
@@ -58,9 +59,9 @@ export function SidebarItem({
         >
           <Icon className="size-5 shrink-0" aria-hidden="true" />
           {!isCollapsed && <span className="truncate">{item.label}</span>}
-        </button>
+        </Button>
         {hasChildren && !isCollapsed && (
-          <button
+          <Button
             type="button"
             onClick={onExpand}
             className={`flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
@@ -75,19 +76,19 @@ export function SidebarItem({
               className={`size-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
               aria-hidden="true"
             />
-          </button>
+          </Button>
         )}
       </div>
       {hasChildren && isExpanded && !isCollapsed && (
         <div className="mr-6 mt-1 space-y-1 border-r border-border pr-3">
           {item.children?.map((child) => (
-            <button
+            <Button
               key={child.id}
               type="button"
               className="block w-full rounded-lg px-3 py-2 text-right text-sm text-text-secondary transition-colors hover:bg-primary hover:text-white hover:shadow-sm"
             >
               {child.label}
-            </button>
+            </Button>
           ))}
         </div>
       )}

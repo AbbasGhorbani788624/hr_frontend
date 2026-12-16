@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
@@ -124,14 +125,14 @@ export function PerformanceGoalsCoverageSection({
           role="region"
           aria-label={selectedTitle}
         >
-          <button
+          <Button
             type="button"
             onClick={onBackFromEntities}
             className="mb-3 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/10"
           >
             <ArrowRight className="size-4" aria-hidden />
             بازگشت
-          </button>
+          </Button>
           <div className="mb-4">
             <h3 className="text-sm font-bold text-text-primary">
               {selectedTitle}
@@ -181,7 +182,7 @@ export function PerformanceGoalsCoverageSection({
                         />
                       </td>
                       <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
-                        <button
+                        <Button
                           type="button"
                           className={rowActionButtonPrimaryClassName}
                           onClick={() =>
@@ -195,7 +196,7 @@ export function PerformanceGoalsCoverageSection({
                           }
                         >
                           مشاهده اهداف
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -261,7 +262,7 @@ function ScopeStatCard({
     totalGoals > 0 ? Math.round((activeGoals / totalGoals) * 100) : 0;
 
   return (
-    <button
+    <Button
       type="button"
       role="tab"
       id={`goals-coverage-tab-${scope}`}
@@ -303,6 +304,6 @@ function ScopeStatCard({
           style={{ width: `${pct}%` }}
         />
       </div>
-    </button>
+    </Button>
   );
 }

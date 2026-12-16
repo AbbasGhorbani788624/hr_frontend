@@ -1,3 +1,5 @@
+import { Input } from "../ui/Input";
+import { Select } from "../ui/Select";
 import { useMemo, useState } from "react";
 
 export type OwnerOption = { id: string; label: string };
@@ -30,7 +32,7 @@ export function SearchableOwnerSelect({
   return (
     <div className="space-y-2">
       {options.length > 6 ? (
-        <input
+        <Input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -39,7 +41,7 @@ export function SearchableOwnerSelect({
           className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm"
         />
       ) : null}
-      <select
+      <Select
         id={id}
         value={value}
         disabled={disabled}
@@ -55,7 +57,7 @@ export function SearchableOwnerSelect({
             {option.label}
           </option>
         ))}
-      </select>
+      </Select>
       
       {query && filtered.length === 0 ? (
         <p className="text-xs text-warning">نتیجه‌ای یافت نشد.</p>

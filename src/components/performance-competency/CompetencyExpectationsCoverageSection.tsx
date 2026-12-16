@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
@@ -112,14 +113,14 @@ export function CompetencyExpectationsCoverageSection({
 
       {showEntityTable ? (
         <section className="rounded-xl border border-border bg-background/30 p-4 sm:p-5">
-          <button
+          <Button
             type="button"
             onClick={onBackFromEntities}
             className="mb-3 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/10"
           >
             <ArrowRight className="size-4" aria-hidden />
             بازگشت
-          </button>
+          </Button>
           <h3 className="text-sm font-bold text-text-primary">{selectedTitle}</h3>
           <div className="data-table-viewport mt-4 rounded-lg border border-border">
             <table className={dataTableClassName}>
@@ -149,7 +150,7 @@ export function CompetencyExpectationsCoverageSection({
                       {toFarsiNumber(String(row.draftCount))}
                     </td>
                     <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
-                      <button
+                      <Button
                         type="button"
                         className={rowActionButtonPrimaryClassName}
                         onClick={() =>
@@ -161,7 +162,7 @@ export function CompetencyExpectationsCoverageSection({
                         }
                       >
                         مشاهده شایستگی‌ها
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -201,7 +202,7 @@ function ScopeStatCard({
 }) {
   const pct = total > 0 ? Math.round((active / total) * 100) : 0;
   return (
-    <button
+    <Button
       type="button"
       onClick={onSelect}
       className={`flex w-full flex-col gap-3 rounded-xl border p-4 text-right transition-all ${
@@ -229,6 +230,6 @@ function ScopeStatCard({
           style={{ width: `${pct}%` }}
         />
       </div>
-    </button>
+    </Button>
   );
 }

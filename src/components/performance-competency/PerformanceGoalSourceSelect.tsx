@@ -1,5 +1,9 @@
-import { LoaderCircle } from "lucide-react";
+import { Link } from "react-router";
+import { Button } from "../ui/Button";
+import { LoaderCircle, Sparkles } from "lucide-react";
 import type { OrgScope } from "./types";
+import { goalCreationMode } from "./expectationsPageCopy";
+import { structureLinkHint } from "./expectationsPageCopy";
 import {
   performanceGoalExpectationSources,
   performanceGoalSourceDefinition,
@@ -34,11 +38,13 @@ export function PerformanceGoalSourceSelect({
 
   return (
     <div className="space-y-4">
-      <div>
-        <p className="text-sm font-bold text-text-primary">
-          محل تعریف هدف عملکردی
-        </p>
-      </div>
+      <p className="text-sm font-bold text-text-primary">
+        سطحی که این اهداف به آن تعلق دارد
+      </p>
+      <p className="text-xs leading-5 text-text-secondary">
+        شرکت و واحد را می‌توانید دستی تعریف کنید؛ برای پست و شغل از مسیر هوش
+        مصنوعی استفاده کنید.
+      </p>
 
       <div
         className="grid gap-2 sm:grid-cols-2"
@@ -47,8 +53,9 @@ export function PerformanceGoalSourceSelect({
       >
         {performanceGoalExpectationSources.map((source) => {
           const selected = scope === source.value;
+          const isAi = goalCreationMode(source.value) === "ai";
           return (
-            <button
+            <Button
               key={source.value}
               type="button"
               role="radio"
@@ -60,13 +67,19 @@ export function PerformanceGoalSourceSelect({
                   : "border-border bg-background hover:border-primary/40"
               }`}
             >
-              <span className="block text-sm font-bold text-text-primary">
+              <span className="flex flex-wrap items-center gap-2 text-sm font-bold text-text-primary">
                 {source.title}
+                {isAi ? (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                    <Sparkles className="size-3" aria-hidden />
+                    AI
+                  </span>
+                ) : null}
               </span>
               <span className="mt-1 block text-[11px] leading-4 text-text-secondary">
                 {source.description}
               </span>
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -83,9 +96,17 @@ export function PerformanceGoalSourceSelect({
                 در حال بارگذاری فهرست…
               </span>
             ) : isEmpty ? (
-              <p className="text-xs leading-5 text-warning">
-                هنوز {sourceDef.ownerFieldLabel}ی در این شرکت ثبت نشده است.
-              </p>
+              <div className="space-y-2 text-xs leading-5 text-warning">
+                <p>
+                  هنوز {sourceDef.ownerFieldLabel}ی در این شرکت ثبت نشده است.
+                </p>
+                <Link
+                  to="/structure"
+                  className="inline-block font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  رفتن به ساختار سازمانی
+                </Link>
+              </div>
             ) : (
               <SearchableOwnerSelect
                 options={options}
@@ -98,6 +119,17 @@ export function PerformanceGoalSourceSelect({
           {!entityId && sourceDef.ownerRequiredHint ? (
             <p className="mt-2 text-xs text-text-secondary">
               {sourceDef.ownerRequiredHint}
+            </p>
+          ) : null}
+          {entityId && goalCreationMode(scope) === "ai" ? (
+            <p className="mt-2 text-xs leading-5 text-text-secondary">
+              {structureLinkHint}{" "}
+              <Link
+                to="/structure"
+                className="font-medium text-primary underline-offset-2 hover:underline"
+              >
+                ساختار سازمانی
+              </Link>
             </p>
           ) : null}
         </div>

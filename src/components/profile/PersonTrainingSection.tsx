@@ -1,3 +1,5 @@
+import { Input } from "../ui/Input";
+import { Select } from "../ui/Select";
 import { useState } from "react";
 import { LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import * as yup from "yup";
@@ -288,7 +290,7 @@ export function PersonTrainingSection() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium text-text-primary sm:col-span-2">
                 عنوان دوره *
-                <input
+                <Input
                   maxLength={255}
                   value={item.title}
                   disabled={isSaving}
@@ -305,7 +307,7 @@ export function PersonTrainingSection() {
               </label>
               <label className="text-sm font-medium text-text-primary">
                 سطح دوره
-                <input
+                <Input
                   maxLength={255}
                   value={item.level}
                   disabled={isSaving}
@@ -333,7 +335,7 @@ export function PersonTrainingSection() {
               </label>
               <label className="text-sm font-medium text-text-primary">
                 گواهی
-                <select
+                <Select
                   value={item.certificateType}
                   disabled={isSaving}
                   onChange={(event) => {
@@ -352,7 +354,7 @@ export function PersonTrainingSection() {
                       {certificateLabels[type]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="text-sm font-medium text-text-primary">
                 تاریخ

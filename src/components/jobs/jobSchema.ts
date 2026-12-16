@@ -4,6 +4,7 @@ export type JobStatus = "ACTIVE" | "INACTIVE";
 
 export type JobFormValues = {
   title: string;
+  purpose: string;
   supplementaryDescription: string;
   employmentCategory: string;
   minimumExperience: string;
@@ -15,6 +16,7 @@ export type JobFormValues = {
 
 export type JobPayload = {
   title: string;
+  purpose: string | null;
   supplementaryDescription: string | null;
   employmentCategory: string | null;
   minimumExperience: number | null;
@@ -33,6 +35,7 @@ export const jobSchema = yup.object({
     .trim()
     .required("عنوان شغل الزامی است.")
     .max(150, "عنوان شغل حداکثر ۱۵۰ نویسه باشد."),
+  purpose: yup.string().max(5000, "هدف شغل حداکثر ۵٬۰۰۰ نویسه باشد."),
   supplementaryDescription: yup
     .string()
     .max(10000, "توضیحات تکمیلی حداکثر ۱۰٬۰۰۰ نویسه باشد."),

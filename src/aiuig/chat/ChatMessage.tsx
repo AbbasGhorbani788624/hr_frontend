@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, type ReactNode } from "react";
 import { Copy, RotateCcw } from "lucide-react";
+import { Button } from "@/ui/button";
 import type { ChatMessage as ChatMessageType } from "@/types/message";
 import { blocksToPlainText } from "@/core/utils/format-content";
 import { useClipboard } from "@/core/utils/use-clipboard";
@@ -85,20 +86,22 @@ function MessageActionButton({
 }: MessageActionButtonProps) {
   return (
     <div className="group/action relative">
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon"
         onClick={onClick}
         disabled={disabled}
         aria-label={label}
         className={cn(
-          "inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors",
+          "size-8 rounded-lg text-muted-foreground transition-colors",
           "hover:bg-muted/80 hover:text-foreground",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
           "disabled:pointer-events-none disabled:opacity-40",
         )}
       >
         {children}
-      </button>
+      </Button>
       <span
         role="tooltip"
         className={cn(

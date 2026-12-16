@@ -297,3 +297,125 @@ export function buildCompanyStructureFlow({
 
   return { nodes, edges };
 }
+
+export function buildDepartmentTreeFlow(
+  nodes: OrgFlowNode[],
+  edges: Edge[],
+): { nodes: OrgFlowNode[]; edges: Edge[] } {
+  const departmentNodes = nodes.filter(
+    (node) => node.data.kind === "company" || node.data.kind === "department",
+  );
+  const visibleIds = new Set(departmentNodes.map((node) => node.id));
+  const departmentEdges = edges.filter(
+    (edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target),
+  );
+  return departmentNodes.length > 1
+    ? { nodes: departmentNodes, edges: departmentEdges }
+    : { nodes: [], edges: [] };
+}
+
+export function buildPositionTreeFlow(
+  nodes: OrgFlowNode[],
+  relations: PositionRelation[],
+): { nodes: OrgFlowNode[]; edges: Edge[] } {
+  const companyNode = nodes.find((node) => node.data.kind === "company");
+  const positions = nodes.filter((node) => node.data.kind === "position");
+  if (!companyNode || positions.length === 0) {
+    return { nodes: [], edges: [] };
+  }
+
+  const positionsById = new Map(
+    positions.map((node) => [node.data.positionId ?? node.id, node]),
+  );
+  const validRelations = relations.filter(
+    (relation) =>
+      positionsById.has(relation.parentPositionId) &&
+      positionsById.has(relation.childPositionId),
+  );
+  const childrenByParent = new Map<string, string[]>();
+  const childIds = new Set<string>();
+  for (const relation of validRelations) {
+    const children = childrenByParent.get(relation.parentPositionId) ?? [];
+    children.push(relation.childPositionId);
+    childrenByParent.set(relation.parentPositionId, children);
+    childIds.add(relation.childPositionId);
+  }
+
+  const rootIds = positions
+    .map((node) => node.data.positionId ?? node.id)
+    .filter((id) => !childIds.has(id))
+    .sort((a, b) =>
+      (positionsById.get(a)?.data.title ?? "").localeCompare(
+        positionsById.get(b)?.data.title ?? "",
+        "fa",
+      ),
+    );
+  const depths = new Map<string, number>();
+  const visitFrom = (rootId: string) => {
+    const queue = [rootId];
+    depths.set(rootId, 0);
+    while (queue.length > 0) {
+      const currentId = queue.shift()!;
+      for (const childId of childrenByParent.get(currentId) ?? []) {
+        if (depths.has(childId)) {
+          continue;
+        }
+        depths.set(childId, (depths.get(currentId) ?? 0) + 1);
+        queue.push(childId);
+      }
+    }
+  };
+  rootIds.forEach(visitFrom);
+  for (const node of positions) {
+    const id = node.data.positionId ?? node.id;
+    if (!depths.has(id)) {
+      rootIds.push(id);
+      visitFrom(id);
+    }
+  }
+
+  const nodesByDepth = new Map<number, OrgFlowNode[]>();
+  for (const node of positions) {
+    const id = node.data.positionId ?? node.id;
+    const depth = depths.get(id) ?? 0;
+    const bucket = nodesByDepth.get(depth) ?? [];
+    bucket.push(node);
+    nodesByDepth.set(depth, bucket);
+  }
+
+  const positionedNodes = [...nodesByDepth.entries()].flatMap(
+    ([depth, levelNodes]) =>
+      levelNodes
+        .sort((a, b) =>
+          a.data.title.localeCompare(b.data.title, "fa"),
+        )
+        .map((node, index) => ({
+          ...node,
+          position: { x: 360 + depth * 300, y: index * 150 },
+        })),
+  );
+  const rootY = Math.max(0, ((rootIds.length - 1) * 150) / 2);
+  const positionedCompany = {
+    ...companyNode,
+    position: { x: 0, y: rootY },
+  };
+  const edges: Edge[] = rootIds.map((id) => ({
+    id: `company-root-position-${id}`,
+    source: companyNode.id,
+    target: positionsById.get(id)!.id,
+    type: "smoothstep",
+  }));
+  validRelations.forEach((relation) => {
+    edges.push({
+      id: `position-relation-${relation.parentPositionId}-${relation.childPositionId}`,
+      source: positionsById.get(relation.parentPositionId)!.id,
+      target: positionsById.get(relation.childPositionId)!.id,
+      type: "smoothstep",
+    });
+  });
+
+  return {
+    nodes: [positionedCompany, ...positionedNodes],
+    edges,
+  };
+}

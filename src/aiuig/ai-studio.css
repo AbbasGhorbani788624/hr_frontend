@@ -131,10 +131,16 @@
   overflow-wrap: anywhere;
 }
 
-.ai-studio .gui-card .gui-card {
+.ai-studio .gui-card .gui-card:not(.gui-form-card) {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
+}
+
+.ai-studio .gui-form-card {
+  border-color: var(--gui-border, var(--app-border));
+  background: var(--gui-surface, var(--app-surface));
+  box-shadow: var(--gui-shadow-sm, 0 1px 2px rgb(0 0 0 / 0.06));
 }
 
 .ai-studio .gui-code,

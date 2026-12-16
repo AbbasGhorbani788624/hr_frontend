@@ -44,12 +44,12 @@ export type PerformanceGoalFormValues = {
   initialStatus: GoalInitialStatus;
 };
 
+/** مالک‌های قابل انتخاب در هاب اهداف عملکردی (بدون کارمند). */
 export const performanceGoalScopes: OrgScope[] = [
   "COMPANY",
   "DEPARTMENT",
   "POSITION",
   "JOB",
-  "EMPLOYEE",
 ];
 
 export const measurementTypeOptions: { value: GoalMeasurementType; label: string }[] =

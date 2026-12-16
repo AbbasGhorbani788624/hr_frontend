@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Pencil, Plus, SquareX } from "lucide-react";
@@ -484,7 +485,7 @@ export function AdminEmployeeAssignmentsPanel({
           {positionModal?.mode !== "edit" ? (
             <label className="block text-sm font-medium">
               پست
-              <select
+              <Select
                 value={positionId}
                 onChange={(e) => setPositionId(e.target.value)}
                 className={selectClass}
@@ -495,12 +496,12 @@ export function AdminEmployeeAssignmentsPanel({
                     {p.title}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : null}
           <label className="block text-sm font-medium">
             واحد سازمانی
-            <select
+            <Select
               value={workDepartmentId}
               onChange={(e) => setWorkDepartmentId(e.target.value)}
               className={selectClass}
@@ -511,7 +512,7 @@ export function AdminEmployeeAssignmentsPanel({
                   {d.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="block text-sm font-medium">
             تاریخ شروع
@@ -557,7 +558,7 @@ export function AdminEmployeeAssignmentsPanel({
         <div className="space-y-3">
           <label className="block text-sm font-medium">
             {jobModal?.mode === "replace" ? "شغل مقصد" : "شغل"}
-            <select
+            <Select
               value={jobId}
               onChange={(e) => setJobId(e.target.value)}
               className={selectClass}
@@ -568,7 +569,7 @@ export function AdminEmployeeAssignmentsPanel({
                   {j.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="block text-sm font-medium">
             {jobModal?.mode === "replace" ? "تاریخ مؤثر تغییر" : "تاریخ شروع"}

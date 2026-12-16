@@ -1,3 +1,6 @@
+import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { fetchAllowedTargetJobIds } from "../../lib/jobCareerPathFetch";
 import { LoaderCircle, Save, X } from "lucide-react";
@@ -228,7 +231,7 @@ export function JobChangeForm({
 
         <label className="text-sm font-medium text-text-primary">
           شغل مقصد *
-          <select
+          <Select
             value={values.newJobId}
             disabled={isSaving || jobOptions.length === 0}
             onChange={(event) =>
@@ -242,7 +245,7 @@ export function JobChangeForm({
                 {job.title}
               </option>
             ))}
-          </select>
+          </Select>
           {errors.newJobId && (
             <span className="mt-1 block text-xs text-danger" role="alert">
               {errors.newJobId}
@@ -277,7 +280,7 @@ export function JobChangeForm({
         </div>
 
         <label className="flex items-center gap-3 rounded-xl border border-border bg-background p-3 text-sm font-medium text-text-primary">
-          <input
+          <Input
             type="checkbox"
             checked={values.isPrimary}
             disabled={isSaving}
@@ -291,7 +294,7 @@ export function JobChangeForm({
 
         <label className="text-sm font-medium text-text-primary">
           سطح تسلط به شغل جدید
-          <select
+          <Select
             value={values.proficiencyLevel}
             disabled={isSaving}
             onChange={(event) =>
@@ -308,12 +311,12 @@ export function JobChangeForm({
                 {proficiencyLabels[level]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="text-sm font-medium text-text-primary">
           توضیحات سابقهٔ جدید
-          <textarea
+          <Textarea
             rows={2}
             maxLength={10000}
             value={values.description}
@@ -326,7 +329,7 @@ export function JobChangeForm({
         </label>
 
         <label className="flex items-start gap-2 text-sm text-text-primary">
-          <input
+          <Input
             type="checkbox"
             checked={values.confirmed}
             disabled={isSaving}

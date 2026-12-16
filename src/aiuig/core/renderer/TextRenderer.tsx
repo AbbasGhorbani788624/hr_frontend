@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ContentBlock } from "../types/content";
 import { useClipboard } from "../utils/use-clipboard";
+import { Button } from "../components/ui/button";
 
 type Props = {
   block: Extract<ContentBlock, { type: "text" }>;
@@ -134,14 +135,15 @@ function MarkdownCodeBlock({ children }: { children: ReactNode }) {
         <span dir="rtl" className="gui-text-xs gui-muted">
           کد
         </span>
-        <button
+        <Button
           type="button"
-          className="gui-button gui-button-ghost gui-button-sm"
+          variant="ghost"
+          size="sm"
           onClick={() => void copy(code)}
           aria-label={status === "success" ? "کد کپی شد" : "کپی کد"}
         >
           {status === "success" ? "کپی شد" : "کپی"}
-        </button>
+        </Button>
       </div>
       {status !== "idle" ? (
         <p

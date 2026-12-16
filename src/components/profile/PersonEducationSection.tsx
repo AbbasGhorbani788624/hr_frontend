@@ -1,3 +1,6 @@
+import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useState } from "react";
 import { LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import * as yup from "yup";
@@ -292,7 +295,7 @@ export function PersonEducationSection() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium text-text-primary">
                 مقطع تحصیلی *
-                <select
+                <Select
                   value={item.degree}
                   disabled={isSaving}
                   onChange={(event) =>
@@ -303,7 +306,7 @@ export function PersonEducationSection() {
                   {educationDegrees.map((degree) => (
                     <option key={degree} value={degree}>{degreeLabels[degree]}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               {([
                 ["fieldOfStudy", "رشته", 150],
@@ -313,7 +316,7 @@ export function PersonEducationSection() {
               ] as const).map(([field, label, maxLength]) => (
                 <label key={field} className="text-sm font-medium text-text-primary">
                   {label}
-                  <input
+                  <Input
                     maxLength={maxLength}
                     value={item[field]}
                     disabled={isSaving}
@@ -355,7 +358,7 @@ export function PersonEducationSection() {
               ))}
               <label className="text-sm font-medium text-text-primary sm:col-span-2">
                 توضیحات
-                <textarea
+                <Textarea
                   rows={2}
                   maxLength={10000}
                   value={item.description}

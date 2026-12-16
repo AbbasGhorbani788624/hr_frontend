@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { Link } from "react-router";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 
@@ -55,11 +56,11 @@ export function StructureFlowStepper({
           const isActive = step.id === active;
           const isPast = index < activeIndex;
           return (
-            <button
+            <Button
               key={step.id}
               type="button"
               onClick={() => onSelect(step.id)}
-              className={`rounded-xl border px-3 py-3 text-right transition-colors ${
+              className={`w-full flex-col items-start justify-start gap-0 whitespace-normal rounded-xl border px-3 py-3 text-right transition-colors ${
                 isActive
                   ? "border-primary bg-primary-light/30 shadow-sm"
                   : isPast
@@ -76,7 +77,7 @@ export function StructureFlowStepper({
               <span className="mt-1 block text-[10px] leading-4 text-text-secondary">
                 {step.hint}
               </span>
-            </button>
+            </Button>
           );
         })}
       </div>

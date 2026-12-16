@@ -8,7 +8,11 @@ export default mergeConfig(
       environment: "jsdom",
       globals: true,
       setupFiles: ["./src/test/setup.ts"],
-      include: ["src/aiuig/**/*.test.{ts,tsx}"],
+      include: [
+        "src/aiuig/**/*.test.{ts,tsx}",
+        "src/pages/**/*.test.{ts,tsx}",
+        "src/rbac/**/*.test.{ts,tsx}",
+      ],
       exclude: ["src/aiuig/lib/server/**"],
     },
   })

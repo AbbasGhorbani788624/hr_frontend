@@ -1,3 +1,5 @@
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useState, type FormEvent } from "react";
 import * as yup from "yup";
 import { LoaderCircle, Save, X } from "lucide-react";
@@ -139,7 +141,7 @@ export function CompetencyCategoryForm({
           >
             دسته‌بندی والد
           </label>
-          <select
+          <Select
             id="category-parent"
             name="parentId"
             value={values.parentId}
@@ -154,7 +156,7 @@ export function CompetencyCategoryForm({
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div className="md:col-span-2">
@@ -164,7 +166,7 @@ export function CompetencyCategoryForm({
           >
             توضیحات
           </label>
-          <textarea
+          <Textarea
             id="category-description"
             name="description"
             value={values.description}

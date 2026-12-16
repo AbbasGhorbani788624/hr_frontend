@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useState, type ReactNode } from "react";
 import { LoaderCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -213,7 +214,7 @@ function TabBar({
           ["competencies", "شایستگی"],
         ] as const
       ).map(([tab, label]) => (
-        <button
+        <Button
           key={tab}
           type="button"
           role="tab"
@@ -227,7 +228,7 @@ function TabBar({
           }`}
         >
           {label}
-        </button>
+        </Button>
       ))}
     </div>
   );

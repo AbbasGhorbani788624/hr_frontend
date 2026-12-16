@@ -1,3 +1,4 @@
+import { Button } from "../components/ui/Button";
 import { useMemo } from "react";
 import { useSearchParams, Link } from "react-router";
 import { useCompany } from "../company/CompanyContext";
@@ -41,7 +42,7 @@ export function WorkforcePage() {
     >
       <div className="flex flex-wrap gap-2 border-b border-border pb-3">
         {tabs.map((item) => (
-          <button
+          <Button
             key={item.id}
             type="button"
             onClick={() => setSearchParams({ tab: item.id })}
@@ -52,7 +53,7 @@ export function WorkforcePage() {
             }`}
           >
             {item.label}
-          </button>
+          </Button>
         ))}
       </div>
 

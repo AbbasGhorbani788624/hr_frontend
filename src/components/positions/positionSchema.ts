@@ -18,6 +18,7 @@ export type PositionStatus = "ACTIVE" | "INACTIVE";
 
 export type PositionFormValues = {
   title: string;
+  purpose: string;
   description: string;
   positionType: PositionType | "";
   managementLevel: ManagementLevel | "";
@@ -29,6 +30,7 @@ export type PositionFormValues = {
 
 export type PositionPayload = {
   title: string;
+  purpose: string | null;
   description: string | null;
   positionType: PositionType | null;
   managementLevel: ManagementLevel | null;
@@ -53,6 +55,7 @@ export const positionSchema = yup.object({
     .trim()
     .required("عنوان پست الزامی است.")
     .max(150, "عنوان پست حداکثر ۱۵۰ نویسه باشد."),
+  purpose: yup.string().max(5000, "هدف پست حداکثر ۵٬۰۰۰ نویسه باشد."),
   description: yup.string().max(2000, "توضیحات حداکثر ۲۰۰۰ نویسه باشد."),
   positionType: yup
     .mixed<PositionType | "">()

@@ -512,6 +512,62 @@ describe("chat response adapter", () => {
     }
   });
 
+  it("coerces card blocks that misplaced form fields into interactive forms", () => {
+    const result = adaptChatApiResponse({
+      schemaVersion: "1.1",
+      messageId: "card-form",
+      requestId: "card-form-request",
+      status: "complete",
+      blocks: [
+        {
+          id: "block-1",
+          type: "card",
+          status: "complete",
+          content: {
+            title: "فرم بازخورد",
+            fields: [
+              { fieldType: "text", name: "feedback", label: "نظر شما" },
+            ],
+          },
+          metadata: {},
+        },
+      ],
+      metadata: { createdAt: "2026-12-08T08:00:00Z" },
+    });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.response.blocks[0]).toMatchObject({
+      type: "form",
+      title: "فرم بازخورد",
+      fields: [{ name: "feedback", label: "نظر شما" }],
+    });
+  });
+
+  it("extracts an embedded JSON form from assistant text blocks", () => {
+    const result = adaptChatApiResponse({
+      messageId: "embedded-form",
+      blocks: [
+        {
+          type: "text",
+          content: `فرم را این‌جا پر کنید:\n\`\`\`json\n${JSON.stringify({
+            type: "form",
+            title: "Embedded form",
+            fields: [
+              { fieldType: "text", name: "name", label: "نام" },
+            ],
+          })}\n\`\`\``,
+        },
+      ],
+    });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.response.blocks.some((b) => b.type === "form")).toBe(
+      true,
+    );
+  });
+
   it("preserves malformed card and form data without dropping valid siblings", () => {
     const result = adaptChatApiResponse({
       messageId: "message-4",

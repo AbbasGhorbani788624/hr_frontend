@@ -1,3 +1,5 @@
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useState, type FormEvent } from "react";
 import * as yup from "yup";
 import { LoaderCircle, Save, X } from "lucide-react";
@@ -173,7 +175,7 @@ export function CompetencyForm({
               دسته‌بندی
             </label>
           </div>
-          <select
+          <Select
             id="competency-category"
             value={values.categoryId}
             onChange={(event) =>
@@ -195,7 +197,7 @@ export function CompetencyForm({
                 {category.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div>
@@ -205,7 +207,7 @@ export function CompetencyForm({
           >
             نوع شایستگی
           </label>
-          <select
+          <Select
             id="competency-type"
             value={values.competencyType}
             onChange={(event) =>
@@ -218,7 +220,7 @@ export function CompetencyForm({
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div>
@@ -228,7 +230,7 @@ export function CompetencyForm({
           >
             روش سنجش
           </label>
-          <select
+          <Select
             id="competency-measurement-method"
             value={values.measurementMethod}
             onChange={(event) =>
@@ -241,7 +243,7 @@ export function CompetencyForm({
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div>
@@ -251,7 +253,7 @@ export function CompetencyForm({
           >
             وضعیت
           </label>
-          <select
+          <Select
             id="competency-status"
             value={values.status}
             onChange={(event) => updateValue("status", event.currentTarget.value)}
@@ -259,7 +261,7 @@ export function CompetencyForm({
           >
             <option value="ACTIVE">فعال</option>
             <option value="INACTIVE">غیرفعال</option>
-          </select>
+          </Select>
         </div>
 
         <div className="md:col-span-2">
@@ -269,7 +271,7 @@ export function CompetencyForm({
           >
             توضیحات
           </label>
-          <textarea
+          <Textarea
             id="competency-description"
             value={values.description}
             onChange={(event) =>

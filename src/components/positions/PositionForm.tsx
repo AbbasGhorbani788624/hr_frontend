@@ -1,3 +1,5 @@
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useState, type FormEvent } from "react";
 import * as yup from "yup";
 import { LoaderCircle, Save, X } from "lucide-react";
@@ -20,6 +22,7 @@ type FieldErrors = Partial<Record<keyof PositionFormValues, string>>;
 
 const positionFormFields: (keyof PositionFormValues)[] = [
   "title",
+  "purpose",
   "description",
   "positionType",
   "managementLevel",
@@ -57,6 +60,7 @@ const managementLevelLabels: Record<ManagementLevel, string> = {
 
 const emptyValues: PositionFormValues = {
   title: "",
+  purpose: "",
   description: "",
   positionType: "",
   managementLevel: "",
@@ -73,6 +77,7 @@ function toFormValues(position?: PositionRecord): PositionFormValues {
 
   return {
     title: position.title,
+    purpose: position.purpose ?? "",
     description: position.description ?? "",
     positionType: position.isManagerial
       ? "MANAGERIAL"
@@ -88,9 +93,11 @@ function toFormValues(position?: PositionRecord): PositionFormValues {
 }
 
 function toPayload(values: PositionFormValues): PositionPayload {
+  const purpose = values.purpose.trim();
   const description = values.description.trim();
   return {
     title: values.title.trim(),
+    purpose: purpose || null,
     description: description || null,
     positionType: values.positionType || null,
     managementLevel: values.positionType === "MANAGERIAL"
@@ -199,7 +206,7 @@ export function PositionForm({
           <label className="mb-2 block text-sm font-medium text-text-primary">
             پست بالادست (سلسله‌مراتب مدیریتی)
           </label>
-          <select
+          <Select
             value={values.parentPositionId}
             onChange={(event) => updateValue("parentPositionId", event.target.value)}
             className={inputClassName}
@@ -212,7 +219,7 @@ export function PositionForm({
                   {option.title}
                 </option>
               ))}
-          </select>
+          </Select>
           <p className="mt-1 text-xs leading-5 text-text-secondary">
             پستی را انتخاب کنید که این جایگاه مستقیماً به آن گزارش می‌دهد. برای
             بالاترین جایگاه مدیریتی شرکت، گزینهٔ بدون بالادست را انتخاب کنید.
@@ -231,7 +238,7 @@ export function PositionForm({
               واحد بسازید.
             </p>
           ) : (
-            <select
+            <Select
               value={values.departmentId}
               onChange={(event) => updateValue("departmentId", event.target.value)}
               className={inputClassName}
@@ -242,7 +249,7 @@ export function PositionForm({
                   {dept.name}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
           {fieldErrors.departmentId ? (
             <p className="mt-1 text-xs text-danger">{fieldErrors.departmentId}</p>
@@ -292,7 +299,7 @@ export function PositionForm({
           >
             نوع پست
           </label>
-          <select
+          <Select
             id="position-type"
             value={values.positionType}
             disabled={isSaving}
@@ -317,7 +324,7 @@ export function PositionForm({
                 {positionTypeLabels[type]}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div>
@@ -351,7 +358,7 @@ export function PositionForm({
           >
             وضعیت
           </label>
-          <select
+          <Select
             id="position-status"
             value={values.status}
             disabled={isSaving}
@@ -365,7 +372,7 @@ export function PositionForm({
           >
             <option value="ACTIVE">فعال</option>
             <option value="INACTIVE">غیرفعال</option>
-          </select>
+          </Select>
         </div>
 
         {values.positionType === "MANAGERIAL" && (
@@ -376,7 +383,7 @@ export function PositionForm({
             >
               سطح مدیریتی *
             </label>
-            <select
+            <Select
               id="position-management-level"
               value={values.managementLevel}
               disabled={isSaving}
@@ -402,7 +409,7 @@ export function PositionForm({
                   {managementLevelLabels[level]}
                 </option>
               ))}
-            </select>
+            </Select>
             {fieldErrors.managementLevel && (
               <p className="mt-1 text-xs text-danger" role="alert">
                 {fieldErrors.managementLevel}
@@ -413,12 +420,41 @@ export function PositionForm({
 
         <div className="md:col-span-2">
           <label
+            htmlFor="position-purpose"
+            className="mb-2 block text-sm font-medium text-text-primary"
+          >
+            هدف پست
+          </label>
+        
+          <Textarea
+            id="position-purpose"
+            value={values.purpose}
+            maxLength={5000}
+            disabled={isSaving}
+            onChange={(event) =>
+              updateValue("purpose", event.currentTarget.value)
+            }
+            aria-invalid={Boolean(fieldErrors.purpose)}
+            className={`min-h-24 w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60 ${
+              fieldErrors.purpose ? "border-danger" : ""
+            }`}
+            placeholder="هدف وجودی این پست در سازمان"
+          />
+          {fieldErrors.purpose && (
+            <p className="mt-1 text-xs text-danger" role="alert">
+              {fieldErrors.purpose}
+            </p>
+          )}
+        </div>
+
+        <div className="md:col-span-2">
+          <label
             htmlFor="position-description"
             className="mb-2 block text-sm font-medium text-text-primary"
           >
-            توضیحات
+            شرح وظایف / توضیحات
           </label>
-          <textarea
+          <Textarea
             id="position-description"
             value={values.description}
             maxLength={2000}

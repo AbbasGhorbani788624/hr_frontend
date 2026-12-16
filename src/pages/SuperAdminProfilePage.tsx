@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { LoaderCircle, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { Link } from "react-router";
 import { useAuth } from "../auth/auth-context";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
@@ -63,7 +64,7 @@ function ProfileInput({
 }
 
 export function SuperAdminProfilePage() {
-  const { user, refreshUser, logout } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [firstName, setFirstName] = useState(user?.person?.firstName ?? "");
   const [lastName, setLastName] = useState(user?.person?.lastName ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
@@ -72,13 +73,8 @@ export function SuperAdminProfilePage() {
   const [username, setUsername] = useState(user?.username ?? "");
   const [usernamePassword, setUsernamePassword] = useState("");
   const [usernameError, setUsernameError] = useState("");
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordError, setPasswordError] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingUsername, setSavingUsername] = useState(false);
-  const [savingPassword, setSavingPassword] = useState(false);
 
   const emailChanged = email.trim().toLowerCase() !== user?.email;
 
@@ -126,31 +122,6 @@ export function SuperAdminProfilePage() {
     }
   };
 
-  const updatePassword = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setPasswordError("");
-    if (newPassword !== confirmPassword) {
-      setPasswordError("تکرار گذرواژه با گذرواژهٔ جدید یکسان نیست.");
-      return;
-    }
-
-    setSavingPassword(true);
-    try {
-      await api.post("/auth/me/password", {
-        currentPassword,
-        newPassword,
-      });
-      toast.success("گذرواژه تغییر کرد؛ لطفاً دوباره وارد شوید.");
-      await logout();
-    } catch (error) {
-      setPasswordError(
-        getApiErrorMessage(error, "تغییر گذرواژه انجام نشد."),
-      );
-    } finally {
-      setSavingPassword(false);
-    }
-  };
-
   return (
     <section className="mx-auto max-w-3xl space-y-5 pb-8" dir="rtl">
       <header className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
@@ -170,6 +141,12 @@ export function SuperAdminProfilePage() {
         <p className="mt-3 text-sm leading-6 text-text-secondary">
           نام و نام خانوادگی، ایمیل و اطلاعات ورود حساب خود را مدیریت کنید.
         </p>
+        <Link
+          to="/admin/security"
+          className="mt-3 inline-flex text-sm font-semibold text-primary hover:underline"
+        >
+          مدیریت امنیت حساب و نشست‌ها
+        </Link>
       </header>
 
       <form
@@ -291,67 +268,6 @@ export function SuperAdminProfilePage() {
         </div>
       </form>
 
-      <form
-        onSubmit={(event) => void updatePassword(event)}
-        className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6"
-      >
-        <div>
-          <h2 className="font-bold text-text-primary">تغییر گذرواژه</h2>
-          <p className="mt-1 text-sm text-text-secondary">
-            پس از تغییر گذرواژه، نشست فعلی بسته می‌شود و باید دوباره وارد شوید.
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <ProfileInput
-            id="super-admin-current-password"
-            label="گذرواژهٔ فعلی"
-            type="password"
-            value={currentPassword}
-            onChange={setCurrentPassword}
-            minLength={5}
-            maxLength={20}
-            autoComplete="current-password"
-          />
-          <span className="hidden sm:block" />
-          <ProfileInput
-            id="super-admin-new-password"
-            label="گذرواژهٔ جدید"
-            type="password"
-            value={newPassword}
-            onChange={setNewPassword}
-            minLength={5}
-            maxLength={20}
-            autoComplete="new-password"
-          />
-          <ProfileInput
-            id="super-admin-confirm-password"
-            label="تکرار گذرواژهٔ جدید"
-            type="password"
-            value={confirmPassword}
-            onChange={setConfirmPassword}
-            minLength={5}
-            maxLength={20}
-            autoComplete="new-password"
-          />
-        </div>
-        {passwordError && (
-          <p className="text-sm leading-6 text-danger" role="alert">
-            {passwordError}
-          </p>
-        )}
-        <div className="flex justify-end">
-          <Button
-            type="submit"
-            disabled={savingPassword}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-text-primary hover:bg-background disabled:opacity-50"
-          >
-            {savingPassword && (
-              <LoaderCircle className="size-4 animate-spin" aria-hidden />
-            )}
-            تغییر گذرواژه
-          </Button>
-        </div>
-      </form>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -98,7 +99,7 @@ export function EntityProfileVersionPanel({
           {profilesQuery.data && profilesQuery.data.length > 1 ? (
             <label className="block space-y-1 text-sm">
               <span className="text-text-secondary">مشاهده / ویرایش نسخه</span>
-              <select
+              <Select
                 value={workingProfile?.id ?? ""}
                 onChange={(event) => onProfileIdChange(event.target.value)}
                 className="h-10 w-full max-w-md rounded-xl border border-border bg-background px-3 text-sm"
@@ -109,7 +110,7 @@ export function EntityProfileVersionPanel({
                     {profileStatusLabel[profile.status] ?? profile.status}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : workingProfile ? (
             <p className="text-sm text-text-primary">

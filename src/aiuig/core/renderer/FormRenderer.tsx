@@ -14,6 +14,7 @@ import { Input } from "../components/ui/input";
 import { Textarea } from "../components/ui/textarea";
 import { Label } from "../components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Select } from "../../../components/ui/Select";
 import { useFormContext } from "../forms/form-context";
 
 type Props = {
@@ -102,7 +103,7 @@ export function FormRenderer({ block }: Props) {
   const isCompleted = submitted !== null && feedback?.status === "success";
 
   return (
-    <Card>
+    <Card className="gui-form-card">
       <CardHeader>
         <CardTitle>{block.title}</CardTitle>
         {block.description ? (
@@ -131,7 +132,7 @@ export function FormRenderer({ block }: Props) {
             type="submit"
             disabled={isPending || isCompleted || isChatBusy}
           >
-            {isPending ? "در حال ارسال…" : block.submitLabel ?? "Submit"}
+            {isPending ? "در حال ارسال…" : block.submitLabel ?? "ارسال پاسخ‌ها"}
           </Button>
           {isChatBusy ? (
             <p role="status" className="gui-text-xs gui-muted">
@@ -217,7 +218,7 @@ function FieldControl({
               {...registration}
             />
           ) : field.fieldType === "select" ? (
-            <select
+            <Select
               id={id}
               className="gui-select"
               disabled={disabled}
@@ -231,7 +232,7 @@ function FieldControl({
                   {option.label}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : (
             <Input
               id={id}

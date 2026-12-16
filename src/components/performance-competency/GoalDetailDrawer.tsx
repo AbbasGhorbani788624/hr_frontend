@@ -1,3 +1,5 @@
+import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -205,7 +207,7 @@ export function GoalDetailDrawer({
             <div className="grid gap-3">
               <label className="block space-y-1">
                 <span className="text-text-secondary">عنوان</span>
-                <input
+                <Input
                   value={form.title ?? ""}
                   onChange={(e) => updateForm({ title: e.target.value })}
                   className="h-10 w-full rounded-xl border border-border bg-background px-3"
@@ -213,7 +215,7 @@ export function GoalDetailDrawer({
               </label>
               <label className="block space-y-1">
                 <span className="text-text-secondary">توضیحات</span>
-                <textarea
+                <Textarea
                   value={form.description ?? ""}
                   rows={3}
                   onChange={(e) => updateForm({ description: e.target.value })}
@@ -223,7 +225,7 @@ export function GoalDetailDrawer({
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block space-y-1">
                   <span className="text-text-secondary">روش اندازه‌گیری</span>
-                  <input
+                  <Input
                     value={form.measurementMethod ?? ""}
                     onChange={(e) =>
                       updateForm({ measurementMethod: e.target.value })
@@ -243,7 +245,7 @@ export function GoalDetailDrawer({
                 </label>
                 <label className="block space-y-1">
                   <span className="text-text-secondary">واحد</span>
-                  <input
+                  <Input
                     value={form.unit ?? ""}
                     onChange={(e) => updateForm({ unit: e.target.value })}
                     className="h-10 w-full rounded-xl border border-border bg-background px-3"
@@ -340,14 +342,14 @@ export function GoalDetailDrawer({
                     تأیید / فعال‌سازی هدف
                   </Button>
                 ) : null}
-                <button
+                <Button
                   type="button"
                   className={rowActionButtonDangerClassName}
                   onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
                   حذف
-                </button>
+                </Button>
               </>
             ) : null}
             <Button
@@ -362,22 +364,22 @@ export function GoalDetailDrawer({
           {confirmDelete ? (
             <p className="rounded-xl border border-danger/30 bg-danger/5 p-3 text-xs text-danger">
               حذف این هدف برگشت‌پذیر نیست.{" "}
-              <button
+              <Button
                 type="button"
                 className="font-bold underline"
                 disabled={deleteMutation.isPending}
                 onClick={() => void deleteMutation.mutate()}
               >
                 تأیید حذف
-              </button>{" "}
+              </Button>{" "}
               ·{" "}
-              <button
+              <Button
                 type="button"
                 className="underline"
                 onClick={() => setConfirmDelete(false)}
               >
                 انصراف
-              </button>
+              </Button>
             </p>
           ) : null}
         </div>

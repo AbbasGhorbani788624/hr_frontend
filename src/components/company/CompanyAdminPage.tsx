@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useCompany } from "../../company/CompanyContext";
@@ -50,7 +51,7 @@ export function CompanyAdminPage({
         {adminCompanies.length > 1 ? (
           <label className="mt-4 block max-w-sm text-xs font-semibold text-text-secondary">
             شرکت جاری
-            <select
+            <Select
               value={companyId}
               onChange={(event) => setCompanyId(event.currentTarget.value)}
               className="mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal text-text-primary"
@@ -61,7 +62,7 @@ export function CompanyAdminPage({
                   {company.companyName}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : null}
         {guide ? (

@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useState, type ReactNode } from "react";
 import { LoaderCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -169,7 +170,7 @@ export function JobProfileSection({
             ["competencies", "شایستگی"],
           ] as const
         ).map(([tab, label]) => (
-          <button
+          <Button
             key={tab}
             type="button"
             role="tab"
@@ -183,7 +184,7 @@ export function JobProfileSection({
             }`}
           >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
 

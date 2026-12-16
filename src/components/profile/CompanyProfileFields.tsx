@@ -1,3 +1,5 @@
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import type { ReactNode } from "react";
 import { Input } from "../ui/Input";
 import type { CompanyProfileFormValues } from "./companyProfileSchema";
@@ -84,7 +86,7 @@ function TextAreaField({
       >
         {label}
       </label>
-      <textarea
+      <Textarea
         id={name}
         name={name}
         value={value}
@@ -159,7 +161,7 @@ export function CompanyProfileFields({
             >
               منطقه فعالیت
             </label>
-            <select
+            <Select
               id="region"
               name="region"
               value={values.region}
@@ -169,7 +171,7 @@ export function CompanyProfileFields({
             >
               <option value="IRAN">ایران</option>
               <option value="INTERNATIONAL">بین‌المللی</option>
-            </select>
+            </Select>
             {errors.region && (
               <p className="mt-1.5 text-xs text-danger" role="alert">
                 {errors.region}

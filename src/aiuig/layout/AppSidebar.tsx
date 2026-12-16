@@ -126,15 +126,16 @@ export function AppSidebar({
                 </p>
               ) : (
                 filtered.map((conversation) => (
-                  <button
+                  <Button
                     key={conversation.id}
                     type="button"
+                    variant="ghost"
                     onClick={() => {
                       onSelectConversation(conversation.id);
                       onClose();
                     }}
                     className={cn(
-                      "w-full rounded-lg px-3 py-2 text-right transition-colors hover:bg-sidebar-accent",
+                      "h-auto w-full flex-col items-stretch justify-start rounded-lg px-3 py-2 text-right transition-colors hover:bg-sidebar-accent",
                       activeConversationId === conversation.id &&
                         "bg-sidebar-accent"
                     )}
@@ -145,7 +146,7 @@ export function AppSidebar({
                     <p className="truncate text-xs text-muted-foreground">
                       {conversation.preview}
                     </p>
-                  </button>
+                  </Button>
                 ))
               )}
             </div>

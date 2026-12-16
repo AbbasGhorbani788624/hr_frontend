@@ -1,3 +1,5 @@
+import { Input } from "../ui/Input";
+import { Select } from "../ui/Select";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, LoaderCircle, Search, X } from "lucide-react";
@@ -205,7 +207,7 @@ export function EmployeeScopeSelector({
               className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-secondary"
               aria-hidden="true"
             />
-            <input
+            <Input
               type="search"
               value={draft}
               onChange={(event) => {
@@ -220,7 +222,7 @@ export function EmployeeScopeSelector({
 
         <label className="space-y-1.5 text-sm">
           <span className="font-medium text-text-primary">واحد سازمانی</span>
-          <select
+          <Select
             value={departmentId}
             onChange={(event) => {
               setDepartmentId(event.currentTarget.value);
@@ -236,7 +238,7 @@ export function EmployeeScopeSelector({
                 {department.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
 
@@ -295,7 +297,7 @@ export function EmployeeScopeSelector({
             return (
               <li key={employee.id}>
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-3 transition-colors hover:border-primary/40">
-                  <input
+                  <Input
                     type="checkbox"
                     checked={isSelected}
                     onChange={() => toggleEmployee(employee)}
@@ -367,7 +369,7 @@ export function EmployeeScopeSelector({
           <ul className="flex flex-wrap gap-2">
             {selectedEmployees.map((employee) => (
               <li key={employee.id}>
-                <button
+                <Button
                   type="button"
                   onClick={() => toggleEmployee(employee)}
                   className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-text-primary hover:border-danger/40"
@@ -380,7 +382,7 @@ export function EmployeeScopeSelector({
                     </span>
                   ) : null}
                   <X className="size-3.5 shrink-0" aria-hidden="true" />
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

@@ -1,0 +1,42 @@
+فاز فرانت ۶ — فرم نهایی (FINAL)
+=================================
+
+هدف: submitter درست per relationship؛ readonly پس از ارسال.
+
+────────────────────────────────────────
+قوانین نمایش
+────────────────────────────────────────
+| relationship | چه کسی UI می‌بیند |
+|--------------|-------------------|
+| TOP_DOWN | evaluatee: generate/submit |
+| PEER, BOTTOM_UP, INTERNAL_CUSTOMER | evaluator داخلی |
+| EXTERNAL_CUSTOMER + external | فاز ۷؛ داخلی فقط bootstrap ادمین |
+
+────────────────────────────────────────
+اتصال API
+────────────────────────────────────────
+| UI | API |
+|----|-----|
+| بارگذاری | `GET .../final-form` |
+| TOP_DOWN generate | `POST .../final-form/generate` |
+| ادمین bootstrap | `POST .../final-form/bootstrap` |
+| پیش‌نویس | `PATCH .../final-form/responses` |
+| ارسال | `POST .../final-form/submit` |
+
+────────────────────────────────────────
+UX
+────────────────────────────────────────
+[x] evaluatee در PEER به `/final-form` هدایت نمی‌شود و بخش مخفی می‌ماند
+[x] رندر فرم نهایی + حالت SUBMITTED قفل
+[x] Modal تأیید قبل از submit
+
+────────────────────────────────────────
+پذیرش
+────────────────────────────────────────
+[x] TOP_DOWN فقط evaluatee submit؛ PEER فقط evaluator
+
+پیاده‌سازی رابط و اتصال API انجام شده است؛ پذیرش submit و قفل‌بودن پاسخ‌ها باید دستی بررسی شود.
+
+
+هر تستی نوشتی اجرا نکن و فقط دستورش رو بده خودم اجرا میکنم
+ واصلا بیلد نگیر

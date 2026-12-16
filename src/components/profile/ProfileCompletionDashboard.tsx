@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import { useQuery } from "@tanstack/react-query";
 import {
   Award,
@@ -343,7 +344,7 @@ function SummaryCard({
   const styles = paletteStyles[palette];
 
   return (
-    <button
+    <Button
       type="button"
       onClick={onClick}
       className={`flex min-h-20 items-center gap-3 rounded-2xl border bg-surface px-4 py-3 text-right shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
@@ -372,7 +373,7 @@ function SummaryCard({
         className="size-4 shrink-0 text-text-secondary"
         aria-hidden="true"
       />
-    </button>
+    </Button>
   );
 }
 
@@ -403,7 +404,7 @@ function ProgressTile({
     );
 
   return (
-    <button
+    <Button
       type="button"
       onClick={onClick}
       className="group flex min-h-20 items-center gap-3 rounded-xl border border-border bg-background px-3 py-3 text-right transition hover:border-primary/40 hover:bg-primary-light/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:px-4"
@@ -427,7 +428,7 @@ function ProgressTile({
         className="size-4 shrink-0 text-text-secondary transition group-hover:text-primary"
         aria-hidden="true"
       />
-    </button>
+    </Button>
   );
 }
 

@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import { Button } from "../ui/Button";
 import { LoaderCircle } from "lucide-react";
 import type { OrgScope } from "./types";
 import {
@@ -36,9 +38,13 @@ export function CompetencyExpectationSourceSelect({
 
   return (
     <div className="space-y-4">
-      <div>
-        <p className="text-sm font-bold text-text-primary">محل تعریف شایستگی</p>
-      </div>
+      <p className="text-sm font-bold text-text-primary">
+        سطحی که این شایستگی‌ها به آن تعلق دارد
+      </p>
+      <p className="text-xs leading-5 text-text-secondary">
+        تعریف شایستگی فقط از سمت مدیر است. خروجی AI در همین صفحه زیر فهرست مدیر
+        به‌صورت فقط‌خواندنی نشان داده می‌شود.
+      </p>
 
       <div
         className="grid gap-2 sm:grid-cols-2"
@@ -48,7 +54,7 @@ export function CompetencyExpectationSourceSelect({
         {competencyExpectationSources.map((source) => {
           const selected = activeScope === source.value;
           return (
-            <button
+            <Button
               key={source.value}
               type="button"
               role="radio"
@@ -66,7 +72,7 @@ export function CompetencyExpectationSourceSelect({
               <span className="mt-1 block text-[11px] leading-4 text-text-secondary">
                 {source.description}
               </span>
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -83,9 +89,25 @@ export function CompetencyExpectationSourceSelect({
                 در حال بارگذاری فهرست…
               </span>
             ) : isEmpty ? (
-              <p className="text-xs leading-5 text-warning">
-                هنوز {sourceDef.ownerFieldLabel}ی در این شرکت ثبت نشده است.
-              </p>
+              <div className="space-y-2 text-xs leading-5 text-warning">
+                <p>
+                  هنوز {sourceDef.ownerFieldLabel}ی در این شرکت ثبت نشده است.
+                </p>
+                <Link
+                  to="/structure"
+                  className="inline-block font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  رفتن به ساختار سازمانی
+                </Link>
+                {activeScope === "EMPLOYEE" ? (
+                  <Link
+                    to="/workforce"
+                    className="ms-3 inline-block font-medium text-primary underline-offset-2 hover:underline"
+                  >
+                    فهرست کارکنان
+                  </Link>
+                ) : null}
+              </div>
             ) : (
               <SearchableOwnerSelect
                 options={options}

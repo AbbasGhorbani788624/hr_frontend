@@ -1,3 +1,6 @@
+import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Trash2 } from "lucide-react";
@@ -347,7 +350,7 @@ export function CompetencyProfileWorkflow({
                       </td>
                       {canEditProfile ? (
                         <td className={dataTableBodyCellClassName}>
-                          <button
+                          <Button
                             type="button"
                             className={rowActionIconButtonDangerClassName}
                             aria-label="حذف از پیش‌نویس"
@@ -355,7 +358,7 @@ export function CompetencyProfileWorkflow({
                             onClick={() => void removeLine(line.competencyId)}
                           >
                             <Trash2 className="size-4" />
-                          </button>
+                          </Button>
                         </td>
                       ) : null}
                     </tr>
@@ -369,7 +372,7 @@ export function CompetencyProfileWorkflow({
             <div className="rounded-xl border border-dashed border-border p-4 space-y-3">
               <p className="text-xs font-medium text-text-primary">افزودن شایستگی</p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <select
+                <Select
                   value={selectedCompetencyId}
                   onChange={(event) => {
                     setSelectedCompetencyId(event.target.value);
@@ -383,8 +386,8 @@ export function CompetencyProfileWorkflow({
                       {item.name}
                     </option>
                   ))}
-                </select>
-                <select
+                </Select>
+                <Select
                   value={selectedLevelId}
                   disabled={!selectedCompetencyId}
                   onChange={(event) => setSelectedLevelId(event.target.value)}
@@ -397,10 +400,10 @@ export function CompetencyProfileWorkflow({
                       {level.title ? ` — ${level.title}` : ""}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {showMeta ? (
                   <>
-                    <select
+                    <Select
                       value={importance}
                       onChange={(event) => setImportance(event.target.value)}
                       className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
@@ -410,14 +413,14 @@ export function CompetencyProfileWorkflow({
                           {label}
                         </option>
                       ))}
-                    </select>
-                    <input
+                    </Select>
+                    <Input
                       value={weight}
                       onChange={(event) => setWeight(event.target.value)}
                       placeholder="وزن"
                       className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
                     />
-                    <select
+                    <Select
                       value={assessmentMethod}
                       onChange={(event) =>
                         setAssessmentMethod(event.target.value)
@@ -432,8 +435,8 @@ export function CompetencyProfileWorkflow({
                           </option>
                         ),
                       )}
-                    </select>
-                    <textarea
+                    </Select>
+                    <Textarea
                       value={description}
                       onChange={(event) => setDescription(event.target.value)}
                       placeholder="توضیحات (اختیاری)"

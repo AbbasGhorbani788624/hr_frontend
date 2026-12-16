@@ -1,3 +1,5 @@
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { Trash2 } from "lucide-react";
 import { Button } from "../ui/Button";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
@@ -102,7 +104,7 @@ export function PersonCompetencyRow({
           >
             شایستگی *
           </label>
-          <select
+          <Select
             id={`${row.rowId}-person-competency`}
             value={row.competencyId}
             disabled={disabled || Boolean(hasFallbackCompetency)}
@@ -139,7 +141,7 @@ export function PersonCompetencyRow({
                 {competency.name}
               </option>
             ))}
-          </select>
+          </Select>
           {errors?.competencyId && (
             <p className="mt-1 text-xs text-danger" role="alert">
               {errors.competencyId}
@@ -160,7 +162,7 @@ export function PersonCompetencyRow({
           >
             سطح خودارزیابی *
           </label>
-          <select
+          <Select
             id={`${row.rowId}-person-level`}
             value={row.selfLevelId}
             disabled={
@@ -192,7 +194,7 @@ export function PersonCompetencyRow({
                 سطح {toFarsiNumber(level.level)} — {level.title}
               </option>
             ))}
-          </select>
+          </Select>
           {errors?.selfLevelId && (
             <p className="mt-1 text-xs text-danger" role="alert">
               {errors.selfLevelId}
@@ -209,7 +211,7 @@ export function PersonCompetencyRow({
 
         <label className="text-sm font-medium text-text-primary sm:col-span-2">
           شواهد و توضیحات
-          <textarea
+          <Textarea
             maxLength={10000}
             rows={3}
             disabled={disabled}

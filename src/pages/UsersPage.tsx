@@ -1,3 +1,4 @@
+import { Select } from "../components/ui/Select";
 import { useState, type FormEvent } from "react";
 import {
   KeyRound,
@@ -284,7 +285,7 @@ export function UsersPage() {
         {adminCompanies.length > 1 && (
           <label className="mb-4 block text-sm font-medium text-text-primary">
             شرکت
-            <select
+            <Select
               value={companyId}
               onChange={(event) => {
                 setSelectedCompanyId(event.currentTarget.value);
@@ -297,7 +298,7 @@ export function UsersPage() {
                   {company?.name ?? id}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -317,7 +318,7 @@ export function UsersPage() {
           />
         </div>
         <div className="mt-4 grid gap-2 sm:grid-cols-3">
-          <select
+          <Select
             value={filterDepartmentId}
             onChange={(e) => {
               setFilterDepartmentId(e.target.value);
@@ -331,8 +332,8 @@ export function UsersPage() {
                 {d.name}
               </option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             value={filterPositionId}
             onChange={(e) => {
               setFilterPositionId(e.target.value);
@@ -346,8 +347,8 @@ export function UsersPage() {
                 {p.title}
               </option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             value={filterJobId}
             onChange={(e) => {
               setFilterJobId(e.target.value);
@@ -361,7 +362,7 @@ export function UsersPage() {
                 {j.title}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 

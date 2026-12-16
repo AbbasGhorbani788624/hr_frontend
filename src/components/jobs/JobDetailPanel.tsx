@@ -105,9 +105,18 @@ export function JobDetailPanel({
           ) : null}
         </dl>
 
+        {job.purpose ? (
+          <div className="mt-4">
+            <h4 className="text-sm font-semibold text-text-primary">هدف شغل</h4>
+            <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-text-secondary">
+              {job.purpose}
+            </p>
+          </div>
+        ) : null}
+
         {job.supplementaryDescription ? (
           <div className="mt-4">
-            <h4 className="text-sm font-semibold text-text-primary">توضیحات تکمیلی</h4>
+            <h4 className="text-sm font-semibold text-text-primary">شرح تکمیلی</h4>
             <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-text-secondary">
               {job.supplementaryDescription}
             </p>

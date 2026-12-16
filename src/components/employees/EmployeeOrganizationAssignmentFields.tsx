@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -125,7 +126,7 @@ export function EmployeeOrganizationAssignmentFields({
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-medium text-text-primary sm:col-span-2">
             شغل
-            <select
+            <Select
               value={values.jobId}
               onChange={(e) => onChange("jobId", e.target.value)}
               className={selectClassName}
@@ -137,7 +138,7 @@ export function EmployeeOrganizationAssignmentFields({
                   {job.title}
                 </option>
               ))}
-            </select>
+            </Select>
             {errors["organizationAssignment.jobId"] ? (
               <span className="mt-1 block text-xs text-danger" role="alert">
                 {errors["organizationAssignment.jobId"]}
@@ -152,7 +153,7 @@ export function EmployeeOrganizationAssignmentFields({
 
           <label className="block text-sm font-medium text-text-primary">
             پست سازمانی
-            <select
+            <Select
               value={values.positionId}
               onChange={(e) => onChange("positionId", e.target.value)}
               className={selectClassName}
@@ -166,7 +167,7 @@ export function EmployeeOrganizationAssignmentFields({
                   {position.title}
                 </option>
               ))}
-            </select>
+            </Select>
             {errors["organizationAssignment.positionId"] ? (
               <span className="mt-1 block text-xs text-danger" role="alert">
                 {errors["organizationAssignment.positionId"]}
@@ -176,7 +177,7 @@ export function EmployeeOrganizationAssignmentFields({
 
           <label className="block text-sm font-medium text-text-primary">
             واحد سازمانی
-            <select
+            <Select
               value={values.workDepartmentId}
               onChange={(e) => onChange("workDepartmentId", e.target.value)}
               className={selectClassName}
@@ -190,7 +191,7 @@ export function EmployeeOrganizationAssignmentFields({
                   {department.name}
                 </option>
               ))}
-            </select>
+            </Select>
             {errors["organizationAssignment.workDepartmentId"] ? (
               <span className="mt-1 block text-xs text-danger" role="alert">
                 {errors["organizationAssignment.workDepartmentId"]}

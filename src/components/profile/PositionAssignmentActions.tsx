@@ -1,3 +1,6 @@
+import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useState, type FormEvent } from "react";
 import {
   ChevronDown,
@@ -66,7 +69,7 @@ function MenuItem({
   variant?: "default" | "danger";
 }) {
   return (
-    <button
+    <Button
       type="button"
       disabled={disabled}
       onClick={onClick}
@@ -85,7 +88,7 @@ function MenuItem({
           </span>
         ) : null}
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -453,7 +456,7 @@ export function PositionAssignmentActions({
             />
           </label>
           <label className="flex items-start gap-3 text-sm leading-6">
-            <input
+            <Input
               type="checkbox"
               checked={confirmed}
               onChange={(event) => setConfirmed(event.currentTarget.checked)}
@@ -519,7 +522,7 @@ export function PositionAssignmentActions({
             />
           </label>
           <label className="flex items-start gap-3 text-sm leading-6">
-            <input
+            <Input
               type="checkbox"
               checked={confirmed}
               onChange={(event) => setConfirmed(event.currentTarget.checked)}
@@ -592,7 +595,7 @@ export function PositionAssignmentActions({
             {mode === "correct" ? (
               <label className="block text-sm font-medium text-text-primary">
                 پست صحیح *
-                <select
+                <Select
                   required
                   value={positionId}
                   onChange={(event) => setPositionId(event.currentTarget.value)}
@@ -605,12 +608,12 @@ export function PositionAssignmentActions({
                       {position.title}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             ) : null}
             <label className="block text-sm font-medium text-text-primary">
               دلیل *
-              <textarea
+              <Textarea
                 required
                 maxLength={2000}
                 rows={3}
@@ -621,7 +624,7 @@ export function PositionAssignmentActions({
               />
             </label>
             <label className="flex items-start gap-3 text-sm leading-6">
-              <input
+              <Input
                 type="checkbox"
                 checked={confirmed}
                 onChange={(event) => setConfirmed(event.currentTarget.checked)}

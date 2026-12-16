@@ -1,3 +1,5 @@
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useCallback, useEffect, useState } from "react";
 import { LoaderCircle, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -174,7 +176,7 @@ export function JobCareerPathsSection() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             value={statusFilter}
             onChange={(event) =>
               setStatusFilter(event.target.value as typeof statusFilter)
@@ -184,7 +186,7 @@ export function JobCareerPathsSection() {
             <option value="ACTIVE">فعال</option>
             <option value="INACTIVE">غیرفعال</option>
             <option value="">همه</option>
-          </select>
+          </Select>
           <Button
             type="button"
             onClick={openCreate}
@@ -301,7 +303,7 @@ export function JobCareerPathsSection() {
             <>
               <label className="block text-sm font-medium">
                 شغل مبدأ
-                <select
+                <Select
                   value={form.fromJobId}
                   onChange={(event) =>
                     setForm((current) => ({
@@ -317,11 +319,11 @@ export function JobCareerPathsSection() {
                       {job.title}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="block text-sm font-medium">
                 شغل مقصد
-                <select
+                <Select
                   value={form.toJobId}
                   onChange={(event) =>
                     setForm((current) => ({
@@ -339,11 +341,11 @@ export function JobCareerPathsSection() {
                         {job.title}
                       </option>
                     ))}
-                </select>
+                </Select>
               </label>
               <label className="block text-sm font-medium">
                 نوع مسیر
-                <select
+                <Select
                   value={form.pathType}
                   onChange={(event) =>
                     setForm((current) => ({
@@ -360,7 +362,7 @@ export function JobCareerPathsSection() {
                       {pathTypeLabels[type]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             </>
           ) : modal?.mode === "edit" ? (
@@ -371,7 +373,7 @@ export function JobCareerPathsSection() {
           ) : null}
           <label className="block text-sm font-medium">
             توضیحات
-            <textarea
+            <Textarea
               rows={2}
               value={form.description}
               onChange={(event) =>
@@ -385,7 +387,7 @@ export function JobCareerPathsSection() {
           </label>
           <label className="block text-sm font-medium">
             شرایط انتقال
-            <textarea
+            <Textarea
               rows={2}
               value={form.transitionConditions}
               onChange={(event) =>

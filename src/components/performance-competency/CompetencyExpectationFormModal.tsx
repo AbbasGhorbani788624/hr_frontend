@@ -1,3 +1,6 @@
+import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
@@ -427,13 +430,13 @@ export function CompetencyExpectationFormModal({
                 </li>
               ))}
             </ul>
-            <button
+            <Button
               type="button"
               onClick={onClose}
               className="text-xs font-medium text-primary hover:underline"
             >
               بازگشت به انتخاب کارمند
-            </button>
+            </Button>
           </div>
         ) : null}
         {error ? (
@@ -444,7 +447,7 @@ export function CompetencyExpectationFormModal({
 
         {!editCompetencyId ? (
           <div className="flex gap-2 rounded-lg border border-border p-1">
-            <button
+            <Button
               type="button"
               className={`flex-1 rounded-md py-2 text-sm ${
                 mode === "pick"
@@ -454,8 +457,8 @@ export function CompetencyExpectationFormModal({
               onClick={() => setMode("pick")}
             >
               انتخاب از بانک شایستگی‌ها
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className={`flex-1 rounded-md py-2 text-sm ${
                 mode === "create"
@@ -468,13 +471,13 @@ export function CompetencyExpectationFormModal({
               }}
             >
               تعریف شایستگی جدید در بانک
-            </button>
+            </Button>
           </div>
         ) : null}
 
         {mode === "pick" ? (
           <>
-            <input
+            <Input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -482,7 +485,7 @@ export function CompetencyExpectationFormModal({
               className="h-10 w-full rounded-lg border border-border px-3 text-sm"
               disabled={Boolean(editCompetencyId)}
             />
-            <select
+            <Select
               value={competencyId}
               disabled={Boolean(editCompetencyId)}
               onChange={(e) => {
@@ -497,17 +500,17 @@ export function CompetencyExpectationFormModal({
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </>
         ) : (
           <div className="space-y-3">
-            <input
+            <Input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="عنوان شایستگی *"
               className="h-10 w-full rounded-lg border border-border px-3 text-sm"
             />
-            <select
+            <Select
               value={newType}
               onChange={(e) => setNewType(e.target.value)}
               className="h-10 w-full rounded-lg border border-border px-3 text-sm"
@@ -517,8 +520,8 @@ export function CompetencyExpectationFormModal({
                   {competencyTypeLabels[t] ?? t}
                 </option>
               ))}
-            </select>
-            <textarea
+            </Select>
+            <Textarea
               value={newDescription}
               onChange={(e) => setNewDescription(e.target.value)}
               placeholder="توضیحات شایستگی"
@@ -533,7 +536,7 @@ export function CompetencyExpectationFormModal({
             سطح مورد انتظار
           </span>
           {mode === "create" ? (
-            <select
+            <Select
               value={newCompetencyLevelNumber}
               onChange={(e) =>
                 setNewCompetencyLevelNumber(Number(e.target.value))
@@ -548,7 +551,7 @@ export function CompetencyExpectationFormModal({
                   </option>
                 );
               })}
-            </select>
+            </Select>
           ) : (
             <>
               {levelsQuery.isLoading ? (
@@ -562,7 +565,7 @@ export function CompetencyExpectationFormModal({
                   دریافت سطح‌ها ناموفق بود.
                 </p>
               ) : null}
-              <select
+              <Select
                 value={levelId || defaultLevelId}
                 onChange={(e) => setLevelId(e.target.value)}
                 disabled={levelsQuery.isLoading}
@@ -574,7 +577,7 @@ export function CompetencyExpectationFormModal({
                     {toFarsiNumber(String(l.level))} — {l.title}
                   </option>
                 ))}
-              </select>
+              </Select>
             </>
           )}
         </label>
@@ -582,7 +585,7 @@ export function CompetencyExpectationFormModal({
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">
             <span className="mb-1 block text-text-secondary">اهمیت</span>
-            <select
+            <Select
               value={importance}
               onChange={(e) => setImportance(e.target.value)}
               className="h-10 w-full rounded-lg border border-border px-3 text-sm"
@@ -592,7 +595,7 @@ export function CompetencyExpectationFormModal({
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="block text-sm">
             <span className="mb-1 block text-text-secondary">
@@ -612,7 +615,7 @@ export function CompetencyExpectationFormModal({
           <span className="mb-1 block text-text-secondary">
             روش ارزیابی روی این خط
           </span>
-          <select
+          <Select
             value={assessmentMethod}
             onChange={(e) => setAssessmentMethod(e.target.value)}
             className="mt-1 h-10 w-full rounded-lg border border-border px-3 text-sm"
@@ -625,7 +628,7 @@ export function CompetencyExpectationFormModal({
                 </option>
               ),
             )}
-          </select>
+          </Select>
         </label>
 
         {saveMutation.isPending ? (

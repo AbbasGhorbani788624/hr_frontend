@@ -1,3 +1,5 @@
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import type { ExpectedSelfAssessmentRow } from "./profileExpectedCompetencies";
 
@@ -42,7 +44,7 @@ export function ExpectedCompetencySelfAssessmentRow({
           <label className="text-xs font-medium text-text-secondary">
             سطح خودارزیابی من
           </label>
-          <select
+          <Select
             className={fieldClassName}
             disabled={disabled || row.levels.length === 0}
             value={row.selfLevelId}
@@ -58,7 +60,7 @@ export function ExpectedCompetencySelfAssessmentRow({
                 {level.title ? ` — ${level.title}` : ""}
               </option>
             ))}
-          </select>
+          </Select>
           {errors?.selfLevelId ? (
             <p className="mt-1 text-xs text-danger">{errors.selfLevelId}</p>
           ) : null}
@@ -67,7 +69,7 @@ export function ExpectedCompetencySelfAssessmentRow({
 
       <label className="block text-sm font-medium text-text-primary">
         شواهد و توضیحات
-        <textarea
+        <Textarea
           maxLength={10000}
           rows={2}
           disabled={disabled}

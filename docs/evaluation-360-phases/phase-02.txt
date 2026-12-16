@@ -1,0 +1,40 @@
+فاز فرانت ۲ — قالب فرم ادمین
+=============================
+
+هدف: CRUD قالب per relationship؛ publish قبل از activate دوره.
+
+────────────────────────────────────────
+صفحه
+────────────────────────────────────────
+[x] مسیر `/evaluation/templates`
+[x] MasterDetail: relationship → قالب → ویرایشگر سؤال
+
+────────────────────────────────────────
+اتصال API
+────────────────────────────────────────
+| UI | API |
+|----|-----|
+| لیست | `GET /evaluation-form-templates?relationship=` |
+| ایجاد | `POST /evaluation-form-templates` |
+| جزئیات | `GET .../:templateId` |
+| ویرایش متادیتا | `PATCH .../:templateId` |
+| جایگزینی سؤالات | `PUT .../:templateId/questions` |
+| انتشار | `POST .../:templateId/publish` |
+
+────────────────────────────────────────
+UX
+────────────────────────────────────────
+[x] انواع سؤال مطابق بک‌اند: TEXT, SINGLE/MULTIPLE, YES_NO, RATING_SCALE
+[x] config.options برای choice؛ min/max برای rating
+[x] وضعیت DRAFT vs PUBLISHED؛ هشدار «قالب TOP_DOWN لازم نیست»
+[x] لینک از readiness فاز ۱ به قالب ناقص
+[x] نمایش readonly snapshot نهایی در جزئیات تخصیص برای Admin (پس از فعال‌سازی)
+
+انتشار قالب جدید، قالب منتشرشدهٔ قبلی همان رابطه را به‌صورت خودکار آرشیو می‌کند.
+
+────────────────────────────────────────
+پذیرش
+────────────────────────────────────────
+[ ] قالب PUBLISHED برای PEER و BOTTOM_UP → readiness.canActivate true
+هر تستی نوشتی اجرا نکن و فقط دستورش رو بده خودم اجرا میکنم
+ واصلا بیلد نگیر

@@ -1,3 +1,6 @@
+import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
@@ -418,7 +421,7 @@ export function PositionJobRequirementsSection({
         <>
           <label className="block text-sm font-medium text-text-primary">
             پست سازمانی
-            <select
+            <Select
               value={form.positionId}
               onChange={(e) =>
                 setForm((prev) => ({ ...prev, positionId: e.target.value }))
@@ -431,11 +434,11 @@ export function PositionJobRequirementsSection({
                   {p.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="block text-sm font-medium text-text-primary">
             شغل
-            <select
+            <Select
               value={form.jobId}
               onChange={(e) =>
                 setForm((prev) => ({ ...prev, jobId: e.target.value }))
@@ -448,7 +451,7 @@ export function PositionJobRequirementsSection({
                   {j.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </>
       ) : (
@@ -490,7 +493,7 @@ export function PositionJobRequirementsSection({
       </div>
 
       <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-border bg-background px-3 py-3 text-sm">
-        <input
+        <Input
           type="checkbox"
           checked={form.isPrimary}
           onChange={(e) =>
@@ -544,7 +547,7 @@ export function PositionJobRequirementsSection({
 
       <label className="block text-sm font-medium text-text-primary">
         توضیح (اختیاری)
-        <textarea
+        <Textarea
           value={form.description}
           onChange={(e) =>
             setForm((prev) => ({ ...prev, description: e.target.value }))
@@ -620,7 +623,7 @@ export function PositionJobRequirementsSection({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex cursor-pointer items-center gap-2 text-sm text-text-secondary">
-          <input
+          <Input
             type="checkbox"
             checked={includeHistory}
             onChange={(e) => setIncludeHistory(e.target.checked)}

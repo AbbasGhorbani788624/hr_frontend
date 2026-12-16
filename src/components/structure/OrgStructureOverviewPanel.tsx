@@ -1,16 +1,18 @@
+import { Button } from "../ui/Button";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, LoaderCircle, Search } from "lucide-react";
+import type { Edge } from "@xyflow/react";
+import { LoaderCircle } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { fetchEmployeeProfileOptions } from "../../lib/orgCatalogFetch";
-import {
-  departmentManagerStatusLabel,
-  formatManagerPerson,
-} from "../organization/orgStructureLabels";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
-import { PositionHierarchyPanel } from "./PositionHierarchyPanel";
 import { OrgPlacementFlowCanvas } from "../profile/org-placement/OrgPlacementFlowCanvas";
-import { buildCompanyStructureFlow } from "./buildCompanyStructureFlow";
+import type { OrgFlowNode } from "../profile/org-placement/orgPlacementFlowTypes";
+import {
+  buildCompanyStructureFlow,
+  buildDepartmentTreeFlow,
+  buildPositionTreeFlow,
+} from "./buildCompanyStructureFlow";
 
 type Dept = {
   id: string;
@@ -49,8 +51,6 @@ export function OrgStructureOverviewPanel({
   companyName: string;
 }) {
   const [tab, setTab] = useState<"map" | "units" | "positions">("map");
-  const [search, setSearch] = useState("");
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const query = useQuery({
     queryKey: ["company", companyId, "org-structure-overview"],
@@ -77,32 +77,6 @@ export function OrgStructureOverviewPanel({
     queryFn: () => fetchEmployeeProfileOptions(companyId),
   });
 
-  const tree = useMemo(() => {
-    const departments = query.data?.departments ?? [];
-    const q = search.trim().toLowerCase();
-    const filtered = q
-      ? departments.filter(
-          (d) =>
-            d.name.toLowerCase().includes(q) ||
-            (d.code ?? "").toLowerCase().includes(q),
-        )
-      : departments;
-    const byId = new Map(filtered.map((d) => [d.id, d]));
-    const children = new Map<string, Dept[]>();
-    for (const d of filtered) {
-      const parentId =
-        d.parent?.id && byId.has(d.parent.id) ? d.parent.id : null;
-      if (!parentId) continue;
-      const bucket = children.get(parentId) ?? [];
-      bucket.push(d);
-      children.set(parentId, bucket);
-    }
-    const rootList = filtered.filter((d) => {
-      return !d.parent?.id || !byId.has(d.parent.id);
-    });
-    return { rootList, children };
-  }, [query.data, search]);
-
   const flow = useMemo(
     () =>
       buildCompanyStructureFlow({
@@ -115,6 +89,18 @@ export function OrgStructureOverviewPanel({
         employees: employeesQuery.data ?? [],
       }),
     [companyName, employeesQuery.data, query.data],
+  );
+  const departmentFlow = useMemo(
+    () => buildDepartmentTreeFlow(flow.nodes, flow.edges),
+    [flow],
+  );
+  const positionFlow = useMemo(
+    () =>
+      buildPositionTreeFlow(
+        flow.nodes,
+        query.data?.positionRelations ?? [],
+      ),
+    [flow.nodes, query.data?.positionRelations],
   );
 
   if (query.isLoading) {
@@ -150,7 +136,7 @@ export function OrgStructureOverviewPanel({
       ) : null}
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="نمای ساختار سازمانی">
-        <button
+        <Button
           type="button"
           role="tab"
           aria-selected={tab === "map"}
@@ -158,8 +144,8 @@ export function OrgStructureOverviewPanel({
           className={`rounded-xl px-4 py-2 text-sm ${tab === "map" ? "bg-primary text-white" : "border border-border"}`}
         >
           نقشه کامل سازمان
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           role="tab"
           aria-selected={tab === "units"}
@@ -167,8 +153,8 @@ export function OrgStructureOverviewPanel({
           className={`rounded-xl px-4 py-2 text-sm ${tab === "units" ? "bg-primary text-white" : "border border-border"}`}
         >
           درخت واحدها
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           role="tab"
           aria-selected={tab === "positions"}
@@ -176,7 +162,7 @@ export function OrgStructureOverviewPanel({
           className={`rounded-xl px-4 py-2 text-sm ${tab === "positions" ? "bg-primary text-white" : "border border-border"}`}
         >
           درخت پست‌ها
-        </button>
+        </Button>
       </div>
 
       {tab === "map" ? (
@@ -212,124 +198,56 @@ export function OrgStructureOverviewPanel({
           </section>
         )
       ) : tab === "positions" ? (
-        <PositionHierarchyPanel companyId={companyId} />
+        <HierarchyMapPanel
+          title="درخت پست‌ها"
+          description="رابطهٔ گزارش‌دهی پست‌ها را به‌صورت نقشهٔ سلسله‌مراتبی ببینید. انتخاب هر گره، جزئیات پست و متصدیان آن را نشان می‌دهد."
+          nodes={positionFlow.nodes}
+          edges={positionFlow.edges}
+          emptyMessage="پستی برای نمایش در درخت وجود ندارد."
+        />
       ) : (
-        <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
-          <label className="flex items-center gap-2 rounded-xl border border-border bg-background px-3">
-            <Search className="size-4 text-text-secondary" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="جستجوی واحد…"
-              className="h-10 flex-1 bg-transparent text-sm outline-none"
-            />
-          </label>
-          <ul className="max-h-96 space-y-1 overflow-y-auto overscroll-contain">
-            {tree.rootList.map((dept) => (
-              <DeptNode
-                key={dept.id}
-                dept={dept}
-                depth={0}
-                childrenByParent={tree.children}
-                expanded={expanded}
-                onToggle={(id) =>
-                  setExpanded((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(id)) next.delete(id);
-                    else next.add(id);
-                    return next;
-                  })
-                }
-              />
-            ))}
-          </ul>
-        </div>
+        <HierarchyMapPanel
+          title="درخت واحدها"
+          description="واحدهای ریشه و زیرواحدها در یک نقشهٔ قابل پیمایش نمایش داده می‌شوند."
+          nodes={departmentFlow.nodes}
+          edges={departmentFlow.edges}
+          emptyMessage="واحدی برای نمایش در درخت وجود ندارد."
+        />
       )}
     </div>
   );
 }
 
-function DeptNode({
-  dept,
-  depth,
-  childrenByParent,
-  expanded,
-  onToggle,
+function HierarchyMapPanel({
+  title,
+  description,
+  nodes,
+  edges,
+  emptyMessage,
 }: {
-  dept: Dept;
-  depth: number;
-  childrenByParent: Map<string, Dept[]>;
-  expanded: Set<string>;
-  onToggle: (id: string) => void;
+  title: string;
+  description: string;
+  nodes: OrgFlowNode[];
+  edges: Edge[];
+  emptyMessage: string;
 }) {
-  const children = childrenByParent.get(dept.id) ?? [];
-  const open = expanded.has(dept.id);
-  const managerName = formatManagerPerson(dept.resolvedManager?.managerEmployee);
-  const managerLabel = managerName
-    ? managerName
-    : departmentManagerStatusLabel[dept.resolvedManager?.status ?? ""] ??
-      "—";
-
   return (
-    <li>
-      <div
-        className={`flex flex-wrap items-start gap-2 rounded-xl border px-3 py-2.5 shadow-sm ${
-          depth === 0
-            ? "border-primary/30 bg-primary-light/20"
-            : "border-border bg-background/70"
-        }`}
-      >
-        {children.length > 0 ? (
-          <button
-            type="button"
-            aria-label={open ? `بستن زیرواحدهای ${dept.name}` : `باز کردن زیرواحدهای ${dept.name}`}
-            onClick={() => onToggle(dept.id)}
-            className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-text-secondary transition hover:border-primary hover:text-primary"
-          >
-            <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : "-rotate-90"}`} />
-          </button>
-        ) : (
-          <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-            {toFarsiNumber(String(depth + 1))}
-          </span>
-        )}
-        <div className="min-w-0 flex-1 text-sm">
-          <span className="font-bold text-text-primary">{dept.name}</span>
-          {children.length > 0 ? (
-            <span className="mr-2 rounded-full bg-background px-2 py-0.5 text-[10px] text-text-secondary">
-              {toFarsiNumber(String(children.length))} زیرواحد
-            </span>
-          ) : null}
-          {dept.organizationalLevel?.name ? (
-            <span className="mr-2 text-xs text-text-secondary">
-              · رده: {dept.organizationalLevel.name}
-            </span>
-          ) : (
-            <span className="mr-2 text-xs text-warning">· بدون رده سازمانی</span>
-          )}
-          <div className="mt-0.5 text-[11px] text-text-secondary">
-            پست مدیر: {dept.managerPosition?.title ?? "تعیین نشده"} — مدیر فعلی:{" "}
-            <span className={managerName ? "text-text-primary" : "text-warning"}>
-              {managerLabel}
-            </span>
-          </div>
-        </div>
+    <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+      <div>
+        <h3 className="text-sm font-bold text-text-primary">{title}</h3>
+        <p className="mt-1 text-xs leading-5 text-text-secondary">
+          {description}
+        </p>
+        <p className="mt-1 text-[11px] text-text-secondary">
+          برای حرکت در نقشه بکشید؛ از کنترل‌های بزرگ‌نمایی برای دیدن شاخه‌ها استفاده کنید.
+        </p>
       </div>
-      {open && children.length > 0 ? (
-        <ul className="mr-5 mt-2 space-y-2 border-r-2 border-primary/20 pr-3">
-          {children.map((c) => (
-            <DeptNode
-              key={c.id}
-              dept={c}
-              depth={depth + 1}
-              childrenByParent={childrenByParent}
-              expanded={expanded}
-              onToggle={onToggle}
-            />
-          ))}
-        </ul>
-      ) : null}
-    </li>
+      <OrgPlacementFlowCanvas
+        nodes={nodes}
+        edges={edges}
+        emptyMessage={emptyMessage}
+      />
+    </section>
   );
 }
 

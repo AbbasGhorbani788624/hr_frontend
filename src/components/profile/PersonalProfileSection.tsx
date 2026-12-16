@@ -1,3 +1,5 @@
+import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
 import { useEffect, useState, type FormEvent } from "react";
 import { LoaderCircle, Save } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -215,7 +217,7 @@ function PersonBasicProfileForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-text-primary">
             نام
-            <input
+            <Input
               required
               maxLength={100}
               className={fieldClassName}
@@ -225,7 +227,7 @@ function PersonBasicProfileForm({
           </label>
           <label className="text-sm font-medium text-text-primary">
             نام خانوادگی
-            <input
+            <Input
               required
               maxLength={100}
               className={fieldClassName}
@@ -235,7 +237,7 @@ function PersonBasicProfileForm({
           </label>
           <label className="text-sm font-medium text-text-primary">
             نام پدر
-            <input
+            <Input
               maxLength={100}
               className={fieldClassName}
               value={values.fatherName}
@@ -246,7 +248,7 @@ function PersonBasicProfileForm({
           </label>
           <label className="text-sm font-medium text-text-primary">
             کد ملی
-            <input
+            <Input
               inputMode="numeric"
               pattern="[0-9۰-۹٠-٩]{10}"
               maxLength={10}
@@ -270,7 +272,7 @@ function PersonBasicProfileForm({
           </label>
           <label className="text-sm font-medium text-text-primary">
             شماره تماس
-            <input
+            <Input
               type="tel"
               inputMode="numeric"
               pattern="[0۰٠][9۹٩][0-9۰-۹٠-٩]{9}"
@@ -287,7 +289,7 @@ function PersonBasicProfileForm({
           </label>
           <label className="text-sm font-medium text-text-primary sm:col-span-2">
             توضیحات
-            <textarea
+            <Textarea
               maxLength={10000}
               rows={3}
               className={fieldClassName}
@@ -299,7 +301,7 @@ function PersonBasicProfileForm({
           </label>
           <label className="text-sm font-medium text-text-primary sm:col-span-2">
             رزومه (متن)
-            <textarea
+            <Textarea
               maxLength={10000}
               rows={4}
               className={fieldClassName}
@@ -402,7 +404,7 @@ export function PersonalProfileSection({
         role="tablist"
         aria-label="بخش‌های پروفایل شخصی"
       >
-        <button
+        <Button
           type="button"
           role="tab"
           aria-selected={activeTab === "basic"}
@@ -415,8 +417,8 @@ export function PersonalProfileSection({
           }`}
         >
           اطلاعات پایه
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           role="tab"
           aria-selected={activeTab === "performance"}
@@ -429,8 +431,8 @@ export function PersonalProfileSection({
           }`}
         >
           عملکرد
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           role="tab"
           aria-selected={activeTab === "competencies"}
@@ -443,7 +445,7 @@ export function PersonalProfileSection({
           }`}
         >
           شایستگی
-        </button>
+        </Button>
       </div>
 
       {activeTab === "basic" ? (

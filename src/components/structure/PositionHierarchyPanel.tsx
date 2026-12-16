@@ -164,7 +164,7 @@ function TreeNode({
         }`}
       >
         {children.length > 0 ? (
-          <button
+          <Button
             type="button"
             aria-label={isOpen ? "بستن" : "باز کردن"}
             onClick={() => onToggle(node.id)}
@@ -173,19 +173,19 @@ function TreeNode({
             <ChevronDown
               className={`size-4 transition-transform ${isOpen ? "rotate-180" : "-rotate-90"}`}
             />
-          </button>
+          </Button>
         ) : (
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
             {toFarsiNumber(String(depth + 1))}
           </span>
         )}
-        <button
+        <Button
           type="button"
           onClick={() => onDetail(node.id)}
           className={`text-right text-sm text-text-primary hover:text-primary ${depth === 0 ? "font-bold" : "font-medium"}`}
         >
           {node.title}
-        </button>
+        </Button>
         {depth === 0 ? (
           <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
             ریشه

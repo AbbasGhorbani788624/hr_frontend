@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, LoaderCircle } from "lucide-react";
@@ -263,7 +264,7 @@ export function ExpectationsVersionBar({
       {actionRow}
 
       <div>
-        <button
+        <Button
           type="button"
           className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
           onClick={() => setAdvancedOpen((v) => !v)}
@@ -272,7 +273,7 @@ export function ExpectationsVersionBar({
             className={`size-4 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
           />
           عملیات پیشرفته
-        </button>
+        </Button>
         {advancedOpen ? (
           <div className="mt-2 space-y-2 border-t border-border pt-2">
             <p className="text-xs text-text-secondary">{copy.advancedApplyHint}</p>
@@ -287,7 +288,7 @@ export function ExpectationsVersionBar({
             {profilesQuery.data && profilesQuery.data.length > 1 ? (
               <label className="block text-xs">
                 <span className="text-text-secondary">نمای دیگر (ادمین)</span>
-                <select
+                <Select
                   value={workingProfile?.id ?? ""}
                   onChange={(e) => onProfileIdChange(e.target.value)}
                   className="mt-1 h-9 w-full max-w-md rounded-lg border border-border px-2 text-sm"
@@ -297,7 +298,7 @@ export function ExpectationsVersionBar({
                       {profileViewLabelForScope(scope, p.status)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             ) : null}
           </div>

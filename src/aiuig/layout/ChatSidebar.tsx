@@ -10,6 +10,7 @@ import {
   Search,
   SquarePen,
 } from "lucide-react";
+import { Button } from "@/ui/button";
 import { cn } from "@/lib/utils/cn";
 
 const RAIL_WIDTH = "3.25rem";
@@ -31,19 +32,21 @@ type RailButtonProps = {
 
 function RailButton({ label, onClick, active, children }: RailButtonProps) {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="icon"
       onClick={onClick}
       aria-label={label}
       className={cn(
-        "flex size-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors",
+        "size-10 shrink-0 rounded-xl text-muted-foreground transition-colors",
         "hover:bg-sidebar-accent hover:text-sidebar-foreground",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
         active && "bg-sidebar-accent text-sidebar-foreground",
       )}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -56,11 +59,12 @@ type NavRowProps = {
 
 function NavRow({ label, onClick, highlight, children }: NavRowProps) {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       onClick={onClick}
       className={cn(
-        "flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-start transition-colors",
+        "h-10 w-full justify-start gap-2.5 rounded-xl px-3 text-start transition-colors",
         "text-sm font-normal text-sidebar-foreground",
         "hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
         highlight && "bg-sidebar-accent font-medium",
@@ -70,7 +74,7 @@ function NavRow({ label, onClick, highlight, children }: NavRowProps) {
         {children}
       </span>
       <span className="truncate leading-none">{label}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -85,9 +89,11 @@ export function ChatSidebar({
   return (
     <>
       {expanded ? (
-        <button
+        <Button
           type="button"
-          className="absolute inset-0 z-20 bg-black/30 backdrop-blur-[2px] lg:hidden"
+          variant="ghost"
+          size="icon"
+          className="absolute inset-0 z-20 h-full w-full rounded-none bg-black/30 backdrop-blur-[2px] hover:bg-black/30 lg:hidden"
           onClick={onClose}
           aria-label="بستن نوار کناری با کلیک روی پس‌زمینه"
         />

@@ -1,3 +1,4 @@
+import { Button } from "../ui/Button";
 import {
   BriefcaseBusiness,
   Building2,
@@ -111,7 +112,7 @@ export function ProfileSectionTabs({
         aria-label="بخش‌های پروفایل"
       >
         {visibleSections.map(({ id, label, description, icon: Icon }) => (
-          <button
+          <Button
             key={id}
             id={`profile-tab-${id}`}
             type="button"
@@ -149,7 +150,7 @@ export function ProfileSectionTabs({
               }`}
               aria-hidden="true"
             />
-          </button>
+          </Button>
         ))}
       </div>
     </section>

@@ -1,3 +1,6 @@
+import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useState } from "react";
 import { LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import * as yup from "yup";
@@ -306,7 +309,7 @@ export function PersonExperienceSection() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium text-text-primary">
                 نوع سابقه *
-                <select
+                <Select
                   value={item.experienceType}
                   disabled={isSaving}
                   onChange={(event) => {
@@ -338,11 +341,11 @@ export function PersonExperienceSection() {
                 >
                   <option value="EMPLOYMENT">استخدام</option>
                   <option value="FREELANCE">آزادکاری</option>
-                </select>
+                </Select>
               </label>
               <label className="text-sm font-medium text-text-primary">
                 عنوان شغلی *
-                <input
+                <Input
                   maxLength={255}
                   value={item.jobTitle}
                   disabled={isSaving}
@@ -360,7 +363,7 @@ export function PersonExperienceSection() {
               {item.experienceType === "EMPLOYMENT" ? (
                 <label className="text-sm font-medium text-text-primary">
                   شرکت / مجموعه *
-                  <input
+                  <Input
                     maxLength={255}
                     value={item.companyName}
                     disabled={isSaving}
@@ -415,7 +418,7 @@ export function PersonExperienceSection() {
                 </label>
               </div>
               <label className="flex items-center gap-2 self-end rounded-xl border border-border px-3 py-3 text-sm text-text-primary">
-                <input
+                <Input
                   type="checkbox"
                   checked={item.isCurrent}
                   disabled={isSaving}
@@ -431,7 +434,7 @@ export function PersonExperienceSection() {
               </label>
               <label className="text-sm font-medium text-text-primary sm:col-span-2">
                 مسئولیت‌ها
-                <textarea
+                <Textarea
                   rows={3}
                   maxLength={10000}
                   value={item.responsibilities}
@@ -448,7 +451,7 @@ export function PersonExperienceSection() {
               </label>
               <label className="text-sm font-medium text-text-primary sm:col-span-2">
                 دستاوردها
-                <textarea
+                <Textarea
                   rows={3}
                   maxLength={10000}
                   value={item.achievements}

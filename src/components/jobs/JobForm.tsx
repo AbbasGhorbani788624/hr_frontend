@@ -1,3 +1,5 @@
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import { useEffect, useState, type FormEvent } from "react";
 import * as yup from "yup";
 import { LoaderCircle, Save, X } from "lucide-react";
@@ -27,6 +29,7 @@ export type JobRecord = JobReference & {
   companyId: string;
   jobFamilyId: string | null;
   jobLevelId: string | null;
+  purpose?: string | null;
   supplementaryDescription?: string | null;
   employmentCategory: string | null;
   minimumExperience: number | null;
@@ -47,6 +50,7 @@ const inputClassName =
 
 const emptyValues: JobFormValues = {
   title: "",
+  purpose: "",
   supplementaryDescription: "",
   employmentCategory: "",
   minimumExperience: "",
@@ -68,6 +72,7 @@ function toFormValues(job?: JobRecord): JobFormValues {
 
   return {
     title: job.title,
+    purpose: job.purpose ?? "",
     supplementaryDescription: job.supplementaryDescription ?? "",
     employmentCategory: job.employmentCategory ?? "",
     minimumExperience:
@@ -142,6 +147,7 @@ function toPayload(values: JobFormValues): JobPayload {
   const experience = values.minimumExperience.trim();
   return {
     title: values.title.trim(),
+    purpose: optionalText(values.purpose),
     supplementaryDescription: optionalText(values.supplementaryDescription),
     employmentCategory: optionalText(values.employmentCategory),
     minimumExperience: experience ? Number(experience) : null,
@@ -162,6 +168,9 @@ function changedFields(
 
   if (previousPayload.title !== nextPayload.title) {
     patch.title = nextPayload.title;
+  }
+  if (previousPayload.purpose !== nextPayload.purpose) {
+    patch.purpose = nextPayload.purpose;
   }
   if (
     previousPayload.supplementaryDescription !==
@@ -403,7 +412,7 @@ export function JobForm({
               <label className="mb-2 block text-sm font-medium text-text-primary">
                 نوع شغل (خانواده)
               </label>
-              <select
+              <Select
                 value={values.jobFamilyId}
                 onChange={(event) =>
                   updateValue("jobFamilyId", event.currentTarget.value)
@@ -417,13 +426,13 @@ export function JobForm({
                     {family.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div>
               <label className="mb-2 block text-sm font-medium text-text-primary">
                 سطح (هم‌رده — افقی)
               </label>
-              <select
+              <Select
                 value={values.jobLevelId}
                 onChange={(event) =>
                   updateValue("jobLevelId", event.currentTarget.value)
@@ -437,7 +446,7 @@ export function JobForm({
                     {level.name}
                   </option>
                 ))}
-              </select>
+              </Select>
               <p className="mt-1.5 text-xs leading-5 text-text-secondary">
                 سطح‌ها هم‌رده‌اند؛ برای هر ترکیب نوع + سطح یک شغل جدا ثبت کنید.
               </p>
@@ -451,7 +460,7 @@ export function JobForm({
             >
               شغل والد
             </label>
-            <select
+            <Select
               id="job-parent"
               value={values.parentJobId}
               onChange={(event) =>
@@ -467,7 +476,7 @@ export function JobForm({
                   {parent.title}
                 </option>
               ))}
-            </select>
+            </Select>
             {fieldErrors.parentJobId && (
               <p className="mt-1.5 text-xs text-danger" role="alert">
                 {fieldErrors.parentJobId}
@@ -527,7 +536,7 @@ export function JobForm({
           >
             وضعیت
           </label>
-          <select
+          <Select
             id="job-status"
             value={values.status}
             onChange={(event) => updateValue("status", event.currentTarget.value)}
@@ -535,16 +544,41 @@ export function JobForm({
           >
             <option value="ACTIVE">فعال</option>
             <option value="INACTIVE">غیرفعال</option>
-          </select>
+          </Select>
+        </div>
+        <div className="md:col-span-2">
+          <label
+            htmlFor="job-purpose"
+            className="mb-2 block text-sm font-medium text-text-primary"
+          >
+            هدف شغل
+          </label>
+         
+          <Textarea
+            id="job-purpose"
+            value={values.purpose}
+            maxLength={5000}
+            onChange={(event) =>
+              updateValue("purpose", event.currentTarget.value)
+            }
+            aria-invalid={Boolean(fieldErrors.purpose)}
+            className={`${inputClassName} min-h-24 h-auto py-2.5`}
+            placeholder="هدف وجودی این شغل در سازمان"
+          />
+          {fieldErrors.purpose && (
+            <p className="mt-1.5 text-xs text-danger" role="alert">
+              {fieldErrors.purpose}
+            </p>
+          )}
         </div>
         <div className="md:col-span-2">
           <label
             htmlFor="job-supplementary"
             className="mb-2 block text-sm font-medium text-text-primary"
           >
-            توضیحات تکمیلی
+            شرح تکمیلی / وظایف
           </label>
-          <textarea
+          <Textarea
             id="job-supplementary"
             value={values.supplementaryDescription}
             maxLength={10000}

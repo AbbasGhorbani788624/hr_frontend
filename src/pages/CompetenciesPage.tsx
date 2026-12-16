@@ -1,3 +1,4 @@
+import { Select } from "../components/ui/Select";
 import { useState } from "react";
 import { useAuth } from "../auth/auth-context";
 import { CompetencyCategoriesSection } from "../components/competencies/CompetencyCategoriesSection";
@@ -73,7 +74,7 @@ export function CompetenciesPage() {
           >
             شرکت
           </label>
-          <select
+          <Select
             id="competencies-company"
             value={selectedCompany.companyId}
             onChange={(event) => setSelectedCompanyId(event.currentTarget.value)}
@@ -84,7 +85,7 @@ export function CompetenciesPage() {
                 {company?.name ?? companyId}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
 

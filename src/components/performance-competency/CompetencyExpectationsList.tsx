@@ -1,3 +1,5 @@
+import { Input } from "../ui/Input";
+import { Select } from "../ui/Select";
 import { LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "../ui/Button";
 import {
@@ -30,6 +32,8 @@ type Props = {
   /** فقط وقتی مالک انتخاب شده و افزودن مجاز است */
   showAddButton: boolean;
   canManageRows: boolean;
+  listTitle?: string;
+  emptyStateHint?: string;
 };
 
 export function CompetencyExpectationsList({
@@ -46,6 +50,8 @@ export function CompetencyExpectationsList({
   onCreate,
   showAddButton,
   canManageRows,
+  listTitle,
+  emptyStateHint,
 }: Props) {
   const noSearchHit =
     !loading &&
@@ -58,22 +64,34 @@ export function CompetencyExpectationsList({
       className="space-y-4"
       aria-labelledby="competency-expectations-list-title"
     >
-      <h3
-        id="competency-expectations-list-title"
-        className="text-base font-bold text-text-primary"
-      >
-        شایستگی‌های تعریف‌شده توسط مدیر
-      </h3>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h3
+          id="competency-expectations-list-title"
+          className="text-base font-bold text-text-primary"
+        >
+          {listTitle ?? "شایستگی‌های تعریف‌شده توسط مدیر"}
+        </h3>
+        {showAddButton && !loading && lines.length > 0 ? (
+          <Button
+            type="button"
+            onClick={onCreate}
+            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm text-white sm:w-auto"
+          >
+            <Plus className="size-4" />
+            {ADD_COMPETENCY_EXPECTATION_LABEL}
+          </Button>
+        ) : null}
+      </div>
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <input
+        <Input
           type="search"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="جستجو در نام شایستگی…"
           className="h-10 flex-1 rounded-lg border border-border bg-background px-3 text-sm"
         />
-        <select
+        <Select
           value={statusFilter}
           onChange={(e) => onStatusFilterChange(e.target.value)}
           className="h-10 rounded-lg border border-border bg-background px-3 text-sm sm:min-w-[11rem]"
@@ -84,18 +102,26 @@ export function CompetencyExpectationsList({
               {o.label}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {errorMessage ? (
-        <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-6 text-center text-sm text-danger">
+        <p
+          className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger"
+          role="alert"
+        >
           {errorMessage}
-        </div>
+        </p>
       ) : null}
 
       {loading ? (
-        <div className="flex justify-center py-16">
+        <div
+          className="flex justify-center py-16"
+          role="status"
+          aria-live="polite"
+        >
           <LoaderCircle className="size-6 animate-spin text-primary" />
+          <span className="sr-only">در حال بارگذاری شایستگی‌ها…</span>
         </div>
       ) : null}
 
@@ -105,7 +131,30 @@ export function CompetencyExpectationsList({
         </div>
       ) : null}
 
-      
+      {!loading &&
+      !errorMessage &&
+      lines.length === 0 &&
+      !noSearchHit ? (
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border py-12">
+          <p className="max-w-md text-center text-sm text-text-secondary">
+            {emptyStateHint ??
+              (statusFilter
+                ? "شایستگی‌ای با این وضعیت یافت نشد."
+                : "هنوز شایستگی مدیر برای این مالک ثبت نشده است.")}
+          </p>
+          {showAddButton ? (
+            <Button
+              type="button"
+              onClick={onCreate}
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-4 text-sm text-primary"
+            >
+              <Plus className="size-4" />
+              {ADD_COMPETENCY_EXPECTATION_LABEL}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
       {!loading && !errorMessage && lines.length > 0 ? (
         <div className="data-table-viewport rounded-lg border border-border">
           <div className="min-w-full">
@@ -150,7 +199,7 @@ export function CompetencyExpectationsList({
                     {canManageRows ? (
                       <td className={dataTableBodyCellClassName}>
                         <span className="inline-flex gap-1">
-                          <button
+                          <Button
                             type="button"
                             className={rowActionIconButtonClassName}
                             aria-label="ویرایش"
@@ -158,8 +207,8 @@ export function CompetencyExpectationsList({
                             onClick={() => onEdit(row.line.competencyId)}
                           >
                             <Pencil className="size-4" />
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
                             className={rowActionIconButtonDangerClassName}
                             aria-label="حذف"
@@ -167,7 +216,7 @@ export function CompetencyExpectationsList({
                             onClick={() => onRemove(row.line.competencyId)}
                           >
                             <Trash2 className="size-4" />
-                          </button>
+                          </Button>
                         </span>
                       </td>
                     ) : null}
@@ -179,18 +228,6 @@ export function CompetencyExpectationsList({
         </div>
       ) : null}
 
-      {showAddButton ? (
-        <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end">
-          <Button
-            type="button"
-            onClick={onCreate}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm text-white sm:w-auto"
-          >
-            <Plus className="size-4" />
-            {ADD_COMPETENCY_EXPECTATION_LABEL}
-          </Button>
-        </div>
-      ) : null}
     </section>
   );
 }

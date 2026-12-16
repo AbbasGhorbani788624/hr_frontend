@@ -6,8 +6,11 @@ import {
   Tags,
   GitBranch,
   Building2,
+  LayoutDashboard,
   Target,
   Sparkles,
+  ClipboardList,
+  ShieldCheck,
 } from "lucide-react";
 import { useState, type SyntheticEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -31,6 +34,13 @@ const aiStudioNavItem: SidebarItemData = {
   to: "/ai-studio",
 };
 
+const evaluationParticipationNavItem: SidebarItemData = {
+  id: "evaluation-participation",
+  label: "کارتابل ارزیابی",
+  icon: ClipboardList,
+  to: "/evaluation/participation",
+};
+
 const companyAdminManagementItems: SidebarItemData[] = [
   {
     id: "structure",
@@ -47,6 +57,20 @@ const companyAdminManagementItems: SidebarItemData[] = [
     requiredRoles: ["COMPANY_ADMIN"],
   },
   {
+    id: "evaluation",
+    label: "ارزیابی ۳۶۰°",
+    icon: ClipboardList,
+    to: "/evaluation",
+    requiredRoles: ["COMPANY_ADMIN"],
+  },
+  {
+    id: "evaluation-templates",
+    label: "قالب‌های ارزیابی",
+    icon: ClipboardList,
+    to: "/evaluation/templates",
+    requiredRoles: ["COMPANY_ADMIN"],
+  },
+  {
     id: "employees",
     label: "کارکنان",
     icon: UserPlus,
@@ -60,11 +84,29 @@ const companyAdminManagementItems: SidebarItemData[] = [
     to: "/competencies",
     requiredRoles: ["COMPANY_ADMIN"],
   },
+  {
+    id: "custom-roles",
+    label: "نقش‌ها و مجوزها",
+    icon: ShieldCheck,
+    to: "/settings/custom-roles",
+    requiredRoles: ["COMPANY_ADMIN"],
+  },
 ];
 
-const employeeItems: SidebarItemData[] = [aiStudioNavItem, myProfileNavItem];
+const employeeItems: SidebarItemData[] = [
+  evaluationParticipationNavItem,
+  aiStudioNavItem,
+  myProfileNavItem,
+];
 
 const superAdminBaseItems: SidebarItemData[] = [
+  {
+    id: "admin-dashboard",
+    label: "داشبورد سامانه",
+    icon: LayoutDashboard,
+    to: "/admin/dashboard",
+    requiredRoles: ["SUPER_ADMIN"],
+  },
   {
     id: "admin-profile",
     label: "حساب کاربری",
@@ -79,7 +121,27 @@ const superAdminBaseItems: SidebarItemData[] = [
     to: "/admin/companies",
     requiredRoles: ["SUPER_ADMIN"],
   },
-  aiStudioNavItem,
+  {
+    id: "system-users",
+    label: "مدیریت کاربران",
+    icon: UserPlus,
+    to: "/admin/users",
+    requiredRoles: ["SUPER_ADMIN"],
+  },
+  {
+    id: "admin-audit-logs",
+    label: "گزارش عملیات مدیریتی",
+    icon: ClipboardList,
+    to: "/admin/audit-logs",
+    requiredRoles: ["SUPER_ADMIN"],
+  },
+  {
+    id: "admin-security",
+    label: "امنیت حساب",
+    icon: ShieldCheck,
+    to: "/admin/security",
+    requiredRoles: ["SUPER_ADMIN"],
+  },
 ];
 
 function isSidebarPathActive(pathname: string, to: string): boolean {
@@ -112,14 +174,19 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
     ? showEmployeeProfile
       ? [
           superAdminBaseItems[0],
-          aiStudioNavItem,
-          myProfileNavItem,
           superAdminBaseItems[1],
+          evaluationParticipationNavItem,
+          myProfileNavItem,
+          superAdminBaseItems[2],
+          superAdminBaseItems[3],
+          superAdminBaseItems[4],
+          superAdminBaseItems[5],
         ]
       : superAdminBaseItems
     : isCompanyAdmin
       ? [
           ...companyAdminManagementItems,
+          ...(showEmployeeProfile ? [evaluationParticipationNavItem] : []),
           aiStudioNavItem,
           ...(showEmployeeProfile ? [myProfileNavItem] : []),
         ]
@@ -144,7 +211,7 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
 
   return (
     <>
-      <button
+      <Button
         type="button"
         className={`fixed inset-0 z-50 bg-text-primary/30 transition-opacity duration-200 ${
           isOpen ? "opacity-100" : "pointer-events-none opacity-0"
@@ -160,7 +227,7 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
         <div
           className={`flex h-[4.5rem] shrink-0 items-center border-b border-border ${isOpen ? "justify-start px-3" : "justify-center"}`}
         >
-          <button
+          <Button
             type="button"
             onClick={onToggle}
             className="flex size-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-primary-light hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
@@ -168,7 +235,7 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
             aria-expanded={isOpen}
           >
             <Menu className="size-5" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
         <nav
           className={`min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto ${isOpen ? "p-3" : "px-3 py-3"} scrollbar-hide`}
@@ -199,7 +266,7 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
           ))}
         </nav>
         <div className="shrink-0 border-t border-border p-3">
-          <button
+          <Button
             type="button"
             onClick={() => setIsLogoutModalOpen(true)}
             className={`flex h-10 w-full items-center rounded-xl text-sm font-medium text-danger transition-colors hover:bg-danger/10 focus:outline-none focus:ring-2 focus:ring-danger/40 ${
@@ -209,7 +276,7 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
           >
             <LogOut className="size-5 shrink-0" aria-hidden="true" />
             {isOpen && <span>خروج از حساب</span>}
-          </button>
+          </Button>
         </div>
         {!isOpen && tooltip && (
           <span

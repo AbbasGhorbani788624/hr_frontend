@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import { useState, type FormEvent } from "react";
 import * as yup from "yup";
 import { LoaderCircle, Save, X } from "lucide-react";
@@ -195,7 +196,7 @@ export function PositionAssignmentForm({
               className={fieldClassName}
             />
           ) : (
-            <select
+            <Select
               required
               value={values.positionId}
               onChange={(event) =>
@@ -213,7 +214,7 @@ export function PositionAssignmentForm({
                   {position.title}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
           {errors.positionId && (
             <span className="mt-1 block text-xs text-danger" role="alert">
@@ -224,7 +225,7 @@ export function PositionAssignmentForm({
 
         <label className="text-sm font-medium text-text-primary">
           نوع انتساب *
-          <select
+          <Select
             value={values.assignmentType}
             onChange={(event) =>
               updateValue(
@@ -243,7 +244,7 @@ export function PositionAssignmentForm({
                 {assignmentTypeLabels[type]}
               </option>
             ))}
-          </select>
+          </Select>
           {errors.assignmentType && (
             <span className="mt-1 block text-xs text-danger" role="alert">
               {errors.assignmentType}
@@ -254,7 +255,7 @@ export function PositionAssignmentForm({
         {assignment && values.status !== "ENDED" ? (
           <label className="text-sm font-medium text-text-primary">
             وضعیت انتساب
-            <select
+            <Select
               value={values.status === "SUSPENDED" ? "SUSPENDED" : "ACTIVE"}
               onChange={(event) => {
                 const status = event.currentTarget.value as "ACTIVE" | "SUSPENDED";
@@ -278,7 +279,7 @@ export function PositionAssignmentForm({
                   {metadataStatusLabels[status]}
                 </option>
               ))}
-            </select>
+            </Select>
             <span className="mt-1 block text-xs text-text-secondary">
               برای پایان فعالیت از گزینهٔ «پایان فعالیت در این پست» استفاده
               کنید.
@@ -324,7 +325,7 @@ export function PositionAssignmentForm({
         </label>
 
         <label className="flex items-center gap-3 self-end rounded-xl border border-border bg-background p-3 text-sm font-medium text-text-primary">
-          <input
+          <Input
             type="checkbox"
             checked={values.isPrimary}
             onChange={(event) =>

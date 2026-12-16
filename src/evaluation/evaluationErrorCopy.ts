@@ -1,0 +1,34 @@
+import axios from "axios";
+import { getApiErrorMessage } from "../lib/api";
+
+const evaluationErrorCopy: Record<string, string> = {
+  FORBIDDEN: "دسترسی مجاز نیست",
+  EXTERNAL_ACCESS_REQUIRED: "دسترسی به این فرم فقط از طریق لینک دعوت امکان‌پذیر است",
+  EXTERNAL_ACCESS_INVALID: "لینک دسترسی منقضی یا نامعتبر است",
+  EXTERNAL_ACCESS_REVOKED: "لینک دسترسی لغو شده است",
+  EXTERNAL_ACCESS_EXPIRED: "لینک دسترسی منقضی شده است",
+  EXTERNAL_ACCESS_ASSIGNMENT_MISMATCH: "این لینک برای تخصیص دیگری صادر شده است",
+  SELF_ASSESSMENT_SUBMITTED: "خودارزیابی قبلاً ارسال شده است",
+  GOALS_NOT_LOCKED: "همه اهداف باید قبل از این مرحله قفل شوند",
+  GOALS_LOCKED: "اهداف قفل شده‌اند و قابل ویرایش نیستند",
+  GOALS_PENDING_AGREEMENT: "اهداف در انتظار توافق هستند",
+  AI_SUGGESTION_REQUIRED: "ابتدا پیشنهاد هوشمند اهداف را ثبت کنید",
+  FINAL_FORM_SUBMITTED: "فرم نهایی قبلاً ارسال شده است",
+  FINAL_FORM_ANSWER_REQUIRED: "پاسخ تمام سؤال‌های الزامی لازم است",
+  SELF_ASSESSMENT_ANSWER_REQUIRED: "پاسخ تمام سؤال‌های الزامی لازم است",
+  DURING_PHASE_CLOSED: "مهلت مرحله حین دوره به پایان رسیده است",
+  FINAL_PHASE_CLOSED: "مهلت مرحله نهایی به پایان رسیده است",
+  EVALUATION_RESULT_NOT_PUBLISHED: "نتیجه هنوز منتشر نشده است",
+  EVALUATION_SYNTHESIS_MISSING: "گزارش جمع‌بندی هنوز آماده نیست",
+  EVIDENCE_AUTHOR_REQUIRED: "فقط نویسنده می‌تواند شاهد را ویرایش کند",
+};
+
+export function getEvaluationErrorMessage(error: unknown, fallback: string) {
+  if (axios.isAxiosError<{ code?: unknown }>(error)) {
+    const code = error.response?.data?.code;
+    if (typeof code === "string" && evaluationErrorCopy[code]) {
+      return evaluationErrorCopy[code];
+    }
+  }
+  return getApiErrorMessage(error, fallback);
+}

@@ -1,3 +1,5 @@
+import { Textarea } from "../ui/Textarea";
+import { Select } from "../ui/Select";
 import type { ReactNode } from "react";
 import { Input } from "../ui/Input";
 import { PersianDatePicker } from "../ui/PersianDatePicker";
@@ -155,7 +157,7 @@ function SelectField({
       >
         {label}
       </label>
-      <select
+      <Select
         id={id}
         name={id}
         value={value}
@@ -171,7 +173,7 @@ function SelectField({
             {option.label}
           </option>
         ))}
-      </select>
+      </Select>
       {error && (
         <p id={errorId} className="mt-1.5 text-xs text-danger" role="alert">
           {error}
@@ -204,7 +206,7 @@ function TextAreaField({
       >
         {label}
       </label>
-      <textarea
+      <Textarea
         id={id}
         name={id}
         value={value}

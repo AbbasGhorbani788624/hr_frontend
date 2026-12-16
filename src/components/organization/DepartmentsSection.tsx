@@ -1,3 +1,4 @@
+import { Select } from "../ui/Select";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
@@ -35,6 +36,7 @@ type Department = {
   id: string;
   name: string;
   code: string | null;
+  description: string | null;
   mission: string | null;
   process: string | null;
   supplementaryDescription: string | null;
@@ -110,6 +112,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
 
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
+  const [description, setDescription] = useState("");
   const [mission, setMission] = useState("");
   const [process, setProcess] = useState("");
   const [supplementaryDescription, setSupplementaryDescription] = useState("");
@@ -215,6 +218,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
   const resetForm = () => {
     setName("");
     setCode("");
+    setDescription("");
     setMission("");
     setProcess("");
     setSupplementaryDescription("");
@@ -238,6 +242,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
     setEditingDept(dept);
     setName(dept.name);
     setCode(dept.code ?? "");
+    setDescription(dept.description ?? "");
     setMission(dept.mission ?? "");
     setProcess(dept.process ?? "");
     setSupplementaryDescription(dept.supplementaryDescription ?? "");
@@ -254,6 +259,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
       }>(`/companies/${encodeURIComponent(companyId)}/departments`, {
         name: name.trim(),
         code: code.trim() || null,
+        description: description.trim() || null,
         mission: mission.trim() || null,
         process: process.trim() || null,
         supplementaryDescription: supplementaryDescription.trim() || null,
@@ -296,6 +302,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
         {
           name: name.trim(),
           code: code.trim() || null,
+          description: description.trim() || null,
           mission: mission.trim() || null,
           process: process.trim() || null,
           supplementaryDescription: supplementaryDescription.trim() || null,
@@ -660,7 +667,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
           </label>
           <label className="block text-sm font-medium text-text-primary">
             واحد والد (اختیاری)
-            <select
+            <Select
               value={parentId}
               onChange={(event) => setParentId(event.target.value)}
               className={fieldClass}
@@ -671,11 +678,11 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
                   {dept.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="block text-sm font-medium text-text-primary">
             رده سازمانی
-            <select
+            <Select
               value={organizationalLevelId}
               onChange={(event) => setOrganizationalLevelId(event.target.value)}
               className={fieldClass}
@@ -686,11 +693,11 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
                   {level.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="block text-sm font-medium text-text-primary">
             پست مدیر واحد
-            <select
+            <Select
               value={managerPositionId}
               onChange={(event) => {
                 const value = event.target.value;
@@ -717,7 +724,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
                   {pos.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <p className="text-xs text-text-secondary">
             برای همین واحد از «+ ایجاد پست جدید…» استفاده کنید؛ پس از ذخیره، پست
@@ -726,12 +733,24 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
             فعال). مدیر فعلی واحد از کارمند اشغال‌کنندهٔ پست مدیر محاسبه می‌شود.
           </p>
           <label className="block text-sm font-medium text-text-primary">
-            ماموریت
+            شرح واحد
+            <Textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              className={`${fieldClass} h-auto min-h-24 resize-y py-2.5 leading-6`}
+              placeholder="شرح کوتاه نقش و حیطهٔ فعالیت واحد"
+              maxLength={5000}
+              rows={3}
+            />
+          </label>
+          
+          <label className="block text-sm font-medium text-text-primary">
+            هدف / ماموریت واحد
             <Textarea
               value={mission}
               onChange={(event) => setMission(event.target.value)}
               className={`${fieldClass} h-auto min-h-24 resize-y py-2.5 leading-6`}
-              placeholder="ماموریت واحد"
+              placeholder="هدف و ماموریت واحد از نگاه سازمان"
               maxLength={10000}
               rows={3}
             />

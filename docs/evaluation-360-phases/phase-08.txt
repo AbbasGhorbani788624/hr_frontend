@@ -1,0 +1,46 @@
+فاز فرانت ۸ — تحلیل AI و نتیجه
+=================================
+
+هدف: ادمین تحلیل و publish؛ evaluatee فقط گزارش منتشرشده.
+
+────────────────────────────────────────
+ادمین / evaluator (تب تحلیل روی assignment)
+────────────────────────────────────────
+| UI | API |
+|----|-----|
+| اجرای pipeline | `POST .../analysis/run` { forceRetry? } |
+| وضعیت agentها | `GET .../analysis` (agents + reports) |
+| publish | `POST .../result/publish` |
+
+────────────────────────────────────────
+UX ادمین
+────────────────────────────────────────
+[x] کارت هر agent: FAIRNESS, COMPLETENESS, REALISM, SYNTHESIS — status RUNNING/COMPLETED/FAILED
+[x] دکمه retry با forceRetry وقتی FAILED
+[x] پیش‌نمایش synthesis قبل از publish
+[x] Modal publish
+
+────────────────────────────────────────
+evaluatee
+────────────────────────────────────────
+| UI | API |
+|----|-----|
+| «نتیجه من» | `GET .../result` |
+
+────────────────────────────────────────
+UX evaluatee
+────────────────────────────────────────
+[x] اگر `EVALUATION_RESULT_NOT_PUBLISHED`: empty state «هنوز منتشر نشده»
+[x] فقط `publishedSnapshot`: عنوان، خلاصه، نقاط قوت/توسعه (بدون raw فرم evaluator)
+[x] مسیر از participation: «مشاهده نتیجه»
+
+────────────────────────────────────────
+پذیرش
+────────────────────────────────────────
+[x] پس از publish evaluatee محتوا می‌بیند؛ قبلش نه
+
+پیاده‌سازی رابط و اتصال API انجام شده است؛ پذیرش publish و visibility باید دستی بررسی شود.
+
+
+هر تستی نوشتی اجرا نکن و فقط دستورش رو بده خودم اجرا میکنم
+ واصلا بیلد نگیر

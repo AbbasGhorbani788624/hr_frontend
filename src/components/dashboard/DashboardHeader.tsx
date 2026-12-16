@@ -1,3 +1,4 @@
+import { Input } from "../ui/Input";
 import {
   AtSign,
   Bell,
@@ -177,7 +178,7 @@ export function DashboardHeader() {
       <header className="fixed inset-x-0 top-0 z-50 flex h-[4.5rem] items-center justify-between border-b border-border bg-surface px-4 shadow-sm sm:px-6">
         <div className="flex-1" />
         <div className="absolute right-[calc(var(--dashboard-sidebar-width)_+_0.5rem)] transition-[right] duration-200 ease-out">
-          <button
+          <Button
             type="button"
             onClick={() => setIsDarkMode((isDark) => !isDark)}
             className="flex size-10 cursor-pointer items-center justify-center rounded-lg border border-border text-text-secondary transition-colors hover:bg-primary-light hover:text-primary"
@@ -191,12 +192,12 @@ export function DashboardHeader() {
             ) : (
               <Moon className="size-5" aria-hidden="true" />
             )}
-          </button>
+          </Button>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3" dir="ltr">
           <div className="relative" dir="rtl">
-            <button
+            <Button
               type="button"
               onClick={() => setIsAccountMenuOpen((isOpen) => !isOpen)}
               className="flex cursor-pointer items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-background"
@@ -223,7 +224,7 @@ export function DashboardHeader() {
                 }`}
                 aria-hidden="true"
               />
-            </button>
+            </Button>
 
             {isAccountMenuOpen && (
               <div
@@ -231,7 +232,7 @@ export function DashboardHeader() {
                 aria-label="منوی حساب"
                 className="absolute left-0 top-[calc(100%+0.5rem)] w-60 overflow-hidden rounded-2xl border border-border bg-surface p-1.5 shadow-xl"
               >
-                <button
+                <Button
                   type="button"
                   role="menuitem"
                   onClick={() => {
@@ -249,8 +250,8 @@ export function DashboardHeader() {
                     aria-hidden="true"
                   />
                   حساب کاربری
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => {
                     setIsAccountMenuOpen(false);
@@ -261,19 +262,19 @@ export function DashboardHeader() {
                 >
                   <LogOut className="size-4" aria-hidden="true" />
                   خروج از حساب
-                </button>
+                </Button>
               </div>
             )}
           </div>
 
-          <button
+          <Button
             type="button"
             className="relative flex size-10 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-primary-light hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/40"
             aria-label="اعلان‌ها"
           >
             <Bell className="size-5" aria-hidden="true" />
             <span className="absolute right-2 top-2 size-2 rounded-full bg-danger ring-2 ring-surface" />
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -355,7 +356,7 @@ export function DashboardHeader() {
                 امنیت حساب
               </h4>
               <div className="grid gap-2 sm:grid-cols-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => {
                     setAccountError("");
@@ -374,8 +375,8 @@ export function DashboardHeader() {
                       نام ورود به سامانه
                     </span>
                   </span>
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => {
                     setAccountError("");
@@ -394,7 +395,7 @@ export function DashboardHeader() {
                       به‌روزرسانی روش ورود
                     </span>
                   </span>
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -405,7 +406,7 @@ export function DashboardHeader() {
           >
             <label className="block text-sm font-medium text-text-primary">
               نام کاربری جدید
-              <input
+              <Input
                 autoComplete="username"
                 dir="ltr"
                 minLength={3}
@@ -422,7 +423,7 @@ export function DashboardHeader() {
             </label>
             <label className="block text-sm font-medium text-text-primary">
               گذرواژهٔ فعلی
-              <input
+              <Input
                 type={isPasswordVisible ? "text" : "password"}
                 autoComplete="current-password"
                 minLength={5}
@@ -474,7 +475,7 @@ export function DashboardHeader() {
               visible={isPasswordVisible}
               autoComplete="new-password"
             />
-            <button
+            <Button
               type="button"
               onClick={() => setIsPasswordVisible((visible) => !visible)}
               className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-primary hover:underline"
@@ -485,7 +486,7 @@ export function DashboardHeader() {
                 <Eye className="size-4" aria-hidden="true" />
               )}
               {isPasswordVisible ? "پنهان کردن گذرواژه‌ها" : "نمایش گذرواژه‌ها"}
-            </button>
+            </Button>
             <p className="rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
               پس از تغییر گذرواژه، نشست فعلی بسته می‌شود و باید دوباره وارد
               شوید.
@@ -557,7 +558,7 @@ function PasswordField({
   return (
     <label className="block text-sm font-medium text-text-primary">
       {label}
-      <input
+      <Input
         type={visible ? "text" : "password"}
         autoComplete={autoComplete}
         minLength={5}

@@ -1,3 +1,4 @@
+import { Select } from "../components/ui/Select";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useAuth } from "../auth/auth-context";
@@ -59,7 +60,7 @@ export function EmployeeCreatePage() {
           >
             شرکت
           </label>
-          <select
+          <Select
             id="employee-company"
             value={selectedCompany.companyId}
             onChange={(event) => {
@@ -74,7 +75,7 @@ export function EmployeeCreatePage() {
                 {company?.name ?? companyId}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
       <EmployeeCreateForm
