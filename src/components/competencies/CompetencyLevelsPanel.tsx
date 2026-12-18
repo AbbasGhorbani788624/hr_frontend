@@ -3,10 +3,7 @@ import { toast } from "sonner";
 import { LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
-import {
-  rowActionButtonClassName,
-  rowActionButtonDangerClassName,
-} from "../ui/tableStyles";
+import { TableActionButton } from "../ui/TableActionButton";
 import { Modal } from "../ui/Modal";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { CompetencyLevelForm } from "./CompetencyLevelForm";
@@ -309,33 +306,23 @@ export function CompetencyLevelsPanel({
                     )}
                 </div>
                 <div className="flex gap-1">
-                  <Button
-                    type="button"
+                  <TableActionButton
+                    icon={Pencil}
+                    label="ویرایش سطح"
+                    tone="primary"
                     onClick={() => startEdit(level)}
-                    className={rowActionButtonClassName}
-                  >
-                    <Pencil className="size-4" aria-hidden="true" />
-                    ویرایش
-                  </Button>
-                  <Button
-                    type="button"
+                  />
+                  <TableActionButton
+                    icon={deletingId === level.id ? LoaderCircle : Trash2}
+                    label="حذف سطح"
+                    tone="danger"
                     disabled={deletingId === level.id}
                     onClick={() => {
                       setOperationError("");
                       setLevelToDelete(level);
                     }}
-                    className={rowActionButtonDangerClassName}
-                  >
-                    {deletingId === level.id ? (
-                      <LoaderCircle
-                        className="size-4 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Trash2 className="size-4" aria-hidden="true" />
-                    )}
-                    حذف
-                  </Button>
+                    className={deletingId === level.id ? "[&_svg]:animate-spin" : ""}
+                  />
                 </div>
               </div>
             </li>

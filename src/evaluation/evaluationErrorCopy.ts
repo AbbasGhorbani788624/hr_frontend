@@ -21,6 +21,9 @@ const evaluationErrorCopy: Record<string, string> = {
   EVALUATION_RESULT_NOT_PUBLISHED: "نتیجه هنوز منتشر نشده است",
   EVALUATION_SYNTHESIS_MISSING: "گزارش جمع‌بندی هنوز آماده نیست",
   EVIDENCE_AUTHOR_REQUIRED: "فقط نویسنده می‌تواند شاهد را ویرایش کند",
+  INVALID_STRUCTURAL_EVALUATOR:
+    "ارزیاب انتخاب‌شده در محدودهٔ ساختاری مجاز نیست",
+  SELF_EVALUATION: "ارزیاب و ارزیابی‌شونده نمی‌توانند یک نفر باشند",
 };
 
 export function getEvaluationErrorMessage(error: unknown, fallback: string) {

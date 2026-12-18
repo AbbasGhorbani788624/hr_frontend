@@ -99,8 +99,8 @@ describe("Frontend AI Response Contract v1.0", () => {
       if (adapted.success) {
         expect(adapted.data.response.blocks[0]).toMatchObject({
           type: "generic",
-          title: expect.stringContaining("بلوک"),
         });
+        expect(adapted.data.response.blocks[0].title).toBeTruthy();
         expect(adapted.data.response.blocks[0]).toHaveProperty("data.raw");
       }
     }

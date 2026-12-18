@@ -46,6 +46,17 @@ describe("chat session storage", () => {
     window.sessionStorage.clear();
   });
 
+  it("uses a distinct storage key per scope", () => {
+    const scopedKey = getChatSessionStorageKey("owner-1", "evaluation-self-assessment:asg-1");
+    expect(scopedKey).toContain("owner-1");
+    expect(scopedKey).toContain("evaluation-self-assessment%3Aasg-1");
+    expect(saveChatSession(snapshot, { ownerId: "owner-1", scope: "evaluation-self-assessment:asg-1" })).toBe(true);
+    expect(loadChatSession({ ownerId: "owner-1" })).toBeNull();
+    expect(loadChatSession({ ownerId: "owner-1", scope: "evaluation-self-assessment:asg-1" })?.conversationId).toBe(
+      snapshot.conversationId,
+    );
+  });
+
   it("round-trips a validated snapshot through sessionStorage", () => {
     expect(saveChatSession(snapshot)).toBe(true);
     expect(loadChatSession()).toEqual(snapshot);

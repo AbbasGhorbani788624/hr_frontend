@@ -7,12 +7,12 @@ import { LoaderCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
+import { TableActionButton } from "../ui/TableActionButton";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionIconButtonDangerClassName,
 } from "../ui/tableStyles";
 import { EntityProfileVersionPanel, useWorkingProfile } from "./EntityProfileVersionPanel";
 import {
@@ -350,15 +350,13 @@ export function CompetencyProfileWorkflow({
                       </td>
                       {canEditProfile ? (
                         <td className={dataTableBodyCellClassName}>
-                          <Button
-                            type="button"
-                            className={rowActionIconButtonDangerClassName}
-                            aria-label="حذف از پیش‌نویس"
+                          <TableActionButton
+                            icon={Trash2}
+                            label="حذف شایستگی از پیش‌نویس"
+                            tone="danger"
                             disabled={saveLinesMutation.isPending}
                             onClick={() => void removeLine(line.competencyId)}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
+                          />
                         </td>
                       ) : null}
                     </tr>

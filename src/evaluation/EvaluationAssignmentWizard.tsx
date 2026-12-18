@@ -14,10 +14,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../components/ui/Button";
+import { PaginationControls } from "../components/ui/PaginationControls";
 import { Input } from "../components/ui/Input";
 import { Select } from "../components/ui/Select";
+import { EvaluationEvaluatorPicker } from "../components/evaluation/EvaluationEvaluatorPicker";
+import { EvaluationEmployeeSearchPicker } from "./EvaluationEmployeeSearchPicker";
 import {
   deleteEvaluationAssignment,
+  getEvaluationCycle,
   listEvaluationDepartments,
   listEvaluationEmployees,
   previewEvaluationParticipants,
@@ -30,6 +34,11 @@ import {
   type EvaluationRelationship,
 } from "./api";
 import { getEvaluationErrorMessage } from "./evaluationErrorCopy";
+import { TopDownDepartmentScopePicker } from "./TopDownDepartmentScopePicker";
+import {
+  evaluateeNeedsCrossUnitEvaluator,
+  loadEmployeesInTopDownScope,
+} from "./topDownScopeEmployees";
 import { toFarsiNumber } from "../utils/TofarsiNumber";
 
 const fieldClassName =
@@ -77,6 +86,7 @@ type AssignmentRow = {
   key: string;
   evaluateeEmployeeId: string;
   evaluateeName: string;
+  evaluateeDepartmentName: string | null;
   evaluatorEmployeeId: string;
   evaluatorName: string;
   source: EvaluationAssignmentSource;
@@ -122,18 +132,23 @@ export function EvaluationAssignmentWizard({
   const [employeeIds, setEmployeeIds] = useState<string[]>(
     initialSelection?.employeeIds ?? [],
   );
-  const [includeDescendants, setIncludeDescendants] = useState(true);
+  const [includeDescendants, setIncludeDescendants] = useState(false);
   const [targetSearch, setTargetSearch] = useState("");
   const [targetPage, setTargetPage] = useState(1);
   const [rowPage, setRowPage] = useState(1);
-  const [reviewerSearch, setReviewerSearch] = useState("");
-  const [reviewerPage, setReviewerPage] = useState(1);
   const [reviewerDepartmentFilter, setReviewerDepartmentFilter] = useState("");
   const [rows, setRows] = useState<AssignmentRow[]>([]);
   const [selectedEvaluatees, setSelectedEvaluatees] = useState<string[]>([]);
   const [bulkEvaluatorId, setBulkEvaluatorId] = useState("");
   const [bulkEvaluatorName, setBulkEvaluatorName] = useState("");
   const [seedSelection, setSeedSelection] = useState(initialSelection);
+
+  const cycleQuery = useQuery({
+    queryKey: ["evaluation", companyId, "cycles", cycleId],
+    enabled: Boolean(companyId && cycleId),
+    queryFn: () => getEvaluationCycle(companyId, cycleId),
+  });
+  const cycleStartDate = cycleQuery.data?.startDate ?? "";
 
   const departmentsQuery = useQuery({
     queryKey: ["evaluation", companyId, "departments"],
@@ -174,18 +189,13 @@ export function EvaluationAssignmentWizard({
           : undefined,
       ),
   });
-  const reviewerQuery = useQuery({
-    queryKey: [
-      "evaluation",
-      companyId,
-      "wizard-reviewers",
-      reviewerPage,
-      reviewerSearch,
-    ],
-    enabled: Boolean(companyId && step >= 2),
-    queryFn: () =>
-      listEvaluationEmployees(companyId, reviewerPage, reviewerSearch.trim()),
-  });
+  const bulkReviewerDepartmentId = useMemo(
+    () =>
+      reviewerDepartmentFilter
+        ? departments.find((dept) => dept.name === reviewerDepartmentFilter)?.id
+        : undefined,
+    [departments, reviewerDepartmentFilter],
+  );
   const targetEmployees = useMemo(
     () =>
       (employeeTargetsQuery.data?.data ?? []).filter(
@@ -193,17 +203,6 @@ export function EvaluationAssignmentWizard({
       ),
     [employeeTargetsQuery.data],
   );
-  const reviewerEmployees = useMemo(
-    () =>
-      (reviewerQuery.data?.data ?? []).filter(
-        (employee) =>
-          employee.employmentStatus === "ACTIVE" &&
-          (!reviewerDepartmentFilter ||
-            employee.orgContext?.workDepartmentName === reviewerDepartmentFilter),
-      ),
-    [reviewerQuery.data, reviewerDepartmentFilter],
-  );
-
   const previewMutation = useMutation({
     mutationFn: () =>
       previewEvaluationParticipants(companyId, cycleId, {
@@ -211,23 +210,36 @@ export function EvaluationAssignmentWizard({
         departmentIds:
           relationship === "EXTERNAL_CUSTOMER" ? [] : departmentIds,
         employeeIds,
-        includeDescendants,
+        includeDescendants:
+          relationship === "TOP_DOWN" ? false : includeDescendants,
       }),
-    onSuccess: (preview) => {
+    onSuccess: async (preview) => {
       const selectedEvaluator = seedSelection?.evaluatorEmployeeId;
       const externalContact = seedSelection?.externalContact;
+      const employeeById =
+        relationship === "TOP_DOWN"
+          ? await loadEmployeesInTopDownScope(
+              companyId,
+              departmentIds,
+              employeeIds,
+              false,
+            )
+          : new Map<string, EvaluationEmployee>();
       setRows(
         preview.assignments.map((proposal, index) => {
           const applyInternalSelection =
             selectedEvaluator &&
             ["PEER", "INTERNAL_CUSTOMER"].includes(relationship) &&
             selectedEvaluator !== proposal.evaluateeEmployeeId;
+          const evaluateeMeta = employeeById.get(proposal.evaluateeEmployeeId);
           return {
             key: `${proposal.evaluateeEmployeeId}:${index}:${Date.now()}`,
             evaluateeEmployeeId: proposal.evaluateeEmployeeId,
             evaluateeName:
               proposal.evaluatee?.name ??
               proposal.evaluateeEmployeeId.slice(0, 8),
+            evaluateeDepartmentName:
+              evaluateeMeta?.orgContext?.workDepartmentName ?? null,
             evaluatorEmployeeId: applyInternalSelection
               ? selectedEvaluator
               : (proposal.evaluatorEmployeeId ?? ""),
@@ -372,6 +384,7 @@ export function EvaluationAssignmentWizard({
     setTargetSearch("");
     setRows([]);
     setStep(1);
+    setIncludeDescendants(next === "TOP_DOWN" ? false : true);
   };
 
   const addManualRow = (evaluateeEmployeeId: string) => {
@@ -385,6 +398,7 @@ export function EvaluationAssignmentWizard({
         evaluateeEmployeeId,
         evaluateeName:
           evaluatee?.evaluateeName ?? evaluateeEmployeeId.slice(0, 8),
+        evaluateeDepartmentName: evaluatee?.evaluateeDepartmentName ?? null,
         evaluatorEmployeeId: "",
         evaluatorName: "",
         source: "MANUAL",
@@ -410,10 +424,7 @@ export function EvaluationAssignmentWizard({
     if (applicableEvaluatees.length === 0) {
       return;
     }
-    const evaluator = reviewerEmployees.find(
-      (employee) => employee.id === bulkEvaluatorId,
-    );
-    const evaluatorName = evaluator ? employeeName(evaluator) : bulkEvaluatorName;
+    const evaluatorName = bulkEvaluatorName;
     setRows((current) => [
       ...current,
       ...applicableEvaluatees.map((evaluateeEmployeeId, index) => {
@@ -424,6 +435,7 @@ export function EvaluationAssignmentWizard({
           key: `${evaluateeEmployeeId}:bulk:${Date.now()}:${index}`,
           evaluateeEmployeeId,
           evaluateeName: evaluatee?.evaluateeName ?? evaluateeEmployeeId.slice(0, 8),
+          evaluateeDepartmentName: evaluatee?.evaluateeDepartmentName ?? null,
           evaluatorEmployeeId: bulkEvaluatorId,
           evaluatorName,
           source: "MANUAL" as const,
@@ -500,6 +512,18 @@ export function EvaluationAssignmentWizard({
             </div>
           </div>
 
+          {relationship === "TOP_DOWN" ? (
+            <TopDownDepartmentScopePicker
+              companyId={companyId}
+              departments={departments}
+              departmentsLoading={departmentsQuery.isLoading}
+              departmentsError={departmentsQuery.error}
+              selectedDepartmentIds={departmentIds}
+              onSelectedDepartmentIdsChange={setDepartmentIds}
+              selectedEmployeeIds={employeeIds}
+              onSelectedEmployeeIdsChange={setEmployeeIds}
+            />
+          ) : (
           <div className="rounded-xl border border-border p-4">
             <h4 className="text-sm font-bold text-text-primary">
               {relationship === "BOTTOM_UP"
@@ -627,6 +651,7 @@ export function EvaluationAssignmentWizard({
               </div>
             ) : null}
           </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <p className="text-xs text-text-secondary">
               {relationship === "EXTERNAL_CUSTOMER" && !salesDepartmentId
@@ -660,44 +685,49 @@ export function EvaluationAssignmentWizard({
             </p>
           </div>
 
-          {relationship !== "EXTERNAL_CUSTOMER" ? (
-            <section className="rounded-xl border border-border p-4">
-              <h4 className="text-sm font-bold text-text-primary">
-                افزودن گروهی ارزیاب
-              </h4>
-              <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
-                <label className="text-xs font-semibold text-text-secondary">
-                  ارزیاب
-                  <Select
+          <section className="rounded-xl border border-border p-4">
+            <h4 className="text-sm font-bold text-text-primary">
+              افزودن گروهی ارزیاب
+            </h4>
+            <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
+              <label className="text-xs font-semibold text-text-secondary">
+                ارزیاب
+                <div className={fieldClassName}>
+                  <EvaluationEmployeeSearchPicker
+                    companyId={companyId}
                     value={bulkEvaluatorId}
-                    onChange={(event) => {
-                      const id = event.currentTarget.value;
-                      const employee = reviewerEmployees.find((item) => item.id === id);
+                    displayName={bulkEvaluatorName}
+                    onSelect={(id, name) => {
                       setBulkEvaluatorId(id);
-                      setBulkEvaluatorName(employee ? employeeName(employee) : "");
+                      setBulkEvaluatorName(name);
                     }}
-                    className={fieldClassName}
-                  >
-                    <option value="">انتخاب ارزیاب</option>
-                    {reviewerEmployees.map((employee) => (
-                      <option key={employee.id} value={employee.id}>
-                        {employeeLabel(employee)}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-                <Button
-                  type="button"
-                  onClick={addBulkEvaluator}
-                  disabled={!bulkEvaluatorId || selectedEvaluatees.length === 0}
-                  className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-primary/30 px-4 text-sm font-semibold text-primary disabled:opacity-50 sm:mt-0"
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  افزودن به افراد انتخاب‌شده
-                </Button>
-              </div>
+                    employeeLabel={employeeLabel}
+                    workDepartmentScope={
+                      relationship === "EXTERNAL_CUSTOMER"
+                        ? salesDepartmentIds
+                        : bulkReviewerDepartmentId
+                    }
+                    searchPlaceholder={
+                      relationship === "EXTERNAL_CUSTOMER"
+                        ? "جستجو در کارکنان واحد فروش…"
+                        : "نام یا کد کارمندی…"
+                    }
+                  />
+                </div>
+              </label>
+              <Button
+                type="button"
+                onClick={addBulkEvaluator}
+                disabled={!bulkEvaluatorId || selectedEvaluatees.length === 0}
+                className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-primary/30 px-4 text-sm font-semibold text-primary disabled:opacity-50 sm:mt-0"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                افزودن به افراد انتخاب‌شده
+              </Button>
+            </div>
+            {relationship !== "EXTERNAL_CUSTOMER" ? (
               <label className="mt-3 block text-xs font-semibold text-text-secondary">
-                فیلتر واحد ارزیاب
+                فیلتر واحد ارزیاب (اختیاری)
                 <Select
                   value={reviewerDepartmentFilter}
                   onChange={(event) =>
@@ -713,32 +743,11 @@ export function EvaluationAssignmentWizard({
                   ))}
                 </Select>
               </label>
-              <label className="mt-3 block text-xs font-semibold text-text-secondary">
-                جست‌وجوی ارزیاب
-                <Input
-                  value={reviewerSearch}
-                  onChange={(event) => {
-                    setReviewerPage(1);
-                    setReviewerSearch(event.currentTarget.value);
-                  }}
-                  placeholder="نام یا کد کارمندی"
-                  className={fieldClassName}
-                />
-              </label>
-              <p className="mt-2 text-xs text-text-secondary">
-                در جدول زیر، تیک کنار هر ارزیابی‌شونده را بزنید تا همین ارزیاب برای چند نفر افزوده شود.
-              </p>
-            </section>
-          ) : null}
-
-          {reviewerQuery.isLoading && relationship !== "EXTERNAL_CUSTOMER" ? (
-            <InlineLoading label="در حال دریافت فهرست ارزیاب‌ها..." />
-          ) : reviewerQuery.error && relationship !== "EXTERNAL_CUSTOMER" ? (
-            <ErrorMessage
-              error={reviewerQuery.error}
-              fallback="دریافت ارزیاب‌ها انجام نشد."
-            />
-          ) : null}
+            ) : null}
+            <p className="mt-2 text-xs text-text-secondary">
+              در جدول زیر، تیک کنار هر ارزیابی‌شونده را بزنید تا همین ارزیاب برای چند نفر افزوده شود.
+            </p>
+          </section>
 
           <div className="space-y-3">
             {visibleRows.map((row, pageIndex) => {
@@ -748,6 +757,18 @@ export function EvaluationAssignmentWizard({
                 key={row.key}
                 row={row}
                 relationship={relationship}
+                departments={departments}
+                topDownCrossUnitRequired={
+                  relationship === "TOP_DOWN"
+                    ? evaluateeNeedsCrossUnitEvaluator({
+                        evaluateeId: row.evaluateeEmployeeId,
+                        evaluateeDepartmentName: row.evaluateeDepartmentName,
+                        warningCode: row.warningCode,
+                        departments,
+                        selectedDepartmentIds: departmentIds,
+                      })
+                    : false
+                }
                 reportCount={
                   relationship === "BOTTOM_UP"
                     ? rows.filter(
@@ -757,12 +778,9 @@ export function EvaluationAssignmentWizard({
                       ).length
                     : undefined
                 }
-                reviewerEmployees={reviewerEmployees}
-                reviewerSearch={reviewerSearch}
-                onReviewerSearchChange={(value) => {
-                  setReviewerPage(1);
-                  setReviewerSearch(value);
-                }}
+                companyId={companyId}
+                cycleStartDate={cycleStartDate}
+                departmentIds={departmentIds}
                 onChange={(patch) =>
                   setRows((current) =>
                     current.map((item) =>
@@ -815,14 +833,6 @@ export function EvaluationAssignmentWizard({
               totalPages={rowTotalPages}
               onPageChange={setRowPage}
             />
-          {relationship !== "EXTERNAL_CUSTOMER" ? (
-            <Pagination
-              pagination={reviewerQuery.data?.pagination}
-              page={reviewerPage}
-              onPageChange={setReviewerPage}
-            />
-          ) : null}
-
           <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-4">
             <Button
               type="button"
@@ -985,10 +995,12 @@ export function EvaluationAssignmentWizard({
 function AssignmentProposalCard({
   row,
   relationship,
+  departments,
+  topDownCrossUnitRequired = false,
   reportCount,
-  reviewerEmployees,
-  reviewerSearch,
-  onReviewerSearchChange,
+  companyId,
+  cycleStartDate,
+  departmentIds,
   onChange,
   onRemove,
   onAddAnother,
@@ -998,10 +1010,12 @@ function AssignmentProposalCard({
 }: {
   row: AssignmentRow;
   relationship: EvaluationRelationship;
+  departments: EvaluationDepartment[];
+  topDownCrossUnitRequired?: boolean;
   reportCount?: number;
-  reviewerEmployees: EvaluationEmployee[];
-  reviewerSearch: string;
-  onReviewerSearchChange: (value: string) => void;
+  companyId: string;
+  cycleStartDate: string;
+  departmentIds: string[];
   onChange: (patch: Partial<AssignmentRow>) => void;
   onRemove: () => void;
   onAddAnother: () => void;
@@ -1009,9 +1023,6 @@ function AssignmentProposalCard({
   onSelectEvaluatee: () => void;
   canBulkSelect: boolean;
 }) {
-  const optionExists = reviewerEmployees.some(
-    (employee) => employee.id === row.evaluatorEmployeeId,
-  );
   const hasSelfEvaluator = row.evaluatorEmployeeId === row.evaluateeEmployeeId;
   return (
     <article className="rounded-xl border border-border bg-surface p-4">
@@ -1037,9 +1048,19 @@ function AssignmentProposalCard({
             ) : null}
             <p className="mt-1 text-[11px] text-text-secondary">
               منبع پیشنهاد: {sourceLabel(row.source)}
+              {row.evaluateeDepartmentName
+                ? ` · واحد: ${row.evaluateeDepartmentName}`
+                : ""}
             </p>
           </div>
         </div>
+        {topDownCrossUnitRequired ? (
+          <p className="mt-2 rounded-lg border border-warning/30 bg-warning/5 p-2 text-xs leading-5 text-warning">
+            این فرد مدیر واحد است یا ارزیاب پیش‌فرض ندارد. لطفاً ارزیابی از{" "}
+            <strong className="font-semibold">واحد دیگر</strong> یا با نقش مدیر
+            شرکت انتخاب کنید؛ در غیر این صورت این تخصیص ثبت نمی‌شود.
+          </p>
+        ) : null}
         <Button
           type="button"
           onClick={onRemove}
@@ -1049,118 +1070,39 @@ function AssignmentProposalCard({
           <Trash2 className="size-4" aria-hidden="true" />
         </Button>
       </div>
-      {relationship === "EXTERNAL_CUSTOMER" ? (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-text-secondary">
-            نام مشتری
-            <Input
-              value={row.externalDisplayName}
-              onChange={(event) =>
-                onChange({ externalDisplayName: event.currentTarget.value })
-              }
-              className={fieldClassName}
-            />
-          </label>
-          <label className="text-xs font-semibold text-text-secondary">
-            ایمیل مشتری
-            <Input
-              type="email"
-              value={row.externalEmail}
-              onChange={(event) =>
-                onChange({ externalEmail: event.currentTarget.value })
-              }
-              className={fieldClassName}
-            />
-          </label>
-          <label className="text-xs font-semibold text-text-secondary">
-            سازمان (اختیاری)
-            <Input
-              value={row.externalOrganization}
-              onChange={(event) =>
-                onChange({ externalOrganization: event.currentTarget.value })
-              }
-              className={fieldClassName}
-            />
-          </label>
-          <label className="text-xs font-semibold text-text-secondary">
-            تلفن (اختیاری)
-            <Input
-              value={row.externalPhone}
-              onChange={(event) =>
-                onChange({ externalPhone: event.currentTarget.value })
-              }
-              className={fieldClassName}
-            />
-          </label>
-        </div>
-      ) : (
-        <>
-          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
-            <label className="text-xs font-semibold text-text-secondary">
-              جست‌وجوی ارزیاب
-              <Input
-                value={reviewerSearch}
-                onChange={(event) =>
-                  onReviewerSearchChange(event.currentTarget.value)
-                }
-                placeholder="نام یا کد کارمندی"
-                className={fieldClassName}
-              />
-            </label>
-            <label className="text-xs font-semibold text-text-secondary">
-              ارزیاب پیشنهادی یا انتخاب‌شده
-              <Select
-                value={row.evaluatorEmployeeId}
-                onChange={(event) => {
-                  const id = event.currentTarget.value;
-                  const selectedEmployee = reviewerEmployees.find(
-                    (employee) => employee.id === id,
-                  );
-                  onChange({
-                    evaluatorEmployeeId: id,
-                    evaluatorName: selectedEmployee
-                      ? employeeName(selectedEmployee)
-                      : id === row.evaluatorEmployeeId
-                        ? row.evaluatorName
-                        : "",
-                  });
-                }}
-                className={fieldClassName}
-              >
-                <option value="">نیازمند تعیین ارزیاب</option>
-                {row.evaluatorEmployeeId && !optionExists ? (
-                  <option value={row.evaluatorEmployeeId}>
-                    {row.evaluatorName || "ارزیاب پیشنهادی"} ·{" "}
-                    {row.evaluatorEmployeeId.slice(0, 8)}
-                  </option>
-                ) : null}
-                {reviewerEmployees.map((employee) => (
-                  <option
-                    key={employee.id}
-                    value={employee.id}
-                    disabled={employee.id === row.evaluateeEmployeeId}
-                  >
-                    {employeeLabel(employee)}
-                    {employee.id === row.evaluateeEmployeeId
-                      ? " (ارزیابی‌شونده)"
-                      : ""}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </div>
-          {hasSelfEvaluator ? (
-            <p className="mt-2 text-xs text-danger">
-              یک فرد نمی‌تواند ارزیاب خودش باشد.
-            </p>
-          ) : null}
-        </>
-      )}
+      <div className="mt-3">
+        <p className="text-xs font-semibold text-text-secondary">ارزیاب</p>
+        {cycleStartDate ? (
+          <EvaluationEvaluatorPicker
+            companyId={companyId}
+            relationship={relationship}
+            startDate={cycleStartDate}
+            row={row}
+            scopeEmployees={[]}
+            departments={departments}
+            departmentIds={departmentIds}
+            companyAdmins={[]}
+            employeeLabel={employeeLabel}
+            onSelect={(id, name) =>
+              onChange({ evaluatorEmployeeId: id, evaluatorName: name })
+            }
+          />
+        ) : (
+          <p className="mt-1 text-xs text-warning">
+            تاریخ شروع دوره برای جست‌وجوی ارزیاب لازم است.
+          </p>
+        )}
+        {hasSelfEvaluator ? (
+          <p className="mt-2 text-xs text-danger">
+            یک فرد نمی‌تواند ارزیاب خودش باشد.
+          </p>
+        ) : null}
+      </div>
       {row.warningCode ? (
         <p className="mt-2 rounded-lg bg-warning/5 p-2 text-xs text-warning">
           {row.warningCode === "NO_DIRECT_REPORTS"
             ? "برای این مدیر گزارش‌دهندهٔ مستقیمی در دامنهٔ انتخاب‌شده پیدا نشد."
-            : "ارزیاب هنوز تعیین نشده است."}
+            : "ارزیاب هنوز تعیین نشده است؛ بدون انتخاب ارزیاب، این فرد ارزیابی نمی‌شود."}
         </p>
       ) : null}
       <Button
@@ -1365,30 +1307,12 @@ function Pagination({
     return null;
   }
   return (
-    <div className="mt-3 flex items-center justify-between text-xs text-text-secondary">
-      <span>
-        صفحهٔ {toFarsiNumber(String(page))} از{" "}
-        {toFarsiNumber(String(pagination.totalPages))}
-      </span>
-      <span className="flex gap-2">
-        <Button
-          type="button"
-          disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
-          className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40"
-        >
-          قبلی
-        </Button>
-        <Button
-          type="button"
-          disabled={page >= pagination.totalPages}
-          onClick={() => onPageChange(page + 1)}
-          className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40"
-        >
-          بعدی
-        </Button>
-      </span>
-    </div>
+    <PaginationControls
+      page={page}
+      totalPages={pagination.totalPages}
+      onPageChange={onPageChange}
+      className="mt-3"
+    />
   );
 }
 
@@ -1405,30 +1329,11 @@ function RowPagination({
     return null;
   }
   return (
-    <div className="flex items-center justify-between text-xs text-text-secondary">
-      <span>
-        صفحهٔ {toFarsiNumber(String(page))} از{" "}
-        {toFarsiNumber(String(totalPages))}
-      </span>
-      <span className="flex gap-2">
-        <Button
-          type="button"
-          disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
-          className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40"
-        >
-          قبلی
-        </Button>
-        <Button
-          type="button"
-          disabled={page >= totalPages}
-          onClick={() => onPageChange(page + 1)}
-          className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40"
-        >
-          بعدی
-        </Button>
-      </span>
-    </div>
+    <PaginationControls
+      page={page}
+      totalPages={totalPages}
+      onPageChange={onPageChange}
+    />
   );
 }
 

@@ -1,12 +1,11 @@
-import { Button } from "../ui/Button";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, LoaderCircle } from "lucide-react";
+import { ArrowRight, Eye, LoaderCircle } from "lucide-react";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
+import { TableActionButton } from "../ui/TableActionButton";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionButtonPrimaryClassName,
 } from "../ui/tableStyles";
 import { loadCompetencyExpectationsCoverage } from "./competencyExpectationsCoverage";
 import type { OrgScope } from "./types";
@@ -150,9 +149,10 @@ export function CompetencyExpectationsCoverageSection({
                       {toFarsiNumber(String(row.draftCount))}
                     </td>
                     <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
-                      <Button
-                        type="button"
-                        className={rowActionButtonPrimaryClassName}
+                      <TableActionButton
+                        icon={Eye}
+                        label="مشاهده شایستگی‌ها"
+                        tone="primary"
                         onClick={() =>
                           onOpenEntityLines(
                             row.scope,
@@ -160,9 +160,7 @@ export function CompetencyExpectationsCoverageSection({
                             row.entityLabel,
                           )
                         }
-                      >
-                        مشاهده شایستگی‌ها
-                      </Button>
+                      />
                     </td>
                   </tr>
                 ))}

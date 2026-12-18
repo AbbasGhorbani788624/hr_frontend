@@ -210,7 +210,7 @@ export function EvaluationExternalPage() {
           </span>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-primary">
-              ارزیابی ۳۶۰°
+              ارزیابی
             </p>
             <h1 className="mt-1 text-lg font-bold text-text-primary">
               {form.formSchema?.title ?? "فرم ارزیابی نهایی"}

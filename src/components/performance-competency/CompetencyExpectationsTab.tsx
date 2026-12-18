@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
-import { ExpectationsOwnerPanel } from "./ExpectationsOwnerPanel";
 import { CompetencyExpectationsList } from "./CompetencyExpectationsList";
 import { CompetencyExpectationFormModal } from "./CompetencyExpectationFormModal";
 import { buildCompetencyLinePayload } from "./competencyLineApi";
@@ -28,7 +27,6 @@ type CompetencyExpectationsTabProps = {
   companyName: string;
   scope: OrgScope;
   entityId: string;
-  onScopeChange: (scope: OrgScope) => void;
   onEntityChange: (entityId: string) => void;
   selectedEmployees?: EmployeeScopeOption[];
   onEmployeeSelectionChange?: (employees: EmployeeScopeOption[]) => void;
@@ -40,7 +38,6 @@ export function CompetencyExpectationsTab({
   companyName,
   scope,
   entityId,
-  onScopeChange,
   onEntityChange,
   selectedEmployees = [],
   onEmployeeSelectionChange = () => {},
@@ -215,27 +212,6 @@ export function CompetencyExpectationsTab({
 
   return (
     <div className="space-y-5">
-      <section
-        className="rounded-2xl border border-border bg-surface p-4 sm:p-5"
-        aria-labelledby="competency-owner-step-title"
-      >
-        <p
-          id="competency-owner-step-title"
-          className="mb-3 text-xs font-semibold uppercase tracking-wide text-primary"
-        >
-          گام ۱ · انتخاب مالک شایستگی
-        </p>
-        <ExpectationsOwnerPanel
-          companyId={companyId}
-          companyName={companyName}
-          panelMode="competency"
-          scope={scope}
-          entityId={entityId}
-          onScopeChange={onScopeChange}
-          onEntityChange={onEntityChange}
-        />
-      </section>
-
       {!ownerReady && scope !== "EMPLOYEE" ? (
         <ExpectationsOwnerReadyGate scope={scope} panelMode="competency" />
       ) : null}

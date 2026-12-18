@@ -1,12 +1,11 @@
-import { Button } from "../ui/Button";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, LoaderCircle } from "lucide-react";
+import { ArrowRight, LoaderCircle, Eye } from "lucide-react";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
+import { TableActionButton } from "../ui/TableActionButton";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionButtonPrimaryClassName,
 } from "../ui/tableStyles";
 import { loadPerformanceGoalsCoverage } from "./performanceGoalsCoverage";
 import type { OrgScope } from "./types";
@@ -182,9 +181,10 @@ export function PerformanceGoalsCoverageSection({
                         />
                       </td>
                       <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
-                        <Button
-                          type="button"
-                          className={rowActionButtonPrimaryClassName}
+                        <TableActionButton
+                          icon={Eye}
+                          label="مشاهده اهداف"
+                          tone="primary"
                           onClick={() =>
                             onOpenEntityGoals(
                               row.scope,
@@ -194,9 +194,7 @@ export function PerformanceGoalsCoverageSection({
                               row.entityLabel,
                             )
                           }
-                        >
-                          مشاهده اهداف
-                        </Button>
+                        />
                       </td>
                     </tr>
                   ))}

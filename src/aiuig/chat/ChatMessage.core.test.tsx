@@ -173,18 +173,18 @@ describe("ChatMessage core integration", () => {
 
     expect(userRow).toHaveClass("justify-start");
     expect(userRow).toHaveAttribute("dir", "rtl");
-    expect(assistantRow).toHaveClass("justify-start");
+    expect(assistantRow).toHaveClass("justify-end");
     expect(assistantRow).toHaveAttribute("dir", "rtl");
     expect(userContent).toHaveClass(
       "rounded-2xl",
-      "rounded-tr-md",
-      "bg-muted/80"
+      "rounded-tr-lg",
+      "chat-message-user",
     );
-    expect(assistantContent).toHaveClass("w-full", "text-start");
-    expect(assistantContent).not.toHaveClass(
-      "rounded-2xl",
-      "border",
-      "bg-card"
+    expect(assistantContent).toHaveClass(
+      "w-full",
+      "text-right",
+      "chat-message-assistant",
     );
+    expect(assistantContent).not.toHaveClass("border", "bg-card");
   });
 });

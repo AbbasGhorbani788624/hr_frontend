@@ -7,6 +7,9 @@ import { PerformanceGoalsTab } from "./PerformanceGoalsTab";
 import { CompetencyExpectationsTab } from "./CompetencyExpectationsTab";
 import type { EmployeeScopeOption } from "./EmployeeScopeSelector";
 import { ExpectationsHubGuide } from "./ExpectationsHubGuide";
+import { ExpectationsOwnerPanel } from "./ExpectationsOwnerPanel";
+import { ExpectationsScopeSummary } from "./ExpectationsScopeSummary";
+import { ExpectationsTerminologyBanner } from "./ExpectationsTerminologyBanner";
 import {
   competencyTabGuide,
   goalsTabGuide,
@@ -16,6 +19,8 @@ import {
   fetchEmployeeScopeOptions,
   parseEmployeeIdsParam,
 } from "./expectationsUrlSync";
+import { useGoalsListProfile } from "./useGoalsListProfile";
+import { useOrgEntityOptions } from "./useOrgEntityOptions";
 type HubTab = "goals" | "competency";
 
 const competencyHubScopes: OrgScope[] = [
@@ -208,12 +213,11 @@ export function PerformanceCompetencyHub({
     setSelectedEmployees(remaining);
   };
 
-  const ownerProps = {
+  const tabContentProps = {
     companyId,
     companyName,
     scope,
     entityId,
-    onScopeChange: handleScopeChange,
     onEntityChange: handleEntityChange,
   };
 
@@ -222,8 +226,61 @@ export function PerformanceCompetencyHub({
       ? { title: "اهداف عملکردی", body: goalsTabGuide }
       : { title: "شایستگی‌ها", body: competencyTabGuide };
 
+  const entityKey = scope === "COMPANY" ? companyId : entityId;
+  const ownerReady = scope === "COMPANY" || Boolean(entityId);
+  const { listProfile, profilesQuery } = useGoalsListProfile(
+    companyId,
+    scope,
+    entityKey,
+  );
+  const { options: ownerOptions } = useOrgEntityOptions(
+    companyId,
+    scope,
+    companyName,
+    tab === "competency",
+  );
+  const ownerLabel =
+    scope === "COMPANY"
+      ? companyName
+      : scope === "EMPLOYEE"
+        ? (selectedEmployees.find((e) => e.id === entityId)?.name ??
+          ownerOptions.find((o) => o.id === entityId)?.label ??
+          "—")
+        : (ownerOptions.find((o) => o.id === entityId)?.label ?? "—");
+
   return (
     <div className="space-y-5">
+      <ExpectationsTerminologyBanner />
+
+      <section
+        className="rounded-2xl border border-border bg-surface p-4 sm:p-5"
+        aria-labelledby="expectations-owner-panel-title"
+      >
+        <p
+          id="expectations-owner-panel-title"
+          className="mb-3 text-xs font-semibold uppercase tracking-wide text-primary"
+        >
+          گام ۱ · انتخاب مالک انتظارات
+        </p>
+        <ExpectationsOwnerPanel
+          companyId={companyId}
+          companyName={companyName}
+          panelMode={tab}
+          scope={scope}
+          entityId={entityId}
+          onScopeChange={handleScopeChange}
+          onEntityChange={handleEntityChange}
+        />
+        {ownerReady ? (
+          <ExpectationsScopeSummary
+            scope={scope}
+            ownerLabel={ownerLabel}
+            profileStatus={listProfile?.status ?? null}
+            profileLoading={profilesQuery.isLoading}
+          />
+        ) : null}
+      </section>
+
       <ExpectationsHubGuide title={tabGuide.title} body={tabGuide.body} />
 
       <div
@@ -266,10 +323,15 @@ export function PerformanceCompetencyHub({
         className="outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 rounded-xl"
       >
         {tab === "goals" ? (
-          <PerformanceGoalsTab {...ownerProps} />
+          <PerformanceGoalsTab
+            companyId={companyId}
+            companyName={companyName}
+            scope={scope}
+            entityId={entityId}
+          />
         ) : (
           <CompetencyExpectationsTab
-            {...ownerProps}
+            {...tabContentProps}
             selectedEmployees={scope === "EMPLOYEE" ? selectedEmployees : []}
             onEmployeeSelectionChange={handleEmployeeSelectionChange}
             onBatchOwnersCompleted={handleCompletedEmployeeOwners}

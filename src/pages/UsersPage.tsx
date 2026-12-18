@@ -11,10 +11,13 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { useAuth } from "../auth/auth-context";
+import { useCompany } from "../company/CompanyContext";
+import { CompanyAdminPage } from "../components/company/CompanyAdminPage";
+import { EmployeeOrgHealthChip } from "../components/employees/EmployeeOrgHealthChip";
 import { api, getApiErrorMessage } from "../lib/api";
 import { toFarsiNumber } from "../utils/TofarsiNumber";
 import { Button } from "../components/ui/Button";
+import { PaginationControls } from "../components/ui/PaginationControls";
 import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
 import {
@@ -84,17 +87,13 @@ const statusLabels: Record<CompanyEmployee["employmentStatus"], string> = {
   TERMINATED: "خاتمه همکاری",
 };
 
+function peopleEmployeePath(employeeId: string) {
+  return `/people/${encodeURIComponent(employeeId)}`;
+}
+
 export function UsersPage() {
-  const { user } = useAuth();
   const queryClient = useQueryClient();
-  const adminCompanies =
-    user?.companyRoles.filter(
-      (assignment) =>
-        assignment.role.code === "COMPANY_ADMIN" && assignment.company,
-    ) ?? [];
-  const [selectedCompanyId, setSelectedCompanyId] = useState(
-    adminCompanies[0]?.companyId ?? "",
-  );
+  const { companyId, companyName } = useCompany();
   const [page, setPage] = useState(1);
   const {
     draft: searchDraft,
@@ -111,12 +110,6 @@ export function UsersPage() {
   const [filterDepartmentId, setFilterDepartmentId] = useState("");
   const [filterPositionId, setFilterPositionId] = useState("");
   const [filterJobId, setFilterJobId] = useState("");
-
-  const selectedCompany =
-    adminCompanies.find(({ companyId }) => companyId === selectedCompanyId) ??
-    adminCompanies[0];
-  const companyId = selectedCompany?.companyId ?? "";
-  const companyName = selectedCompany?.company?.name ?? "";
 
   const filterOptionsQuery = useQuery({
     queryKey: ["company", companyId, "employee-list-filters"],
@@ -237,24 +230,6 @@ export function UsersPage() {
     }
   };
 
-  if (!user || adminCompanies.length === 0) {
-    return (
-      <section className="mx-auto max-w-3xl space-y-4" dir="rtl">
-        <div
-          className="rounded-2xl border border-danger/30 bg-surface p-6"
-          role="alert"
-        >
-          <h1 className="text-lg font-bold text-text-primary">
-            دسترسی مجاز نیست
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-text-secondary">
-            مدیریت کاربران فقط برای مدیر شرکت در دسترس است.
-          </p>
-        </div>
-      </section>
-    );
-  }
-
   const pagination = employeesQuery.data?.pagination;
   const totalPages = Math.max(pagination?.totalPages ?? 1, 1);
   const selectedName = credentialTarget
@@ -262,45 +237,23 @@ export function UsersPage() {
     : "";
 
   return (
-    <section className="mx-auto max-w-6xl space-y-5 pb-8" dir="rtl">
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-        <div>
-          <p className="text-sm font-semibold text-primary">مدیریت دسترسی</p>
-          <h1 className="mt-1 text-xl font-bold text-text-primary">کارکنان</h1>
-          <p className="mt-2 text-sm leading-6 text-text-secondary">
-            فهرست کارکنان، انتساب پست/شغل/واحد سازمانی و مشاهدهٔ انتظارات
-            تجمیع‌شده.
-          </p>
-        </div>
-        <Link
-          to={`/users/new?companyId=${encodeURIComponent(companyId)}`}
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          افزودن کاربر
-        </Link>
-      </header>
-
+    <CompanyAdminPage
+      title="کارکنان"
+      subtitle="فهرست کارکنان، انتساب پست و شغل، و مشاهدهٔ پروفایل سازمانی."
+      guide="برای تکمیل راه‌اندازی tenant، کارکنان را به ساختار وصل کنید؛ وضعیت «سلامت سازمانی» در هر کارت نمایش داده می‌شود."
+      headerActions={
+        companyId ? (
+          <Link
+            to={`/people/new?companyId=${encodeURIComponent(companyId)}`}
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            افزودن کارمند
+          </Link>
+        ) : null
+      }
+    >
       <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-        {adminCompanies.length > 1 && (
-          <label className="mb-4 block text-sm font-medium text-text-primary">
-            شرکت
-            <Select
-              value={companyId}
-              onChange={(event) => {
-                setSelectedCompanyId(event.currentTarget.value);
-                setPage(1);
-              }}
-              className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 sm:max-w-md"
-            >
-              {adminCompanies.map(({ companyId: id, company }) => (
-                <option key={id} value={id}>
-                  {company?.name ?? id}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="font-bold text-text-primary">اعضای {companyName}</h2>
@@ -309,7 +262,7 @@ export function UsersPage() {
             </p>
           </div>
           <DebouncedSearchField
-            label="جست‌وجوی کاربر"
+            label="جست‌وجوی کارمند"
             value={searchDraft}
             onChange={setSearchDraft}
             placeholder="نام، نام کاربری یا ایمیل..."
@@ -381,7 +334,7 @@ export function UsersPage() {
           role="status"
         >
           <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          در حال دریافت کاربران...
+          در حال دریافت کارکنان...
         </div>
       ) : employeesQuery.isError ? (
         <p
@@ -390,7 +343,7 @@ export function UsersPage() {
         >
           {getApiErrorMessage(
             employeesQuery.error,
-            "دریافت فهرست کاربران انجام نشد.",
+            "دریافت فهرست کارکنان انجام نشد.",
           )}
         </p>
       ) : (employeesQuery.data?.data.length ?? 0) === 0 ? (
@@ -400,15 +353,15 @@ export function UsersPage() {
             aria-hidden="true"
           />
           <p className="mt-3 font-semibold text-text-primary">
-            کاربری با این شرایط پیدا نشد.
+            کارمندی با این شرایط پیدا نشد.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
-            عبارت جست‌وجو را تغییر دهید یا کاربر جدیدی اضافه کنید.
+            عبارت جست‌وجو را تغییر دهید یا کارمند جدید اضافه کنید.
           </p>
         </div>
       ) : (
         <>
-          <ul className="space-y-3">
+          <ul className="max-h-[70vh] space-y-3 overflow-y-auto overscroll-contain pe-1">
             {employeesQuery.data?.data.map((employee) => (
               <li
                 key={employee.id}
@@ -423,8 +376,8 @@ export function UsersPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-bold text-text-primary">
                           <Link
-                            to={`/employees/${encodeURIComponent(employee.id)}`}
-                            className="hover:text-primary hover:underline"
+                            to={peopleEmployeePath(employee.id)}
+                            className="hover:text-primary hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                           >
                             {employee.person.firstName}{" "}
                             {employee.person.lastName}
@@ -439,6 +392,7 @@ export function UsersPage() {
                         >
                           {statusLabels[employee.employmentStatus]}
                         </span>
+                        <EmployeeOrgHealthChip orgContext={employee.orgContext} />
                       </div>
                       <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
                         <div>
@@ -533,8 +487,8 @@ export function UsersPage() {
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <Link
-                      to={`/employees/${encodeURIComponent(employee.id)}`}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary-light/20 px-3 text-xs font-semibold text-primary hover:bg-primary-light/40"
+                      to={peopleEmployeePath(employee.id)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary-light/20 px-3 text-xs font-semibold text-primary hover:bg-primary-light/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     >
                       پروفایل و انتساب
                     </Link>
@@ -564,28 +518,14 @@ export function UsersPage() {
 
           <footer className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
             <p className="text-sm text-text-secondary">
-              {toFarsiNumber(pagination?.total ?? 0)} کاربر
-              {" — صفحه "}
-              {toFarsiNumber(page)} از {toFarsiNumber(totalPages)}
+              {toFarsiNumber(pagination?.total ?? 0)} کارمند
             </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                disabled={!pagination?.hasPreviousPage}
-                onClick={() => setPage((current) => Math.max(current - 1, 1))}
-                className="rounded-lg border border-border px-3 py-2 text-sm text-text-primary hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                صفحهٔ قبل
-              </Button>
-              <Button
-                type="button"
-                disabled={!pagination?.hasNextPage}
-                onClick={() => setPage((current) => current + 1)}
-                className="rounded-lg border border-border px-3 py-2 text-sm text-text-primary hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                صفحهٔ بعد
-              </Button>
-            </div>
+            <PaginationControls
+              page={pagination?.page ?? page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              disabled={employeesQuery.isFetching}
+            />
           </footer>
         </>
       )}
@@ -677,6 +617,6 @@ export function UsersPage() {
           )}
         </form>
       </Modal>
-    </section>
+    </CompanyAdminPage>
   );
 }

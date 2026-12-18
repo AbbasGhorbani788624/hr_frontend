@@ -17,6 +17,7 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { EmployeeCreatePage } from "./pages/EmployeeCreatePage";
 import { UsersPage } from "./pages/UsersPage";
 import { AiStudioPage } from "./pages/AiStudioPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 import { DashboardLayout } from "./components/dashboard/DashboardLayout";
 import { DashboardPageShell } from "./components/dashboard/DashboardPageShell";
 import { CompanyProvider } from "./company/CompanyContext";
@@ -91,6 +92,16 @@ const EvaluationAssignmentPage = lazy(() =>
     default: module.EvaluationAssignmentPage,
   })),
 );
+const EvaluationSelfAssessmentAiPage = lazy(() =>
+  import("./pages/EvaluationSelfAssessmentAiPage").then((module) => ({
+    default: module.EvaluationSelfAssessmentAiPage,
+  })),
+);
+const EvaluationSelfAssessmentEvaluatorChatPage = lazy(() =>
+  import("./pages/EvaluationSelfAssessmentEvaluatorChatPage").then((module) => ({
+    default: module.EvaluationSelfAssessmentEvaluatorChatPage,
+  })),
+);
 const EvaluationExternalPage = lazy(() =>
   import("./pages/EvaluationExternalPage").then((module) => ({
     default: module.EvaluationExternalPage,
@@ -104,6 +115,11 @@ const CompanyCustomRolesPage = lazy(() =>
 const EmployeeDetailPage = lazy(() =>
   import("./pages/EmployeeDetailPage").then((module) => ({
     default: module.EmployeeDetailPage,
+  })),
+);
+const TenantHomePage = lazy(() =>
+  import("./pages/TenantHomePage").then((module) => ({
+    default: module.TenantHomePage,
   })),
 );
 function AuthAwareLoading({ children }) {
@@ -126,7 +142,7 @@ function LoginRoute() {
       return <Navigate to="/admin/dashboard" replace />;
     }
     if (hasAnyRole(["COMPANY_ADMIN"])) {
-      return <Navigate to="/structure" replace />;
+      return <Navigate to="/home" replace />;
     }
     return <Navigate to="/profile" replace />;
   }
@@ -144,7 +160,7 @@ function DashboardRoute() {
       {hasAnyRole(["SUPER_ADMIN"]) ? (
         <Navigate to="/admin/dashboard" replace />
       ) : hasAnyRole(["COMPANY_ADMIN"]) ? (
-        <Navigate to="/structure" replace />
+        <Navigate to="/home" replace />
       ) : (
         <RequireAuth>
           <Navigate to="/profile" replace />
@@ -170,7 +186,7 @@ function ProfileRouteContent({ hasAnyRole, user }) {
       return <Navigate to="/admin/profile" replace />;
     }
     if (hasAnyRole(["COMPANY_ADMIN"])) {
-      return <Navigate to="/structure" replace />;
+      return <Navigate to="/home" replace />;
     }
     return <Navigate to="/" replace />;
   }
@@ -216,6 +232,36 @@ function UsersRoute() {
       </DashboardLayout>
     </RequireCompanyAdmin>
   );
+}
+
+function TenantHomeRoute() {
+  return (
+    <RequireCompanyAdmin>
+      <DashboardPageShell loadingMessage="در حال بارگذاری خانه…">
+        <TenantHomePage />
+      </DashboardPageShell>
+    </RequireCompanyAdmin>
+  );
+}
+
+function NotFoundRoute() {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <AuthLoadingFallback />;
+  }
+
+  if (isAuthenticated) {
+    return (
+      <RequireAuth preserveDashboardShell>
+        <DashboardLayout>
+          <NotFoundPage />
+        </DashboardLayout>
+      </RequireAuth>
+    );
+  }
+
+  return <Navigate to="/login" replace />;
 }
 
 function SuperAdminProfileRoute() {
@@ -364,7 +410,7 @@ function EvaluationRoute() {
   }
   return (
     <RequireCompanyAdmin>
-      <DashboardPageShell loadingMessage="در حال بارگذاری ارزیابی ۳۶۰°…">
+      <DashboardPageShell loadingMessage="در حال بارگذاری ارزیابی…">
         <EvaluationPage />
       </DashboardPageShell>
     </RequireCompanyAdmin>
@@ -401,6 +447,26 @@ function EvaluationAssignmentRoute() {
   );
 }
 
+function EvaluationSelfAssessmentAiRoute() {
+  return (
+    <RequireAuth preserveDashboardShell>
+      <DashboardPageShell loadingMessage="در حال بارگذاری خودارزیابی…">
+        <EvaluationSelfAssessmentAiPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
+function EvaluationSelfAssessmentEvaluatorViewRoute() {
+  return (
+    <RequireAuth preserveDashboardShell>
+      <DashboardPageShell loadingMessage="در حال بارگذاری خودارزیابی…">
+        <EvaluationSelfAssessmentEvaluatorChatPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
 function EmployeeDetailRoute() {
   return (
     <RequireCompanyAdmin>
@@ -425,6 +491,13 @@ function ProfileCompanyRedirect() {
   return <Navigate to="/profile?section=company" replace />;
 }
 
+function EmployeeDetailPeopleRedirect() {
+  const { employeeId = "" } = useParams();
+  return (
+    <Navigate to={`/people/${encodeURIComponent(employeeId)}`} replace />
+  );
+}
+
 const router = createBrowserRouter([
   {
     path: "/",
@@ -439,16 +512,28 @@ const router = createBrowserRouter([
     element: <ProfileRoute />,
   },
   {
-    path: "/users",
+    path: "/home",
+    element: <TenantHomeRoute />,
+  },
+  {
+    path: "/people",
     element: <UsersRoute />,
+  },
+  {
+    path: "/users",
+    element: <Navigate to="/people" replace />,
   },
   {
     path: "/employees",
-    element: <UsersRoute />,
+    element: <Navigate to="/people" replace />,
+  },
+  {
+    path: "/people/new",
+    element: <EmployeeCreateRoute />,
   },
   {
     path: "/users/new",
-    element: <EmployeeCreateRoute />,
+    element: <Navigate to="/people/new" replace />,
   },
   {
     path: "/admin/dashboard",
@@ -480,7 +565,7 @@ const router = createBrowserRouter([
   },
   {
     path: "/employees/new",
-    element: <Navigate to="/users/new" replace />,
+    element: <Navigate to="/people/new" replace />,
   },
   {
     path: "/competencies",
@@ -519,6 +604,10 @@ const router = createBrowserRouter([
     element: <ExpectationsRoute />,
   },
   {
+    path: "/settings/roles",
+    element: <Navigate to="/settings/custom-roles" replace />,
+  },
+  {
     path: "/settings/custom-roles",
     element: <CompanyCustomRolesRoute />,
   },
@@ -539,6 +628,14 @@ const router = createBrowserRouter([
     element: <EvaluationAssignmentRoute />,
   },
   {
+    path: "/evaluation/assignments/:assignmentId/self-assessment/ai",
+    element: <EvaluationSelfAssessmentAiRoute />,
+  },
+  {
+    path: "/evaluation/assignments/:assignmentId/self-assessment/evaluator-view",
+    element: <EvaluationSelfAssessmentEvaluatorViewRoute />,
+  },
+  {
     path: "/evaluation/external/:assignmentId",
     element: <EvaluationExternalPage />,
   },
@@ -547,8 +644,12 @@ const router = createBrowserRouter([
     element: <AiStudioRoute />,
   },
   {
-    path: "/employees/:employeeId",
+    path: "/people/:employeeId",
     element: <EmployeeDetailRoute />,
+  },
+  {
+    path: "/employees/:employeeId",
+    element: <EmployeeDetailPeopleRedirect />,
   },
   {
     path: "/profile/company",
@@ -560,7 +661,7 @@ const router = createBrowserRouter([
   },
   {
     path: "*",
-    element: <Navigate to="/login" replace />,
+    element: <NotFoundRoute />,
   },
 ]);
 

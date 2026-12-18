@@ -54,3 +54,19 @@ export async function replaceRolePermissions(
   );
   return response.data.data;
 }
+
+export async function createCompanyRole(
+  companyId: string,
+  input: {
+    name: string;
+    code: string;
+    description?: string | null;
+    permissionCodes?: string[];
+  },
+) {
+  const response = await api.post<SuccessResponse<CompanyCustomRole>>(
+    `/companies/${companyId}/roles`,
+    input,
+  );
+  return response.data.data;
+}

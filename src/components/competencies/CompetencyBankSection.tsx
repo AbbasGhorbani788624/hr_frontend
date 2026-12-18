@@ -2,8 +2,6 @@ import { Select } from "../ui/Select";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  ChevronLeft,
-  ChevronRight,
   LoaderCircle,
   Pencil,
   Plus,
@@ -12,13 +10,12 @@ import {
 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
+import { PaginationControls } from "../ui/PaginationControls";
+import { TableActionButton } from "../ui/TableActionButton";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionButtonClassName,
-  rowActionButtonDangerClassName,
-  rowActionButtonPrimaryClassName,
   tableActionsClassName,
 } from "../ui/tableStyles";
 import { Modal } from "../ui/Modal";
@@ -606,45 +603,33 @@ export function CompetencyBankSection({
                   </td>
                   <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
                     <div className={tableActionsClassName}>
-                    <Button
-                      type="button"
+                    <TableActionButton
+                      icon={Layers3}
+                      label="نمایش سطح‌های شایستگی"
+                      tone="primary"
                       onClick={() =>
                         setExpandedLevelsId((current) =>
                           current === competency.id ? null : competency.id,
                         )
                       }
-                      className={rowActionButtonPrimaryClassName}
-                    >
-                      <Layers3 className="size-4" aria-hidden="true" />
-                      سطح‌ها
-                    </Button>
-                    <Button
-                      type="button"
+                    />
+                    <TableActionButton
+                      icon={Pencil}
+                      label="ویرایش شایستگی"
+                      tone="primary"
                       onClick={() => startEdit(competency)}
-                      className={rowActionButtonClassName}
-                    >
-                      <Pencil className="size-4" aria-hidden="true" />
-                      ویرایش
-                    </Button>
-                    <Button
-                      type="button"
+                    />
+                    <TableActionButton
+                      icon={deletingId === competency.id ? LoaderCircle : Trash2}
+                      label="حذف دائمی شایستگی"
+                      tone="danger"
                       disabled={deletingId === competency.id}
                       onClick={() => {
                         setOperationError("");
                         setCompetencyToDelete(competency);
                       }}
-                      className={rowActionButtonDangerClassName}
-                    >
-                      {deletingId === competency.id ? (
-                        <LoaderCircle
-                          className="size-4 animate-spin"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      )}
-                      حذف دائمی
-                    </Button>
+                      className={deletingId === competency.id ? "[&_svg]:animate-spin" : ""}
+                    />
                     </div>
                   </td>
                 </tr>
@@ -672,32 +657,15 @@ export function CompetencyBankSection({
               {toFarsiNumber(pagination?.total ?? competencies.length)} شایستگی — صفحه{" "}
               {toFarsiNumber(pagination?.page ?? page)} از {toFarsiNumber(currentPageCount)}
             </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                disabled={!pagination?.hasPreviousPage || isLoading}
-                onClick={() => {
-                  setPage((current) => Math.max(current - 1, 1));
-                  setIsLoading(true);
-                }}
-                className="flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-sm text-text-secondary hover:bg-background disabled:opacity-40"
-              >
-                <ChevronRight className="size-4" aria-hidden="true" />
-                قبلی
-              </Button>
-              <Button
-                type="button"
-                disabled={!pagination?.hasNextPage || isLoading}
-                onClick={() => {
-                  setPage((current) => current + 1);
-                  setIsLoading(true);
-                }}
-                className="flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-sm text-text-secondary hover:bg-background disabled:opacity-40"
-              >
-                بعدی
-                <ChevronLeft className="size-4" aria-hidden="true" />
-              </Button>
-            </div>
+            <PaginationControls
+              page={pagination?.page ?? page}
+              totalPages={currentPageCount}
+              disabled={isLoading}
+              onPageChange={(nextPage) => {
+                setPage(nextPage);
+                setIsLoading(true);
+              }}
+            />
           </div>
         </>
       )}

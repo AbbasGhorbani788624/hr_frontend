@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Building2, LoaderCircle, Users } from "lucide-react";
 import { api, getApiErrorMessage } from "../lib/api";
 import { Button } from "../components/ui/Button";
+import { PaginationControls } from "../components/ui/PaginationControls";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
@@ -106,30 +107,12 @@ function PageControls({
   if (!pagination || pagination.totalPages <= 1) return null;
 
   return (
-    <div className="mt-3 flex items-center justify-between gap-3 text-sm text-text-secondary">
-      <span>
-        صفحه {toFarsiNumber(pagination.page)} از{" "}
-        {toFarsiNumber(pagination.totalPages)}
-      </span>
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          onClick={() => onPageChange(pagination.page - 1)}
-          disabled={!pagination.hasPreviousPage}
-          className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40"
-        >
-          قبلی
-        </Button>
-        <Button
-          type="button"
-          onClick={() => onPageChange(pagination.page + 1)}
-          disabled={!pagination.hasNextPage}
-          className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40"
-        >
-          بعدی
-        </Button>
-      </div>
-    </div>
+    <PaginationControls
+      page={pagination.page}
+      totalPages={pagination.totalPages}
+      onPageChange={onPageChange}
+      className="mt-3"
+    />
   );
 }
 

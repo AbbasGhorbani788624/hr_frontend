@@ -111,7 +111,7 @@ function FlowInner({
             ))}
             {showAdminLink ? (
               <Link
-                to={`/employees/${encodeURIComponent(selected.occupantEmployeeId!)}`}
+                to={`/people/${encodeURIComponent(selected.occupantEmployeeId!)}`}
                 className="inline-flex text-sm font-semibold text-primary hover:underline"
                 onClick={() => setSelected(null)}
               >

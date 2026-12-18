@@ -7,6 +7,11 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Check,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+import {
   createColumnHelper,
   tableFeatures,
   useTable,
@@ -14,11 +19,11 @@ import {
 } from "@tanstack/react-table";
 import { createPortal } from "react-dom";
 import { Button } from "../ui/Button";
+import { TableActionButton } from "../ui/TableActionButton";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionButtonDangerClassName,
   tableActionsClassName,
 } from "../ui/tableStyles";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
@@ -165,34 +170,31 @@ export function ProfileItemsTable<T extends RowData>({
         cell: ({ row }) => (
           <div className={tableActionsClassName}>
             {onSelect && (
-              <Button
-                type="button"
+              <TableActionButton
+                icon={Check}
+                label={row.id === selectedRowId ? "انتخاب‌شده" : "انتخاب"}
+                tone="primary"
                 disabled={disabled}
                 onClick={() => onSelect(row.original)}
-                className="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-light/60"
-              >
-                {row.id === selectedRowId ? "انتخاب‌شده" : "انتخاب"}
-              </Button>
+              />
             )}
             {onEdit && (canEdit?.(row.original) ?? true) && (
-              <Button
-                type="button"
+              <TableActionButton
+                icon={Pencil}
+                label="ویرایش"
+                tone="primary"
                 disabled={disabled}
                 onClick={() => onEdit(row.original)}
-                className="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-light/60"
-              >
-                ویرایش
-              </Button>
+              />
             )}
             {onDelete && (canDelete?.(row.original) ?? true) && (
-              <Button
-                type="button"
+              <TableActionButton
+                icon={Trash2}
+                label="حذف"
+                tone="danger"
                 disabled={disabled}
                 onClick={() => onDelete(row.original)}
-                className={`${rowActionButtonDangerClassName} px-3 py-1.5`}
-              >
-                حذف
-              </Button>
+              />
             )}
           </div>
         ),

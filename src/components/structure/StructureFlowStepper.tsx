@@ -1,8 +1,11 @@
+import { CheckCircle2, LoaderCircle } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Link } from "react-router";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
+import type { StructureStepCompletion } from "../../hooks/useStructureStepCompletion";
+import type { StructureStepId } from "./structureStepSearchParams";
 
-export type StructureStepId = "overview" | "units" | "positions" | "jobs" | "links";
+export type { StructureStepId } from "./structureStepSearchParams";
 
 const steps: { id: StructureStepId; label: string; hint: string }[] = [
   {
@@ -35,9 +38,13 @@ const steps: { id: StructureStepId; label: string; hint: string }[] = [
 export function StructureFlowStepper({
   active,
   onSelect,
+  completion,
+  completionLoading = false,
 }: {
   active: StructureStepId;
   onSelect: (id: StructureStepId) => void;
+  completion?: StructureStepCompletion;
+  completionLoading?: boolean;
 }) {
   const activeIndex = steps.findIndex((s) => s.id === active);
 
@@ -55,21 +62,38 @@ export function StructureFlowStepper({
         {steps.map((step, index) => {
           const isActive = step.id === active;
           const isPast = index < activeIndex;
+          const isDone = Boolean(completion?.[step.id]);
           return (
             <Button
               key={step.id}
               type="button"
               onClick={() => onSelect(step.id)}
-              className={`w-full flex-col items-start justify-start gap-0 whitespace-normal rounded-xl border px-3 py-3 text-right transition-colors ${
+              aria-current={isActive ? "step" : undefined}
+              className={`relative w-full flex-col items-start justify-start gap-0 whitespace-normal rounded-xl border px-3 py-3 text-right transition-colors ${
                 isActive
                   ? "border-primary bg-primary-light/30 shadow-sm"
-                  : isPast
-                    ? "border-success/30 bg-success/5"
-                    : "border-border bg-surface hover:border-primary/20"
+                  : isDone
+                    ? "border-success/40 bg-success/5"
+                    : isPast
+                      ? "border-border bg-surface"
+                      : "border-border bg-surface hover:border-primary/20"
               }`}
             >
-              <span className="text-[10px] font-medium text-text-secondary">
-                {toFarsiNumber(String(index + 1))}
+              <span className="flex w-full items-center justify-between gap-2">
+                <span className="text-[10px] font-medium text-text-secondary">
+                  {toFarsiNumber(String(index + 1))}
+                </span>
+                {completionLoading ? (
+                  <LoaderCircle
+                    className="size-4 shrink-0 animate-spin text-text-secondary"
+                    aria-hidden="true"
+                  />
+                ) : isDone ? (
+                  <CheckCircle2
+                    className="size-4 shrink-0 text-success"
+                    aria-label="تکمیل‌شده"
+                  />
+                ) : null}
               </span>
               <span className="mt-1 block text-sm font-bold text-text-primary">
                 {step.label}

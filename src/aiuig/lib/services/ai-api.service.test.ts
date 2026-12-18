@@ -236,7 +236,9 @@ describe("fetchChatApiResponse", () => {
         ],
         data: {
           blockType: "image",
+          compact: false,
           message: "ساختار بلوک با قرارداد نمایش سازگار نیست.",
+          summary: "پاسخ بلوک از اعتبارسنجی عبور نکرد.",
           raw: {
             type: "image",
             url: "javascript:x",

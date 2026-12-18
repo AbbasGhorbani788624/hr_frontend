@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router";
+import { ArrowRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { ProfileOrgPlacementSection } from "../components/profile/ProfileOrgPlacementSection";
 import { useCompany } from "../company/CompanyContext";
@@ -45,17 +46,20 @@ export function EmployeeDetailPage() {
   return (
     <CompanyAdminPage
       title={
-        employeeName ? `پروفایل کارمند: ${employeeName}` : "پروفایل کارمند"
+        employeeName ? `پروفایل: ${employeeName}` : "پروفایل کارمند"
       }
-      subtitle="تعریف انتظارات در سطح سازمان، انتساب پست و شغل، و تجمیع مؤثر — سه لایه جدا."
+      subtitle="انتساب پست و شغل، جایگاه در ساختار، و تجمیع انتظارات."
       guide="اگر تجمیع ناقص است، معمولاً انتساب کارمند است نه تعریف انتظار در شرکت."
-    >
-      <p className="text-xs">
-        <Link to="/employees" className="text-primary hover:underline">
-          بازگشت به فهرست کارکنان
+      headerActions={
+        <Link
+          to="/people"
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-surface px-4 text-sm font-medium text-text-secondary transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          <ArrowRight className="size-4" aria-hidden="true" />
+          بازگشت به فهرست
         </Link>
-      </p>
-
+      }
+    >
       <AdminEmployeeProfilePanel
         companyId={companyId}
         employeeId={employeeId}

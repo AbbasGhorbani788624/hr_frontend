@@ -1,10 +1,5 @@
 import { FolderTree, Pencil, Plus, Trash2 } from "lucide-react";
-import { Button } from "../ui/Button";
-import {
-  rowActionButtonClassName,
-  rowActionButtonDangerClassName,
-  rowActionButtonPrimaryClassName,
-} from "../ui/tableStyles";
+import { TableActionButton } from "../ui/TableActionButton";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 
 export type CompetencyCategoryNode = {
@@ -78,39 +73,30 @@ function CategoryNode({
             )}
           </div>
           <div className="flex shrink-0 flex-wrap gap-1">
-            <Button
-              type="button"
+            <TableActionButton
+              icon={Plus}
+              label="افزودن زیرمجموعه"
+              tone="primary"
               onClick={() => onAddChild(category.id)}
-              className={rowActionButtonPrimaryClassName}
-              aria-label={`افزودن زیرمجموعه برای ${category.name}`}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              زیرمجموعه
-            </Button>
-            <Button
-              type="button"
+            />
+            <TableActionButton
+              icon={Pencil}
+              label="ویرایش دسته‌بندی"
+              tone="primary"
               onClick={() => onEdit(category)}
-              className={rowActionButtonClassName}
-              aria-label={`ویرایش ${category.name}`}
-            >
-              <Pencil className="size-4" aria-hidden="true" />
-              ویرایش
-            </Button>
-            <Button
-              type="button"
-              disabled={!canDelete || deletingId === category.id}
-              onClick={() => onDelete(category)}
-              title={
+            />
+            <TableActionButton
+              icon={Trash2}
+              label={
                 canDelete
                   ? "حذف دائمی دسته‌بندی"
-                  : "این دسته‌بندی زیرشاخه یا شایستگی مرتبط دارد"
+                  : "حذف ناممکن: دسته‌بندی وابستگی دارد"
               }
-              className={`${rowActionButtonDangerClassName} disabled:cursor-not-allowed disabled:opacity-40`}
-              aria-label={`حذف ${category.name}`}
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-              {deletingId === category.id ? "در حال حذف..." : "حذف"}
-            </Button>
+              tone="danger"
+              disabled={!canDelete || deletingId === category.id}
+              onClick={() => onDelete(category)}
+              className={deletingId === category.id ? "[&_svg]:animate-pulse" : ""}
+            />
           </div>
         </div>
       </div>

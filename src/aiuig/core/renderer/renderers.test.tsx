@@ -577,6 +577,8 @@ describe("AI content renderers", () => {
   });
 });
 
+const defaultFormSubmitLabel = "ارسال پاسخ‌ها";
+
 describe("form schema validation", () => {
   it("validates required fields and displays localized field errors", async () => {
     const user = userEvent.setup();
@@ -597,7 +599,9 @@ describe("form schema validation", () => {
         }}
       />
     );
-    await user.click(await screen.findByRole("button", { name: "Submit" }));
+    await user.click(
+      await screen.findByRole("button", { name: defaultFormSubmitLabel }),
+    );
     expect(
       await screen.findByText("نشانی ایمیل معتبر نیست.")
     ).toBeInTheDocument();
@@ -683,7 +687,9 @@ describe("form schema validation", () => {
     );
 
     await user.type(await screen.findByLabelText("Comment"), "Hello");
-    await user.click(await screen.findByRole("button", { name: "Submit" }));
+    await user.click(
+      await screen.findByRole("button", { name: defaultFormSubmitLabel }),
+    );
     expect(
       screen.getByRole("button", { name: "در حال ارسال…" })
     ).toBeDisabled();
@@ -692,7 +698,7 @@ describe("form schema validation", () => {
       await screen.findByRole("alert")
     ).toHaveTextContent("ارسال پاسخ‌ها به دستیار انجام نشد.");
     expect(
-      screen.getByRole("button", { name: "Submit" })
+      screen.getByRole("button", { name: defaultFormSubmitLabel })
     ).toBeEnabled();
   });
 
@@ -710,7 +716,9 @@ describe("form schema validation", () => {
       />
     );
 
-    expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: defaultFormSubmitLabel }),
+    ).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent(
       "پس از پایان پاسخ فعلی می‌توانید فرم را ارسال کنید."
     );

@@ -1,16 +1,17 @@
 import { Select } from "../ui/Select";
+import { SearchableDepartmentParentSelect } from "./SearchableDepartmentParentSelect";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
+import { LoaderCircle, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
+import { PaginationControls } from "../ui/PaginationControls";
+import { TableActionButton } from "../ui/TableActionButton";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionButtonClassName,
-  rowActionButtonDangerClassName,
 } from "../ui/tableStyles";
 import { Input } from "../ui/Input";
 import { Textarea } from "../ui/Textarea";
@@ -46,6 +47,7 @@ type Department = {
   managerPosition: { id: string; title: string; positionCode?: string } | null;
   managerPositionId?: string | null;
   organizationalLevelId?: string | null;
+  isSalesUnit?: boolean;
   resolvedManager?: {
     managerEmployee: { firstName: string | null; lastName: string | null } | null;
     ambiguous: boolean;
@@ -119,6 +121,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
   const [parentId, setParentId] = useState("");
   const [organizationalLevelId, setOrganizationalLevelId] = useState("");
   const [managerPositionId, setManagerPositionId] = useState("");
+  const [isSalesUnit, setIsSalesUnit] = useState(false);
   const [quickPositionCreateOpen, setQuickPositionCreateOpen] = useState(false);
   const [linkPositionToDepartmentOnSave, setLinkPositionToDepartmentOnSave] =
     useState<string | null>(null);
@@ -194,18 +197,6 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
     void queryClient.invalidateQueries({ queryKey: managerPickQueryKey });
   }, [isFormOpen, companyId, queryClient]);
 
-  const parentOptionsQuery = useQuery({
-    queryKey: ["company", companyId, "departments", "options"],
-    enabled: Boolean(companyId),
-    queryFn: async () =>
-      (
-        await api.get<DepartmentsResponse>(
-          `/companies/${encodeURIComponent(companyId)}/departments`,
-          { params: { page: 1, pageSize: 100, status: "ACTIVE" } },
-        )
-      ).data.data.items,
-  });
-
   const invalidateDepartments = async () => {
     await queryClient.invalidateQueries({
       queryKey: ["company", companyId, "departments"],
@@ -225,6 +216,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
     setParentId("");
     setOrganizationalLevelId("");
     setManagerPositionId("");
+    setIsSalesUnit(false);
     setLinkPositionToDepartmentOnSave(null);
     setExtraPositions([]);
     setFormError("");
@@ -249,6 +241,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
     setParentId(dept.parent?.id ?? "");
     setOrganizationalLevelId(dept.organizationalLevel?.id ?? "");
     setManagerPositionId(dept.managerPosition?.id ?? dept.managerPositionId ?? "");
+    setIsSalesUnit(Boolean(dept.isSalesUnit));
   };
 
   const createMutation = useMutation({
@@ -267,6 +260,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
         organizationalLevelId: organizationalLevelId || null,
         managerPositionId: managerPositionId || null,
         status: "ACTIVE",
+        isSalesUnit,
       });
       const newDepartmentId = res.data.data.id;
       if (
@@ -308,6 +302,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
           supplementaryDescription: supplementaryDescription.trim() || null,
           parentId: parentId || null,
           organizationalLevelId: organizationalLevelId || null,
+          isSalesUnit,
         },
       );
       if (managerPositionId !== (editingDept.managerPosition?.id ?? "")) {
@@ -374,25 +369,28 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
   });
 
   const items = listQuery.data?.data.items ?? [];
-  const meta = listQuery.data?.data.meta;
-  const allDepartments = parentOptionsQuery.data ?? [];
 
-  const blockedParentIds = useMemo(() => {
+  const salesUnitDepartmentId = useMemo(
+    () => items.find((dept) => dept.isSalesUnit)?.id,
+    [items],
+  );
+  const parentExcludeIds = useMemo(() => {
     if (!editingDept) {
-      return new Set<string>();
+      return undefined;
     }
-    return collectDescendantIds(allDepartments, editingDept.id);
-  }, [allDepartments, editingDept]);
+    const blocked = collectDescendantIds(items, editingDept.id);
+    blocked.add(editingDept.id);
+    return blocked;
+  }, [editingDept, items]);
 
-  const parentOptions = allDepartments.filter((dept) => {
-    if (editingDept && dept.id === editingDept.id) {
-      return false;
-    }
-    if (editingDept && blockedParentIds.has(dept.id)) {
-      return false;
-    }
-    return true;
-  });
+  const selectedParentLabel =
+    parentId && editingDept?.parent?.id === parentId
+      ? editingDept.parent.name
+      : parentId
+        ? items.find((dept) => dept.id === parentId)?.name
+        : undefined;
+
+  const meta = listQuery.data?.data.meta;
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
@@ -525,6 +523,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
             <thead className="border-b border-border bg-background text-xs text-text-secondary">
               <tr>
                 <th className={dataTableHeadCellClassName}>نام واحد</th>
+                <th className={dataTableHeadCellClassName}>فروش</th>
                 <th className={dataTableHeadCellClassName}>رده</th>
                 <th className={dataTableHeadCellClassName}>والد</th>
                 <th className={dataTableHeadCellClassName}>پست مدیر</th>
@@ -540,6 +539,15 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
                     className={`${dataTableBodyCellClassName} font-medium text-text-primary`}
                   >
                     {dept.name}
+                  </td>
+                  <td className={`${dataTableBodyCellClassName} text-xs`}>
+                    {dept.isSalesUnit ? (
+                      <span className="rounded-full bg-primary-light/30 px-2 py-0.5 font-semibold text-primary">
+                        واحد فروش
+                      </span>
+                    ) : (
+                      <span className="text-text-secondary">—</span>
+                    )}
                   </td>
                   <td className={`${dataTableBodyCellClassName} text-text-secondary`}>
                     {dept.organizationalLevel?.name ?? (
@@ -562,29 +570,26 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
                   </td>
                   <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
                     <div className="table-actions inline-flex items-center justify-center gap-2 whitespace-nowrap">
-                      <Button
-                        type="button"
+                      <TableActionButton
+                        icon={Pencil}
+                        label="ویرایش واحد سازمانی"
+                        tone="primary"
                         onClick={() => openEdit(dept)}
-                        className={rowActionButtonClassName}
-                      >
-                        <Pencil className="size-3.5 shrink-0" />
-                        <span>ویرایش</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={() => setDeactivateTarget(dept)}
-                        className={rowActionButtonClassName}
-                      >
-                        <span>غیرفعال</span>
-                      </Button>
-                      <Button
-                        type="button"
+                      />
+                      {dept.status === "ACTIVE" ? (
+                        <TableActionButton
+                          icon={Power}
+                          label="غیرفعال‌سازی واحد سازمانی"
+                          tone="warning"
+                          onClick={() => setDeactivateTarget(dept)}
+                        />
+                      ) : null}
+                      <TableActionButton
+                        icon={Trash2}
+                        label="حذف دائمی واحد سازمانی"
+                        tone="danger"
                         onClick={() => setHardDeleteTarget(dept)}
-                        className={rowActionButtonDangerClassName}
-                      >
-                        <Trash2 className="size-3.5 shrink-0" />
-                        <span>حذف دائمی</span>
-                      </Button>
+                      />
                     </div>
                   </td>
                 </tr>
@@ -594,31 +599,12 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
         </div>
       )}
 
-      {meta && meta.totalPages > 1 ? (
-        <div className="flex items-center justify-between text-xs text-text-secondary">
-          <span>
-            صفحه {toFarsiNumber(String(meta.page))} از{" "}
-            {toFarsiNumber(String(meta.totalPages))}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              disabled={meta.page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-8 rounded-lg border border-border px-3"
-            >
-              قبلی
-            </Button>
-            <Button
-              type="button"
-              disabled={meta.page >= meta.totalPages}
-              onClick={() => setPage((p) => p + 1)}
-              className="h-8 rounded-lg border border-border px-3"
-            >
-              بعدی
-            </Button>
-          </div>
-        </div>
+      {meta ? (
+        <PaginationControls
+          page={meta.page}
+          totalPages={meta.totalPages}
+          onPageChange={setPage}
+        />
       ) : null}
 
       <Modal
@@ -667,18 +653,35 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
           </label>
           <label className="block text-sm font-medium text-text-primary">
             واحد والد (اختیاری)
-            <Select
+            <SearchableDepartmentParentSelect
+              companyId={companyId}
               value={parentId}
-              onChange={(event) => setParentId(event.target.value)}
+              onChange={setParentId}
+              excludeIds={parentExcludeIds}
+              selectedLabel={selectedParentLabel}
               className={fieldClass}
-            >
-              <option value="">ریشه (بدون والد)</option>
-              {parentOptions.map((dept) => (
-                <option key={dept.id} value={dept.id}>
-                  {dept.name}
-                </option>
-              ))}
-            </Select>
+            />
+          </label>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-3 text-sm">
+            <input
+              type="checkbox"
+              checked={isSalesUnit}
+              onChange={(event) => setIsSalesUnit(event.target.checked)}
+              className="mt-1 size-4 rounded border-border"
+            />
+            <span>
+              <span className="font-semibold text-text-primary">واحد فروش سازمان</span>
+              <span className="mt-1 block text-xs leading-5 text-text-secondary">
+          
+                {salesUnitDepartmentId &&
+                salesUnitDepartmentId !== editingDept?.id &&
+                isSalesUnit ? (
+                  <span className="mt-1 block text-warning">
+                    با ذخیره، واحد فروش قبلی از این نقش خارج می‌شود.
+                  </span>
+                ) : null}
+              </span>
+            </span>
           </label>
           <label className="block text-sm font-medium text-text-primary">
             رده سازمانی

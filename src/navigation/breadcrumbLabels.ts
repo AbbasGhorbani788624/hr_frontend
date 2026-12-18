@@ -1,0 +1,41 @@
+export const BREADCRUMB_SEGMENT_LABELS: Record<string, string> = {
+  home: "خانه",
+  structure: "ساختار سازمانی",
+  expectations: "انتظارات",
+  competencies: "بانک شایستگی",
+  people: "کارکنان",
+  users: "کارکنان",
+  employees: "کارکنان",
+  evaluation: "ارزیابی",
+  templates: "قالب‌های ارزیابی",
+  participation: "کارتابل ارزیابی",
+  assignments: "تخصیص",
+  settings: "تنظیمات",
+  "custom-roles": "نقش‌ها و مجوزها",
+  profile: "پروفایل من",
+  "ai-studio": "AI Studio",
+  admin: "مدیریت سامانه",
+  dashboard: "داشبورد",
+  companies: "شرکت‌ها",
+  security: "امنیت",
+  new: "ایجاد",
+};
+
+export const STRUCTURE_STEP_BREADCRUMB_LABELS: Record<string, string> = {
+  overview: "نمای یکپارچه",
+  units: "واحدهای سازمانی",
+  positions: "پست‌ها",
+  jobs: "مشاغل",
+  links: "ارتباط پست–شغل",
+};
+
+export function labelForStructureStep(step: string | null): string {
+  if (!step || step === "units") {
+    return STRUCTURE_STEP_BREADCRUMB_LABELS.units;
+  }
+  return STRUCTURE_STEP_BREADCRUMB_LABELS[step] ?? step;
+}
+
+export function labelForBreadcrumbSegment(segment: string): string {
+  return BREADCRUMB_SEGMENT_LABELS[segment] ?? segment;
+}

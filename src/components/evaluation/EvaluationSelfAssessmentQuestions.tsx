@@ -1,0 +1,234 @@
+import type { EvaluationFormQuestion } from "../../evaluation/api";
+import { toFarsiNumber } from "../../utils/TofarsiNumber";
+import { Textarea } from "../ui/Textarea";
+
+const textAreaClassName =
+  "mt-1 min-h-24 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+
+export function EvaluationQuestionView({
+  question,
+  index,
+  responses,
+  submitted = false,
+  onResponseChange,
+}: {
+  question: EvaluationFormQuestion;
+  index: number;
+  responses: Record<string, unknown>;
+  submitted?: boolean;
+  onResponseChange: (questionId: string, value: unknown) => void;
+}) {
+  const questionId = question.id ?? "";
+  const value = responses[questionId];
+
+  return (
+    <li className="rounded-xl border border-border p-4">
+      <div className="flex items-start gap-2">
+        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-background text-xs font-bold text-primary">
+          {toFarsiNumber(String(index + 1))}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold leading-6 text-text-primary">
+            {question.prompt}
+            {question.required ? (
+              <span className="mr-1 text-danger" aria-label="الزامی">
+                *
+              </span>
+            ) : null}
+          </p>
+          {submitted ? (
+            <EvaluationReadOnlyAnswer question={question} value={value} />
+          ) : (
+            <EvaluationEditableAnswer
+              question={question}
+              value={value}
+              onChange={(nextValue) => onResponseChange(questionId, nextValue)}
+            />
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function EvaluationEditableAnswer({
+  question,
+  value,
+  onChange,
+}: {
+  question: EvaluationFormQuestion;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  if (question.questionType === "TEXT") {
+    return (
+      <Textarea
+        value={typeof value === "string" ? value : ""}
+        maxLength={5000}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        className={`${textAreaClassName} mt-3`}
+        placeholder="پاسخ خود را بنویسید."
+      />
+    );
+  }
+
+  if (question.questionType === "YES_NO") {
+    return (
+      <div className="mt-3 flex gap-2">
+        {[
+          { value: true, label: "بله" },
+          { value: false, label: "خیر" },
+        ].map((option) => (
+          <button
+            key={String(option.value)}
+            type="button"
+            onClick={() => onChange(option.value)}
+            className={`h-9 rounded-lg border px-4 text-sm ${
+              value === option.value
+                ? "border-primary bg-primary/10 font-semibold text-primary"
+                : "border-border text-text-secondary"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  if (question.questionType === "SINGLE_CHOICE") {
+    return (
+      <div className="mt-3 space-y-2">
+        {(question.config.options ?? []).map((option) => (
+          <label
+            key={option.id ?? option.label}
+            className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-text-primary"
+          >
+            <input
+              type="radio"
+              name={`question-${question.id}`}
+              checked={value === option.id}
+              onChange={() => onChange(option.id)}
+              className="accent-[var(--primary)]"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    );
+  }
+
+  if (question.questionType === "MULTIPLE_CHOICE") {
+    const selected = Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === "string")
+      : [];
+    return (
+      <div className="mt-3 space-y-2">
+        {(question.config.options ?? []).map((option) => (
+          <label
+            key={option.id ?? option.label}
+            className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-text-primary"
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(option.id && selected.includes(option.id))}
+              onChange={(event) => {
+                if (!option.id) return;
+                const next = event.currentTarget.checked
+                  ? [...selected, option.id]
+                  : selected.filter((id) => id !== option.id);
+                onChange(Array.from(new Set(next)));
+              }}
+              className="accent-[var(--primary)]"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    );
+  }
+
+  if (question.questionType === "RATING_SCALE") {
+    const min = question.config.min ?? 1;
+    const max = question.config.max ?? 5;
+    return (
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {Array.from({ length: max - min + 1 }, (_, i) => min + i).map(
+          (score) => (
+            <button
+              key={score}
+              type="button"
+              onClick={() => onChange(score)}
+              className={`flex size-10 items-center justify-center rounded-lg border text-sm font-bold ${
+                value === score
+                  ? "border-primary bg-primary text-white"
+                  : "border-border bg-background text-text-primary"
+              }`}
+              aria-label={`امتیاز ${toFarsiNumber(String(score))}`}
+            >
+              {toFarsiNumber(String(score))}
+            </button>
+          ),
+        )}
+      </div>
+    );
+  }
+
+  return null;
+}
+
+function EvaluationReadOnlyAnswer({
+  question,
+  value,
+}: {
+  question: EvaluationFormQuestion;
+  value: unknown;
+}) {
+  if (value === null || value === undefined || value === "") {
+    return (
+      <p className="mt-2 text-sm text-text-secondary">پاسخ ثبت نشده است.</p>
+    );
+  }
+  if (question.questionType === "YES_NO") {
+    return (
+      <p className="mt-2 text-sm font-medium text-text-primary">
+        {value === true ? "بله" : "خیر"}
+      </p>
+    );
+  }
+  if (question.questionType === "SINGLE_CHOICE") {
+    const option = (question.config.options ?? []).find(
+      (item) => item.id === value,
+    );
+    return (
+      <p className="mt-2 text-sm text-text-primary">
+        {option?.label ?? String(value)}
+      </p>
+    );
+  }
+  if (question.questionType === "MULTIPLE_CHOICE") {
+    const selected = Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === "string")
+      : [];
+    const labels = (question.config.options ?? [])
+      .filter((option) => option.id && selected.includes(option.id))
+      .map((option) => option.label);
+    return (
+      <p className="mt-2 text-sm text-text-primary">
+        {labels.length ? labels.join("، ") : "پاسخ ثبت نشده است."}
+      </p>
+    );
+  }
+  if (question.questionType === "RATING_SCALE") {
+    return (
+      <p className="mt-2 text-sm font-bold text-primary">
+        امتیاز {toFarsiNumber(String(value))}
+      </p>
+    );
+  }
+  return (
+    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-text-primary">
+      {String(value)}
+    </p>
+  );
+}

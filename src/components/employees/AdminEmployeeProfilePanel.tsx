@@ -177,7 +177,7 @@ export function AdminEmployeeProfilePanel({
       await queryClient.invalidateQueries({
         queryKey: ["company", companyId, "employees"],
       });
-      navigate("/employees");
+      navigate("/people");
     },
     onError: (error) => {
       setRequestError(

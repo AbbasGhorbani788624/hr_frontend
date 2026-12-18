@@ -1,10 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useCompany } from "../company/CompanyContext";
+import { CompanyAdminPage } from "../components/company/CompanyAdminPage";
+import { CustomRoleAssignmentHint } from "../components/rbac/CustomRoleAssignmentHint";
+import { CustomRoleCreateModal } from "../components/rbac/CustomRoleCreateModal";
+import { CustomRolePermissionsEditor } from "../components/rbac/CustomRolePermissionsEditor";
+import { CustomRolesPolicyBanner } from "../components/rbac/CustomRolesPolicyBanner";
+import { Button } from "../components/ui/Button";
 import { getApiErrorMessage } from "../lib/api";
 import {
+  createCompanyRole,
   fetchAssignablePermissions,
   fetchCompanyRoles,
   fetchPermissionCatalog,
@@ -17,13 +24,21 @@ import {
   selectablePermissionsForCustomRole,
   systemManagedPermissions,
 } from "../rbac/permissionCatalog";
-import { Button } from "../components/ui/Button";
+
+function codesEqual(a: string[], b: string[]) {
+  if (a.length !== b.length) return false;
+  const sortedA = [...a].sort();
+  const sortedB = [...b].sort();
+  return sortedA.every((code, index) => code === sortedB[index]);
+}
 
 export function CompanyCustomRolesPage() {
-  const { companyId, companyName, isReady } = useCompany();
+  const { companyId, isReady } = useCompany();
   const queryClient = useQueryClient();
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [draftCodes, setDraftCodes] = useState<string[]>([]);
+  const [savedCodes, setSavedCodes] = useState<string[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const catalogQuery = useQuery({
     queryKey: ["rbac", companyId, "permissions-catalog"],
@@ -50,8 +65,39 @@ export function CompanyCustomRolesPage() {
   );
   const systemManaged = useMemo(() => systemManagedPermissions(catalog), [catalog]);
 
+  const customRoles = useMemo(
+    () => (rolesQuery.data ?? []).filter((role) => !role.isSystem),
+    [rolesQuery.data],
+  );
+
   const selectedRole: CompanyCustomRole | null =
-    rolesQuery.data?.find((role) => role.id === selectedRoleId) ?? null;
+    customRoles.find((role) => role.id === selectedRoleId) ?? null;
+
+  const assignableList = assignableQuery.data ?? selectable;
+
+  useEffect(() => {
+    if (catalog.length === 0) return;
+    if (customRoles.length === 0) {
+      setSelectedRoleId(null);
+      setDraftCodes([]);
+      setSavedCodes([]);
+      return;
+    }
+    if (
+      selectedRoleId &&
+      customRoles.some((role) => role.id === selectedRoleId)
+    ) {
+      return;
+    }
+    const role = customRoles[0]!;
+    setSelectedRoleId(role.id);
+    const safe = sanitizeRolePermissionCodes(
+      role.permissions.map((item) => item.code),
+      catalog,
+    );
+    setDraftCodes(safe);
+    setSavedCodes(safe);
+  }, [customRoles, selectedRoleId, catalog]);
 
   const legacyOnSelected = useMemo(() => {
     if (!selectedRole || catalog.length === 0) {
@@ -63,6 +109,8 @@ export function CompanyCustomRolesPage() {
     );
   }, [selectedRole, catalog]);
 
+  const isDirty = !codesEqual(draftCodes, savedCodes);
+
   const saveMutation = useMutation({
     mutationFn: () => {
       if (!selectedRoleId) {
@@ -71,8 +119,14 @@ export function CompanyCustomRolesPage() {
       const safeCodes = sanitizeRolePermissionCodes(draftCodes, catalog);
       return replaceRolePermissions(companyId, selectedRoleId, safeCodes);
     },
-    onSuccess: async () => {
+    onSuccess: async (role) => {
       toast.success("مجوزهای نقش ذخیره شد");
+      const safe = sanitizeRolePermissionCodes(
+        role.permissions.map((item) => item.code),
+        catalog,
+      );
+      setDraftCodes(safe);
+      setSavedCodes(safe);
       await queryClient.invalidateQueries({ queryKey: ["rbac", companyId] });
     },
     onError: (error) => {
@@ -80,11 +134,34 @@ export function CompanyCustomRolesPage() {
     },
   });
 
-  const selectRole = (role: CompanyCustomRole) => {
+  const createMutation = useMutation({
+    mutationFn: (input: {
+      name: string;
+      code: string;
+      description: string | null;
+    }) =>
+      createCompanyRole(companyId, {
+        ...input,
+        permissionCodes: [],
+      }),
+    onSuccess: async (role) => {
+      toast.success("نقش سفارشی ایجاد شد");
+      setCreateOpen(false);
+      await queryClient.invalidateQueries({ queryKey: ["rbac", companyId] });
+      selectRole(role);
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, "ایجاد نقش ناموفق بود"));
+    },
+  });
+
+  function selectRole(role: CompanyCustomRole) {
     setSelectedRoleId(role.id);
     const current = role.permissions.map((item) => item.code);
-    setDraftCodes(sanitizeRolePermissionCodes(current, catalog));
-  };
+    const safe = sanitizeRolePermissionCodes(current, catalog);
+    setDraftCodes(safe);
+    setSavedCodes(safe);
+  }
 
   const togglePermission = (code: string) => {
     setDraftCodes((current) =>
@@ -94,121 +171,106 @@ export function CompanyCustomRolesPage() {
     );
   };
 
-  if (!isReady) {
-    return (
-      <p className="p-6 text-sm text-text-secondary" role="status">
-        در حال بارگذاری شرکت…
-      </p>
-    );
-  }
+  const resetDraft = () => {
+    setDraftCodes(savedCodes);
+  };
 
   return (
-    <div className="space-y-6 p-6" dir="rtl">
-      <header className="space-y-1" id="main-custom-roles">
-        <div className="flex items-center gap-2 text-primary">
-          <ShieldCheck className="size-5" aria-hidden />
-          <h1 className="text-lg font-semibold">نقش‌های سفارشی و مجوزها</h1>
-        </div>
-        <p className="text-sm text-text-secondary">
-          شرکت: {companyName}. مدیریت ارزیابی ۳۶۰° فقط از طریق نقش مدیر شرکت انجام
-          می‌شود و در نقش سفارشی قابل انتساب نیست.
-        </p>
-      </header>
-
-      {systemManaged.length > 0 ? (
-        <section
-          className="rounded-2xl border border-border/60 bg-surface-muted/40 p-4"
-          aria-labelledby="system-managed-heading"
+    <CompanyAdminPage
+      title="نقش‌ها و مجوزهای سفارشی"
+      subtitle="تعریف نقش HR محدود برای tenant؛ بدون دسترسی مدیریت ارزیابی."
+      headerActions={
+        <Button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90"
         >
-          <h2 id="system-managed-heading" className="text-sm font-semibold">
-            مجوزهای مدیریتی سیستمی (غیرقابل انتخاب)
-          </h2>
-          <ul className="mt-3 space-y-2 text-xs text-text-secondary">
-            {systemManaged
-              .filter((item) => item.module === "evaluation")
-              .map((item) => (
-                <li key={item.code}>{item.description}</li>
-              ))}
-          </ul>
-        </section>
-      ) : null}
+          <Plus className="size-4" aria-hidden="true" />
+          نقش جدید
+        </Button>
+      }
+    >
+      <div className="space-y-5">
+        <CustomRolesPolicyBanner systemManaged={systemManaged} />
+        <CustomRoleAssignmentHint />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-surface p-4">
-          <h2 className="text-sm font-semibold">نقش‌های شرکت</h2>
-          {rolesQuery.isLoading ? (
-            <p className="mt-4 text-sm text-text-secondary">در حال بارگذاری…</p>
-          ) : (
-            <ul className="mt-4 space-y-2">
-              {(rolesQuery.data ?? []).map((role) => (
-                <li key={role.id}>
-                  <button
-                    type="button"
-                    className={`w-full rounded-xl border px-3 py-2 text-right text-sm transition ${
-                      selectedRoleId === role.id
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:border-primary/40"
-                    }`}
-                    onClick={() => selectRole(role)}
-                  >
-                    <span className="font-medium">{role.name}</span>
-                    <span className="mt-1 block text-xs text-text-secondary">
-                      {role.code}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="rounded-2xl border border-border bg-surface p-4">
-          <h2 className="text-sm font-semibold">مجوزهای قابل انتساب</h2>
-          {!selectedRole ? (
-            <p className="mt-4 text-sm text-text-secondary">
-              یک نقش سفارشی را انتخاب کنید.
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,18rem)_1fr]">
+          <section className="rounded-2xl border border-border bg-surface p-4">
+            <h2 className="text-sm font-bold text-text-primary">نقش‌های سفارشی</h2>
+            <p className="mt-1 text-xs leading-5 text-text-secondary">
+              نقش‌های سیستمی (مدیر شرکت، کارمند) در این فهرست نیستند.
             </p>
-          ) : (
-            <>
-              {legacyOnSelected.length > 0 ? (
-                <p className="mt-3 rounded-xl border border-warning/30 bg-warning/5 p-3 text-xs text-warning">
-                  این نقش قبلاً مجوزهای ارزیابی غیرمجاز داشت (
-                  {legacyOnSelected.join("، ")}). پس از ذخیره، فقط مجوزهای مجاز
-                  باقی می‌مانند.
-                </p>
-              ) : null}
-              <ul className="mt-4 max-h-96 space-y-2 overflow-y-auto">
-                {(assignableQuery.data ?? selectable).map((item) => (
-                  <li key={item.code}>
-                    <label className="flex cursor-pointer items-start gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        checked={draftCodes.includes(item.code)}
-                        onChange={() => togglePermission(item.code)}
-                      />
-                      <span>
-                        <span className="font-medium">{item.description}</span>
-                        <span className="mt-0.5 block text-xs text-text-secondary">
-                          {item.code}
+            {rolesQuery.isLoading ? (
+              <p className="mt-4 text-sm text-text-secondary" role="status">
+                در حال بارگذاری…
+              </p>
+            ) : customRoles.length === 0 ? (
+              <p className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-text-secondary">
+                هنوز نقش سفارشی تعریف نشده. «نقش جدید» را بزنید.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {customRoles.map((role) => {
+                  const count = role.permissions.length;
+                  const active = selectedRoleId === role.id;
+                  return (
+                    <li key={role.id}>
+                      <button
+                        type="button"
+                        className={`w-full rounded-xl border px-3 py-2 text-right text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                          active
+                            ? "border-primary bg-primary/5"
+                            : "border-border hover:border-primary/40"
+                        }`}
+                        onClick={() => selectRole(role)}
+                        aria-current={active ? "true" : undefined}
+                      >
+                        <span className="font-semibold text-text-primary">
+                          {role.name}
                         </span>
-                      </span>
-                    </label>
-                  </li>
-                ))}
+                        <span className="mt-1 block text-xs text-text-secondary">
+                          {role.code} · {count} مجوز
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
-              <Button
-                type="button"
-                className="mt-4"
-                disabled={saveMutation.isPending}
-                onClick={() => saveMutation.mutate()}
-              >
-                ذخیره مجوزهای نقش
-              </Button>
-            </>
-          )}
-        </section>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+            {!selectedRole ? (
+              <p className="text-sm text-text-secondary">
+                یک نقش سفارشی را انتخاب کنید یا نقش جدید بسازید.
+              </p>
+            ) : assignableQuery.isLoading || catalogQuery.isLoading ? (
+              <p className="text-sm text-text-secondary" role="status">
+                در حال بارگذاری مجوزها…
+              </p>
+            ) : (
+              <CustomRolePermissionsEditor
+                roleName={selectedRole.name}
+                permissions={assignableList}
+                draftCodes={draftCodes}
+                legacyCodes={legacyOnSelected}
+                isSaving={saveMutation.isPending}
+                isDirty={isDirty}
+                onToggle={togglePermission}
+                onSave={() => saveMutation.mutate()}
+                onReset={resetDraft}
+              />
+            )}
+          </section>
+        </div>
       </div>
-    </div>
+
+      <CustomRoleCreateModal
+        isOpen={createOpen}
+        isPending={createMutation.isPending}
+        onClose={() => setCreateOpen(false)}
+        onSubmit={(input) => createMutation.mutate(input)}
+      />
+    </CompanyAdminPage>
   );
 }

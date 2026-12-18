@@ -9,7 +9,9 @@ const ChatApp = lazy(() =>
   })),
 );
 
-export function ChatAppLoader() {
+export type ChatAppLoaderProps = import("@/chat/ChatApp").ChatAppProps;
+
+export function ChatAppLoader(props: ChatAppLoaderProps = {}) {
   return (
     <Suspense
       fallback={
@@ -25,7 +27,7 @@ export function ChatAppLoader() {
         </div>
       }
     >
-      <ChatApp />
+      <ChatApp {...props} />
     </Suspense>
   );
 }

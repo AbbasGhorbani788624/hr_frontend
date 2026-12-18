@@ -3,7 +3,14 @@ import { Textarea } from "../ui/Textarea";
 import { Select } from "../ui/Select";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LoaderCircle, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import {
+  CircleStop,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
 import {
@@ -21,13 +28,11 @@ import {
 } from "../../utils/positionJobLinkStatus";
 import { Button } from "../ui/Button";
 import { PersianNumberInput } from "../ui/PersianNumberInput";
+import { TableActionButton } from "../ui/TableActionButton";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionButtonClassName,
-  rowActionButtonDangerClassName,
-  rowActionButtonPrimaryClassName,
 } from "../ui/tableStyles";
 import { Modal } from "../ui/Modal";
 import { PersianDatePicker } from "../ui/PersianDatePicker";
@@ -736,41 +741,34 @@ export function PositionJobRequirementsSection({
                     </td>
                     <td className={`min-w-[14rem] ${dataTableBodyCellClassName} table-actions-cell`}>
                       <div className="table-actions inline-flex min-w-max items-center justify-center gap-1.5">
-                        <Button
-                          type="button"
+                        <TableActionButton
+                          icon={Pencil}
+                          label="ویرایش ارتباط پست و شغل"
+                          tone="primary"
                           onClick={() => openEdit(row)}
-                          className={`${rowActionButtonClassName} shrink-0`}
-                        >
-                          <Pencil className="size-3.5 shrink-0" aria-hidden />
-                          ویرایش
-                        </Button>
+                        />
                         {showEndValidity ? (
-                          <Button
-                            type="button"
+                          <TableActionButton
+                            icon={CircleStop}
+                            label="پایان اعتبار ارتباط"
+                            tone="warning"
                             onClick={() => setDeactivateRow(row)}
-                            className={`${rowActionButtonClassName} shrink-0`}
-                          >
-                            پایان اعتبار
-                          </Button>
+                          />
                         ) : null}
                         {lifecycleStatus === POSITION_JOB_LINK_STATUS.EXPIRED ? (
-                          <Button
-                            type="button"
+                          <TableActionButton
+                            icon={RotateCcw}
+                            label="فعال‌سازی مجدد ارتباط"
+                            tone="success"
                             onClick={() => setReactivateRow(row)}
-                            className={`${rowActionButtonPrimaryClassName} w-full`}
-                          >
-                            <RotateCcw className="size-3.5 shrink-0" aria-hidden />
-                            فعال‌سازی مجدد
-                          </Button>
+                          />
                         ) : null}
-                        <Button
-                          type="button"
+                        <TableActionButton
+                          icon={Trash2}
+                          label="حذف دائمی ارتباط"
+                          tone="danger"
                           onClick={() => setHardDeleteRow(row)}
-                          className={`${rowActionButtonDangerClassName} shrink-0`}
-                        >
-                          <Trash2 className="size-3.5 shrink-0" aria-hidden />
-                          حذف دائمی
-                        </Button>
+                        />
                       </div>
                     </td>
                   </tr>

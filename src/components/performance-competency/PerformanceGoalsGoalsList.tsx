@@ -2,13 +2,13 @@ import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 import { Eye, LoaderCircle, Pencil, Plus } from "lucide-react";
 import { Button } from "../ui/Button";
+import { TableActionButton } from "../ui/TableActionButton";
 import { formatPersianDateRange } from "../../utils/persianDate";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionIconButtonClassName,
 } from "../ui/tableStyles";
 import { adminGoalStatusFilterOptions, goalStatusLabel } from "./labels";
 import type { GoalDefinition } from "./types";
@@ -189,22 +189,17 @@ export function PerformanceGoalsGoalsList({
                         className={`${dataTableBodyCellClassName} table-actions-cell`}
                       >
                         <span className="table-actions inline-flex gap-1">
-                          <Button
-                            type="button"
-                            className={rowActionIconButtonClassName}
-                            aria-label="مشاهده"
+                          <TableActionButton
+                            icon={Eye}
+                            label="مشاهدهٔ هدف عملکردی"
                             onClick={() => onViewGoal(goal.id)}
-                          >
-                            <Eye className="size-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            className={rowActionIconButtonClassName}
-                            aria-label="ویرایش"
+                          />
+                          <TableActionButton
+                            icon={Pencil}
+                            label="ویرایش هدف عملکردی"
+                            tone="primary"
                             onClick={() => onEditGoal(goal.id)}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
+                          />
                         </span>
                       </td>
                     ) : null}

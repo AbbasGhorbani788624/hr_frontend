@@ -2,6 +2,7 @@ import { Select } from "../ui/Select";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useCompany } from "../../company/CompanyContext";
+import { PageHeader } from "../layout/PageHeader";
 
 type CompanyAdminPageProps = {
   title: string;
@@ -9,6 +10,8 @@ type CompanyAdminPageProps = {
   children: ReactNode;
   /** Short helper shown under subtitle — what user should do here */
   guide?: string;
+  /** Primary actions beside company switcher (e.g. create button) */
+  headerActions?: ReactNode;
 };
 
 export function CompanyAdminPage({
@@ -16,6 +19,7 @@ export function CompanyAdminPage({
   subtitle,
   children,
   guide,
+  headerActions,
 }: CompanyAdminPageProps) {
   const {
     adminCompanies,
@@ -42,35 +46,48 @@ export function CompanyAdminPage({
 
 
 
+  const companySwitcher =
+    adminCompanies.length > 1 ? (
+      <label className="block max-w-sm text-xs font-semibold text-text-secondary">
+        شرکت جاری
+        <Select
+          value={companyId}
+          onChange={(event) => setCompanyId(event.currentTarget.value)}
+          className="mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal text-text-primary"
+        >
+          <option value="">انتخاب شرکت…</option>
+          {adminCompanies.map((company) => (
+            <option key={company.companyId} value={company.companyId}>
+              {company.companyName}
+            </option>
+          ))}
+        </Select>
+      </label>
+    ) : null;
+
+  const headerSlot =
+    headerActions || companySwitcher ? (
+      <div className="flex flex-col items-stretch gap-3 sm:items-end">
+        {headerActions ? (
+          <div className="flex flex-wrap justify-end gap-2">{headerActions}</div>
+        ) : null}
+        {companySwitcher}
+      </div>
+    ) : null;
+
   return (
     <PageShell className="mx-auto max-w-6xl space-y-5 pb-8" dir="rtl">
-      <header className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-        <p className="text-sm font-semibold text-primary">مدیریت شرکت</p>
-        <h1 className="mt-1 text-xl font-bold text-text-primary">{title}</h1>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">{subtitle}</p>
-        {adminCompanies.length > 1 ? (
-          <label className="mt-4 block max-w-sm text-xs font-semibold text-text-secondary">
-            شرکت جاری
-            <Select
-              value={companyId}
-              onChange={(event) => setCompanyId(event.currentTarget.value)}
-              className="mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal text-text-primary"
-            >
-              <option value="">انتخاب شرکت…</option>
-              {adminCompanies.map((company) => (
-                <option key={company.companyId} value={company.companyId}>
-                  {company.companyName}
-                </option>
-              ))}
-            </Select>
-          </label>
-        ) : null}
-        {guide ? (
-          <p className="mt-3 rounded-xl border border-primary/20 bg-primary-light/30 px-3 py-2 text-xs leading-6 text-text-primary">
-            {guide}
-          </p>
-        ) : null}
-      </header>
+      <PageHeader
+        eyebrow="مدیریت شرکت"
+        title={title}
+        description={subtitle}
+        actions={headerSlot}
+      />
+      {guide ? (
+        <p className="rounded-xl border border-primary/20 bg-primary-light/30 px-3 py-2 text-xs leading-6 text-text-primary">
+          {guide}
+        </p>
+      ) : null}
       {adminCompanies.length > 1 && !companyId ? (
         <p
           className="rounded-xl border border-warning/30 bg-warning/5 p-4 text-sm text-text-secondary"

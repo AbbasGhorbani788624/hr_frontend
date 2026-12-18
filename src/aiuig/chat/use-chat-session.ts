@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ChatSessionStorageOptions } from "@/lib/chat-session-storage";
 import type { ChatMessage } from "@/types/message";
 import { fetchAssistantResponse } from "@/lib/services/chat-response.service";
 import { ChatApiError } from "@/lib/services/ai-api.service";
@@ -43,6 +44,15 @@ export type ChatConversationSummary = {
   title: string;
   updatedAt: string;
   preview: string;
+};
+
+export type UseChatSessionOptions = {
+  /** Server-owned conversation (e.g. evaluation self-assessment). */
+  conversationId?: string | null;
+  /** Persists messages under a dedicated sessionStorage key. */
+  storageScope?: string | null;
+  /** Keep the pinned conversationId when clearing the UI transcript. */
+  lockConversation?: boolean;
 };
 
 function createId(prefix: string): string {
@@ -107,7 +117,20 @@ function presentationFromThrownError(error: unknown) {
   };
 }
 
-export function useChatSession(ownerId: string | null = null) {
+export function useChatSession(
+  ownerId: string | null = null,
+  options: UseChatSessionOptions = {},
+) {
+  const fixedConversationId = options.conversationId ?? null;
+  const storageScope = options.storageScope ?? null;
+  const lockConversation =
+    options.lockConversation ?? Boolean(fixedConversationId);
+
+  const storageOptions = useMemo<ChatSessionStorageOptions>(
+    () => ({ ownerId, scope: storageScope }),
+    [ownerId, storageScope],
+  );
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
@@ -122,18 +145,21 @@ export function useChatSession(ownerId: string | null = null) {
   const activeConversationGeneration = useRef(0);
   const isHydratedRef = useRef(false);
 
-  const persistSnapshot = useCallback((nextMessages = messagesRef.current) => {
-    saveChatSession(
-      {
-        version: 1,
-        conversationId: conversationId.current ?? null,
-        messages: nextMessages,
-        attempts: { ...attempts.current },
-        updatedAt: new Date().toISOString(),
-      },
-      { ownerId }
-    );
-  }, [ownerId]);
+  const persistSnapshot = useCallback(
+    (nextMessages = messagesRef.current) => {
+      saveChatSession(
+        {
+          version: 1,
+          conversationId: conversationId.current ?? null,
+          messages: nextMessages,
+          attempts: { ...attempts.current },
+          updatedAt: new Date().toISOString(),
+        },
+        storageOptions,
+      );
+    },
+    [storageOptions],
+  );
 
   const commitMessages = useCallback(
     (nextMessages: ChatMessage[], persist = true) => {
@@ -160,9 +186,22 @@ export function useChatSession(ownerId: string | null = null) {
   }, []);
 
   useEffect(() => {
-    const snapshot = loadChatSession({ ownerId });
-    if (snapshot) {
-      conversationId.current = snapshot.conversationId ?? undefined;
+    isHydratedRef.current = false;
+    setIsHydrated(false);
+
+    if (fixedConversationId) {
+      conversationId.current = fixedConversationId;
+    }
+
+    const snapshot = loadChatSession(storageOptions);
+    const snapshotMatchesPinned =
+      !fixedConversationId ||
+      !snapshot?.conversationId ||
+      snapshot.conversationId === fixedConversationId;
+
+    if (snapshot && snapshotMatchesPinned) {
+      conversationId.current =
+        fixedConversationId ?? snapshot.conversationId ?? undefined;
       attempts.current = snapshot.attempts;
       const restoredMessages = markInterruptedMessages(snapshot.messages);
       messagesRef.current = restoredMessages;
@@ -171,15 +210,22 @@ export function useChatSession(ownerId: string | null = null) {
         snapshot.messages.some(
           (message) =>
             message.role === "assistant" &&
-            (message.status === "pending" || message.status === "streaming")
+            (message.status === "pending" || message.status === "streaming"),
         )
       ) {
         persistSnapshot(restoredMessages);
       }
+    } else if (fixedConversationId) {
+      conversationId.current = fixedConversationId;
+      attempts.current = {};
+      messagesRef.current = [];
+      setMessages([]);
+      persistSnapshot([]);
     }
+
     isHydratedRef.current = true;
     setIsHydrated(true);
-  }, [ownerId, persistSnapshot]);
+  }, [fixedConversationId, storageOptions, persistSnapshot]);
 
   useEffect(
     () => () => {
@@ -549,12 +595,24 @@ export function useChatSession(ownerId: string | null = null) {
     cancelRequest();
     activeRequestGeneration.current = nextRequestGeneration();
     activeConversationGeneration.current += 1;
-    conversationId.current = undefined;
     attempts.current = {};
+    if (lockConversation && fixedConversationId) {
+      conversationId.current = fixedConversationId;
+      commitMessages([], true);
+      return;
+    }
+    conversationId.current = undefined;
     commitMessages([], false);
     persistSnapshot([]);
-    clearChatSession({ ownerId });
-  }, [cancelRequest, commitMessages, ownerId, persistSnapshot]);
+    clearChatSession(storageOptions);
+  }, [
+    cancelRequest,
+    commitMessages,
+    fixedConversationId,
+    lockConversation,
+    persistSnapshot,
+    storageOptions,
+  ]);
 
   return {
     messages,

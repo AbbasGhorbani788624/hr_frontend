@@ -969,4 +969,62 @@ describe("useChatSession", () => {
     ]);
     expect(loadChatSession()?.conversationId).toBe(TEST_CONVERSATION_ID);
   });
+
+  it("pins an external conversationId and uses scoped session storage", async () => {
+    const PINNED_ID = "00000000-0000-4000-8000-000000000099";
+    const scope = "evaluation-self-assessment:assignment-1";
+
+    fetchAssistantResponseMock.mockImplementationOnce(async (args, options) => {
+      prepareMockRequest(args, {
+        ...options,
+        preparedRequest: {
+          messages: [{ role: "user", content: args.latestUserMessage }],
+          conversationId: PINNED_ID,
+        },
+      });
+      return {
+        messageId: "assistant-response",
+        response: {
+          version: 1,
+          blocks: [{ type: "text", content: "OK" }],
+        },
+      };
+    });
+
+    const session = renderHook(() =>
+      useChatSession("user-1", {
+        conversationId: PINNED_ID,
+        storageScope: scope,
+        lockConversation: true,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(session.result.current.isHydrated).toBe(true);
+    });
+
+    await act(async () => {
+      await session.result.current.sendMessage("سلام");
+    });
+
+    await waitFor(() => {
+      expect(session.result.current.messages).toHaveLength(2);
+    });
+
+    expect(
+      loadChatSession({ ownerId: "user-1", scope })?.conversationId,
+    ).toBe(PINNED_ID);
+    expect(loadChatSession({ ownerId: "user-1" })?.conversationId).not.toBe(
+      PINNED_ID,
+    );
+
+    await act(() => {
+      session.result.current.startNewChat();
+    });
+
+    expect(
+      loadChatSession({ ownerId: "user-1", scope })?.conversationId,
+    ).toBe(PINNED_ID);
+    expect(session.result.current.messages).toHaveLength(0);
+  });
 });

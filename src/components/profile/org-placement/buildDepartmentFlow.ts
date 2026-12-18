@@ -3,7 +3,12 @@ import type { OrgPlacementData } from "../orgPlacementTypes";
 import type { OrgFlowNode } from "./orgPlacementFlowTypes";
 
 const Y_STEP = 100;
-const X_STEP = 180;
+const X_STEP = 260;
+
+function siblingOffset(index: number) {
+  const side = index % 2 === 0 ? -1 : 1;
+  return side * (Math.floor(index / 2) + 1);
+}
 
 export function buildDepartmentFlow(
   data: OrgPlacementData,
@@ -60,14 +65,13 @@ export function buildDepartmentFlow(
 
   if (parentId && department.siblingDepartments.length > 0) {
     const siblings = department.siblingDepartments;
-    const width = (siblings.length - 1) * X_STEP;
     siblings.forEach((sib, index) => {
       const id = `sib-${sib.id}`;
       nodes.push({
         id,
         type: "orgCard",
         position: {
-          x: -width / 2 - X_STEP + index * X_STEP,
+          x: siblingOffset(index) * X_STEP,
           y: spineY - Y_STEP,
         },
         data: {

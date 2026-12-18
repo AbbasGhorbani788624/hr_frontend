@@ -14,7 +14,7 @@ accepts `1.0` during the additive rollout. Its complete
 message/block shapes, required and optional fields, status/error rules,
 per-block constraints, limits, streaming events, and compatibility policy are
 documented in
-[AI_RESPONSE_CONTRACT.md](../../../backend/src/modules/ai-studio/AI_RESPONSE_CONTRACT.md).
+[AI_RESPONSE_CONTRACT.md](../../../backend/src/modules/ai-core/AI_RESPONSE_CONTRACT.md).
 The backend and frontend intentionally keep independent runtime schemas and
 share JSON fixtures for conformance tests under `contracts/ai-response/v1/`.
 

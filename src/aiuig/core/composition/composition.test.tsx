@@ -73,7 +73,7 @@ describe("composable renderers", () => {
         ]}
       />
     );
-    expect(screen.getByText("بلوک image قابل نمایش نیست.")).toBeInTheDocument();
+    expect(screen.getByText("URL must use http or https")).toBeInTheDocument();
     expect(screen.getByText("Healthy nested sibling")).toBeInTheDocument();
   });
 

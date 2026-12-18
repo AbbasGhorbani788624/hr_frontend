@@ -87,13 +87,29 @@ export type ChatSessionStorage = Pick<
 >;
 export type ChatSessionStorageOptions = {
   ownerId?: string | null;
+  /** Isolates chat persistence (e.g. per evaluation assignment). */
+  scope?: string | null;
   storage?: ChatSessionStorage;
 };
 
-export function getChatSessionStorageKey(ownerId?: string | null): string {
-  return ownerId
+export function getChatSessionStorageKey(
+  ownerId?: string | null,
+  scope?: string | null,
+): string {
+  const ownerSegment = ownerId
     ? `${CHAT_SESSION_STORAGE_KEY}.${encodeURIComponent(ownerId)}`
     : CHAT_SESSION_STORAGE_KEY;
+  if (!scope) {
+    return ownerSegment;
+  }
+  return `${ownerSegment}.${encodeURIComponent(scope)}`;
+}
+
+function resolveStorageKey({
+  ownerId,
+  scope,
+}: ChatSessionStorageOptions): string {
+  return getChatSessionStorageKey(ownerId, scope);
 }
 
 function getSessionStorage(): ChatSessionStorage | undefined {
@@ -112,13 +128,13 @@ function warnStorageFailure(operation: string) {
 }
 
 export function loadChatSession(
-  { ownerId, storage }: ChatSessionStorageOptions = {}
+  { ownerId, scope, storage }: ChatSessionStorageOptions = {},
 ): ChatSessionSnapshot | null {
   const sessionStore = storage ?? getSessionStorage();
   if (!sessionStore) return null;
 
   try {
-    const stored = sessionStore.getItem(getChatSessionStorageKey(ownerId));
+    const stored = sessionStore.getItem(resolveStorageKey({ ownerId, scope }));
     if (!stored) return null;
 
     const parsed: unknown = JSON.parse(stored);
@@ -136,7 +152,7 @@ export function loadChatSession(
 
 export function saveChatSession(
   snapshot: ChatSessionSnapshot,
-  { ownerId, storage }: ChatSessionStorageOptions = {}
+  { ownerId, scope, storage }: ChatSessionStorageOptions = {},
 ): boolean {
   const sessionStore = storage ?? getSessionStorage();
   if (!sessionStore) return false;
@@ -149,8 +165,8 @@ export function saveChatSession(
 
   try {
     sessionStore.setItem(
-      getChatSessionStorageKey(ownerId),
-      JSON.stringify(parsed.data)
+      resolveStorageKey({ ownerId, scope }),
+      JSON.stringify(parsed.data),
     );
     return true;
   } catch {
@@ -160,13 +176,13 @@ export function saveChatSession(
 }
 
 export function clearChatSession(
-  { ownerId, storage }: ChatSessionStorageOptions = {}
+  { ownerId, scope, storage }: ChatSessionStorageOptions = {},
 ): boolean {
   const sessionStore = storage ?? getSessionStorage();
   if (!sessionStore) return false;
 
   try {
-    sessionStore.removeItem(getChatSessionStorageKey(ownerId));
+    sessionStore.removeItem(resolveStorageKey({ ownerId, scope }));
     return true;
   } catch {
     warnStorageFailure("clear");

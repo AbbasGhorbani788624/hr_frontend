@@ -149,6 +149,11 @@ button:focus {
   outline: none;
 }
 
+button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-primary) 40%, transparent);
+}
+
 button:not(:disabled),
 a[href],
 [role="button"]:not([aria-disabled="true"]),

@@ -1,0 +1,36 @@
+import { NavLink } from "react-router";
+
+const hubTabs = [
+  { to: "/evaluation", label: "دوره‌ها", end: true },
+  { to: "/evaluation/templates", label: "قالب‌های ارزیابی", end: false },
+] as const;
+
+function tabClassName(isActive: boolean) {
+  return `inline-flex h-10 items-center rounded-xl border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+    isActive
+      ? "border-primary bg-primary text-white"
+      : "border-border bg-surface text-text-secondary hover:border-primary/30 hover:text-primary"
+  }`;
+}
+
+export function EvaluationHubNav() {
+  return (
+    <nav
+      className="flex flex-wrap gap-2"
+      role="tablist"
+      aria-label="بخش‌های ارزیابی"
+    >
+      {hubTabs.map((tab) => (
+        <NavLink
+          key={tab.to}
+          to={tab.to}
+          end={tab.end}
+          role="tab"
+          className={({ isActive }) => tabClassName(isActive)}
+        >
+          {tab.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}

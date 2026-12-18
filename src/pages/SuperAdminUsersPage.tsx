@@ -14,11 +14,12 @@ import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../lib/api";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
+import { PaginationControls } from "../components/ui/PaginationControls";
+import { TableActionButton } from "../components/ui/TableActionButton";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionIconButtonClassName,
   tableActionsClassName,
 } from "../components/ui/tableStyles";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
@@ -143,30 +144,12 @@ function PageControls({
   if (!pagination || pagination.totalPages <= 1) return null;
 
   return (
-    <div className="mt-3 flex items-center justify-between gap-3 text-sm text-text-secondary">
-      <span>
-        صفحه {toFarsiNumber(pagination.page)} از{" "}
-        {toFarsiNumber(pagination.totalPages)}
-      </span>
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          onClick={() => onPageChange(pagination.page - 1)}
-          disabled={!pagination.hasPreviousPage}
-          className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40"
-        >
-          قبلی
-        </Button>
-        <Button
-          type="button"
-          onClick={() => onPageChange(pagination.page + 1)}
-          disabled={!pagination.hasNextPage}
-          className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40"
-        >
-          بعدی
-        </Button>
-      </div>
-    </div>
+    <PaginationControls
+      page={pagination.page}
+      totalPages={pagination.totalPages}
+      onPageChange={onPageChange}
+      className="mt-3"
+    />
   );
 }
 
@@ -211,7 +194,7 @@ export function SuperAdminUsersPage() {
   >(null);
   const [companyOptionsPage, setCompanyOptionsPage] = useState(1);
   const [sortBy, setSortBy] = useState("createdAt");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -507,36 +490,14 @@ export function SuperAdminUsersPage() {
               </option>
             ))}
           </Select>
-          {companyOptionsTotalPages > 1 && (
-            <div className="flex items-center justify-between text-xs text-text-secondary">
-              <Button
-                type="button"
-                onClick={() =>
-                  setCompanyOptionsPage((current) => Math.max(current - 1, 1))
-                }
-                disabled={!companyOptionsPagination?.hasPreviousPage}
-                className="disabled:opacity-40"
-              >
-                قبلی
-              </Button>
-              <span>
-                {toFarsiNumber(companyOptionsPagination?.page ?? 1)} /{" "}
-                {toFarsiNumber(companyOptionsTotalPages)}
-              </span>
-              <Button
-                type="button"
-                onClick={() =>
-                  setCompanyOptionsPage((current) =>
-                    Math.min(current + 1, companyOptionsTotalPages),
-                  )
-                }
-                disabled={!companyOptionsPagination?.hasNextPage}
-                className="disabled:opacity-40"
-              >
-                بعدی
-              </Button>
-            </div>
-          )}
+          {companyOptionsTotalPages > 1 ? (
+            <PaginationControls
+              page={companyOptionsPagination?.page ?? companyOptionsPage}
+              totalPages={companyOptionsTotalPages}
+              onPageChange={setCompanyOptionsPage}
+              disabled={companiesQuery.isFetching}
+            />
+          ) : null}
         </div>
         <Select
           value={role}
@@ -681,15 +642,11 @@ export function SuperAdminUsersPage() {
                     </td>
                     <td className={dataTableBodyCellClassName}>
                       <div className={tableActionsClassName}>
-                        <Button
-                          type="button"
+                        <TableActionButton
+                          icon={Eye}
+                          label="مشاهدهٔ جزئیات کاربر"
                           onClick={() => setSelectedUserId(user.id)}
-                          aria-label={`جزئیات ${user.username}`}
-                          title="مشاهده جزئیات"
-                          className={rowActionIconButtonClassName}
-                        >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </Button>
+                        />
                       </div>
                     </td>
                   </tr>
@@ -806,34 +763,13 @@ export function SuperAdminUsersPage() {
                 ))}
             </Select>
             {companyOptionsTotalPages > 1 && (
-              <div className="mt-2 flex items-center justify-between text-xs text-text-secondary">
-                <Button
-                  type="button"
-                  onClick={() =>
-                    setCompanyOptionsPage((current) => Math.max(current - 1, 1))
-                  }
-                  disabled={!companyOptionsPagination?.hasPreviousPage}
-                  className="disabled:opacity-40"
-                >
-                  قبلی
-                </Button>
-                <span>
-                  صفحه {toFarsiNumber(companyOptionsPagination?.page ?? 1)} از{" "}
-                  {toFarsiNumber(companyOptionsTotalPages)}
-                </span>
-                <Button
-                  type="button"
-                  onClick={() =>
-                    setCompanyOptionsPage((current) =>
-                      Math.min(current + 1, companyOptionsTotalPages),
-                    )
-                  }
-                  disabled={!companyOptionsPagination?.hasNextPage}
-                  className="disabled:opacity-40"
-                >
-                  بعدی
-                </Button>
-              </div>
+              <PaginationControls
+                page={companyOptionsPagination?.page ?? companyOptionsPage}
+                totalPages={companyOptionsTotalPages}
+                onPageChange={setCompanyOptionsPage}
+                disabled={companiesQuery.isFetching}
+                className="mt-2"
+              />
             )}
           </label>
           {form.companyId && (

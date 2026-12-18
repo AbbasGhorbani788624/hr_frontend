@@ -3,8 +3,6 @@ import { Select } from "../components/ui/Select";
 import { useState, type FormEvent } from "react";
 import {
   Building2,
-  ChevronLeft,
-  ChevronRight,
   Eye,
   LoaderCircle,
   Pencil,
@@ -19,13 +17,13 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../lib/api";
 import { Button } from "../components/ui/Button";
+import { PaginationControls } from "../components/ui/PaginationControls";
+import { TableActionButton } from "../components/ui/TableActionButton";
+import { TableActionLink } from "../components/ui/TableActionLink";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionIconButtonClassName,
-  rowActionIconButtonDangerClassName,
-  rowActionIconButtonSuccessClassName,
   tableActionsClassName,
 } from "../components/ui/tableStyles";
 import { Input } from "../components/ui/Input";
@@ -981,71 +979,49 @@ export function SuperAdminCompaniesPage() {
                       </td>
                       <td className={dataTableBodyCellClassName}>
                         <div className={tableActionsClassName}>
-                          <Link
+                          <TableActionLink
                             to={`/admin/companies/${encodeURIComponent(company.id)}`}
-                            className={`${rowActionIconButtonClassName} inline-flex items-center justify-center`}
-                            aria-label={`جزئیات ${company.name}`}
-                            title="مشاهده جزئیات"
-                          >
-                            <Eye className="size-4" aria-hidden="true" />
-                          </Link>
-                          <Button
-                            type="button"
+                            icon={Eye}
+                            label="جزئیات شرکت"
+                          />
+                          <TableActionButton
+                            icon={Pencil}
+                            label="ویرایش شرکت"
+                            tone="primary"
                             onClick={() => openEditCompany(company)}
-                            className={rowActionIconButtonClassName}
-                            aria-label={`ویرایش ${company.name}`}
-                            title="ویرایش شرکت"
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </Button>
-                          <Button
-                            type="button"
+                          />
+                          <TableActionButton
+                            icon={Users}
+                            label="کاربران شرکت"
                             onClick={() => openCompanyUsers(company)}
-                            className={rowActionIconButtonClassName}
-                            aria-label={`کاربران ${company.name}`}
-                            title="کاربران شرکت"
-                          >
-                            <Users className="size-4" aria-hidden="true" />
-                          </Button>
-                          <Button
-                            type="button"
+                          />
+                          <TableActionButton
+                            icon={UserPlus}
+                            label="ساخت کاربر"
+                            tone="primary"
                             onClick={() => openCreateUser(company)}
                             disabled={!company.isActive || isChangingStatus}
-                            className={rowActionIconButtonClassName}
-                            aria-label={`ساخت کاربر برای ${company.name}`}
-                            title="ساخت کاربر"
-                          >
-                            <UserPlus className="size-4" aria-hidden="true" />
-                          </Button>
+                          />
                           {company.isActive ? (
-                            <Button
-                              type="button"
+                            <TableActionButton
+                              icon={Power}
+                              label="غیرفعال‌سازی شرکت"
+                              tone="warning"
                               onClick={() => {
                                 setSelectedCompany(company);
                                 setFormError("");
                                 setModalMode("deactivate-company");
                               }}
                               disabled={isChangingStatus}
-                              className={rowActionIconButtonDangerClassName}
-                              aria-label={`غیرفعال‌سازی ${company.name}`}
-                              title="غیرفعال‌سازی شرکت"
-                            >
-                              <Power className="size-4" aria-hidden="true" />
-                            </Button>
+                            />
                           ) : (
-                            <Button
-                              type="button"
+                            <TableActionButton
+                              icon={RotateCcw}
+                              label="فعال‌سازی شرکت"
+                              tone="success"
                               onClick={() => void reactivateCompany(company)}
                               disabled={isChangingStatus}
-                              className={rowActionIconButtonSuccessClassName}
-                              aria-label={`فعال‌سازی ${company.name}`}
-                              title="فعال‌سازی شرکت"
-                            >
-                              <RotateCcw
-                                className="size-4"
-                                aria-hidden="true"
-                              />
-                            </Button>
+                            />
                           )}
                         </div>
                       </td>
@@ -1060,26 +1036,12 @@ export function SuperAdminCompaniesPage() {
                 {toFarsiNumber(pagination?.page ?? page)} از{" "}
                 {toFarsiNumber(totalPages)}
               </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  onClick={() => setPage((current) => Math.max(current - 1, 1))}
-                  disabled={!pagination?.hasPreviousPage}
-                  className="inline-flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-text-primary hover:bg-background disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronRight className="size-4" aria-hidden="true" />
-                  قبلی
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => setPage((current) => current + 1)}
-                  disabled={!pagination?.hasNextPage}
-                  className="inline-flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-text-primary hover:bg-background disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  بعدی
-                  <ChevronLeft className="size-4" aria-hidden="true" />
-                </Button>
-              </div>
+              <PaginationControls
+                page={pagination?.page ?? page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                disabled={companiesQuery.isFetching}
+              />
             </div>
           </>
         ) : (
@@ -1269,16 +1231,13 @@ export function SuperAdminCompaniesPage() {
                         </td>
                         <td className={dataTableBodyCellClassName}>
                           <div className={tableActionsClassName}>
-                            <Button
-                              type="button"
+                            <TableActionButton
+                              icon={Pencil}
+                              label="ویرایش کاربر"
+                              tone="primary"
                               onClick={() => openEditCompanyUser(row)}
                               disabled={!row.user}
-                              className={rowActionIconButtonClassName}
-                              aria-label="ویرایش کاربر"
-                              title="ویرایش کاربر"
-                            >
-                              <Pencil className="size-4" aria-hidden="true" />
-                            </Button>
+                            />
                           </div>
                         </td>
                       </tr>

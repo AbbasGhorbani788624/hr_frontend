@@ -3,23 +3,22 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  ChevronLeft,
-  ChevronRight,
   ListChecks,
   LoaderCircle,
   Pencil,
   Plus,
+  Power,
   Trash2,
 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { CompetencyRequirementsPanel } from "../competency-requirements/CompetencyRequirementsPanel";
 import { Button } from "../ui/Button";
+import { PaginationControls } from "../ui/PaginationControls";
+import { TableActionButton } from "../ui/TableActionButton";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionButtonClassName,
-  rowActionButtonDangerClassName,
   tableActionsClassName,
 } from "../ui/tableStyles";
 import { Modal } from "../ui/Modal";
@@ -474,8 +473,10 @@ export function PositionsManagementSection({
                   <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
                     <div className={tableActionsClassName}>
                     {showLegacyCompetencyTools ? (
-                      <Button
-                        type="button"
+                      <TableActionButton
+                        icon={ListChecks}
+                        label="شایستگی‌های پست"
+                        tone="primary"
                         aria-expanded={competencyPositionId === position.id}
                         aria-controls={`position-competencies-${position.id}`}
                         onClick={() => {
@@ -484,55 +485,40 @@ export function PositionsManagementSection({
                           );
                           setOperationError("");
                         }}
-                        className={rowActionButtonClassName}
-                      >
-                        <ListChecks className="size-4" aria-hidden="true" />
-                        شایستگی‌ها (قدیمی)
-                      </Button>
+                      />
                     ) : null}
-                    <Button
-                      type="button"
+                    <TableActionButton
+                      icon={Pencil}
+                      label="ویرایش پست سازمانی"
+                      tone="primary"
                       onClick={() => {
                         setOperationError("");
                         setActivePosition(position);
                       }}
-                      className={rowActionButtonClassName}
-                    >
-                      <Pencil className="size-4" aria-hidden="true" />
-                      ویرایش
-                    </Button>
+                    />
                     {position.status === "ACTIVE" ? (
-                      <Button
-                        type="button"
+                      <TableActionButton
+                        icon={Power}
+                        label="غیرفعال‌سازی پست سازمانی"
+                        tone="warning"
                         disabled={deactivatingId === position.id}
                         onClick={() => {
                           setOperationError("");
                           setPositionToDeactivate(position);
                         }}
-                        className={rowActionButtonClassName}
-                      >
-                        غیرفعال
-                      </Button>
+                      />
                     ) : null}
-                    <Button
-                      type="button"
+                    <TableActionButton
+                      icon={deletingId === position.id ? LoaderCircle : Trash2}
+                      label="حذف دائمی پست سازمانی"
+                      tone="danger"
                       disabled={deletingId === position.id}
                       onClick={() => {
                         setOperationError("");
                         setPositionToDelete(position);
                       }}
-                      className={rowActionButtonDangerClassName}
-                    >
-                      {deletingId === position.id ? (
-                        <LoaderCircle
-                          className="size-4 animate-spin"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      )}
-                      حذف دائمی
-                    </Button>
+                      className={deletingId === position.id ? "[&_svg]:animate-spin" : ""}
+                    />
                     </div>
                   </td>
                 </tr>
@@ -567,32 +553,15 @@ export function PositionsManagementSection({
               {toFarsiNumber(pagination?.page ?? page)} از{" "}
               {toFarsiNumber(currentPageCount)}
             </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                disabled={!pagination?.hasPreviousPage || isLoading}
-                onClick={() => {
-                  setPage((current) => Math.max(current - 1, 1));
-                  setIsLoading(true);
-                }}
-                className="flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-sm text-text-secondary hover:bg-background disabled:opacity-40"
-              >
-                <ChevronRight className="size-4" aria-hidden="true" />
-                قبلی
-              </Button>
-              <Button
-                type="button"
-                disabled={!pagination?.hasNextPage || isLoading}
-                onClick={() => {
-                  setPage((current) => current + 1);
-                  setIsLoading(true);
-                }}
-                className="flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-sm text-text-secondary hover:bg-background disabled:opacity-40"
-              >
-                بعدی
-                <ChevronLeft className="size-4" aria-hidden="true" />
-              </Button>
-            </div>
+            <PaginationControls
+              page={pagination?.page ?? page}
+              totalPages={currentPageCount}
+              disabled={isLoading}
+              onPageChange={(nextPage) => {
+                setPage(nextPage);
+                setIsLoading(true);
+              }}
+            />
           </div>
         </>
       )}

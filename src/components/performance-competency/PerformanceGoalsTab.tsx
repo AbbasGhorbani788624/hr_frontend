@@ -5,7 +5,6 @@ import { ExpectationsOwnerReadyGate } from "./ExpectationsOwnerReadyGate";
 import { GoalModeBanner } from "./GoalModeBanner";
 import { GoalDetailDrawer } from "./GoalDetailDrawer";
 import { PerformanceGoalFormModal } from "./PerformanceGoalFormModal";
-import { ExpectationsOwnerPanel } from "./ExpectationsOwnerPanel";
 import { PerformanceGoalsGoalsList } from "./PerformanceGoalsGoalsList";
 import type { GoalDefinition, OrgScope } from "./types";
 import { useGoalsListProfile } from "./useGoalsListProfile";
@@ -17,8 +16,6 @@ type PerformanceGoalsTabProps = {
   companyName: string;
   scope: OrgScope;
   entityId: string;
-  onScopeChange: (scope: OrgScope) => void;
-  onEntityChange: (entityId: string) => void;
 };
 
 export function PerformanceGoalsTab({
@@ -26,8 +23,6 @@ export function PerformanceGoalsTab({
   companyName,
   scope,
   entityId,
-  onScopeChange,
-  onEntityChange,
 }: PerformanceGoalsTabProps) {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState("");
@@ -111,27 +106,6 @@ export function PerformanceGoalsTab({
 
   return (
     <div className="space-y-5">
-      <section
-        className="rounded-2xl border border-border bg-surface p-4 sm:p-5"
-        aria-labelledby="goals-owner-step-title"
-      >
-        <p
-          id="goals-owner-step-title"
-          className="mb-3 text-xs font-semibold uppercase tracking-wide text-primary"
-        >
-          گام ۱ · انتخاب مالک هدف
-        </p>
-        <ExpectationsOwnerPanel
-          companyId={companyId}
-          companyName={companyName}
-          panelMode="goals"
-          scope={scope}
-          entityId={entityId}
-          onScopeChange={onScopeChange}
-          onEntityChange={onEntityChange}
-        />
-      </section>
-
       {!ownerReady ? (
         <ExpectationsOwnerReadyGate scope={scope} panelMode="goals" />
       ) : null}
@@ -171,7 +145,7 @@ export function PerformanceGoalsTab({
             }}
             onCreateGoal={openCreateGoal}
             listTitle={
-              isAiOnlyOwner ? "گام ۴ · اهداف ذخیره‌شده" : "گام ۲ · اهداف تعریف‌شده"
+              isAiOnlyOwner ? "گام ۳ · اهداف ذخیره‌شده" : "گام ۲ · اهداف تعریف‌شده"
             }
             emptyStateHint={
               isAiOnlyOwner

@@ -177,7 +177,7 @@ export function useSetupProgress(companyId: string) {
           order: 6,
           title: "کارمند و واحد سازمانی",
           description: "کارمند با انتساب پست و واحد سازمانی (workDepartment).",
-          to: "/employees",
+          to: "/people",
           done: employeeWithWorkDepartment,
         },
       ];

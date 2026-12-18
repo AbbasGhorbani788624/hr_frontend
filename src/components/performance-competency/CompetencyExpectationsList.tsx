@@ -2,12 +2,11 @@ import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 import { LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "../ui/Button";
+import { TableActionButton } from "../ui/TableActionButton";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionIconButtonClassName,
-  rowActionIconButtonDangerClassName,
 } from "../ui/tableStyles";
 import {
   adminExpectationStatusFilterOptions,
@@ -198,25 +197,19 @@ export function CompetencyExpectationsList({
                     </td>
                     {canManageRows ? (
                       <td className={dataTableBodyCellClassName}>
-                        <span className="inline-flex gap-1">
-                          <Button
-                            type="button"
-                            className={rowActionIconButtonClassName}
-                            aria-label="ویرایش"
-                            title="ویرایش"
+                        <span className="table-actions inline-flex gap-1">
+                          <TableActionButton
+                            icon={Pencil}
+                            label="ویرایش شایستگی"
+                            tone="primary"
                             onClick={() => onEdit(row.line.competencyId)}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            className={rowActionIconButtonDangerClassName}
-                            aria-label="حذف"
-                            title="حذف"
+                          />
+                          <TableActionButton
+                            icon={Trash2}
+                            label="حذف شایستگی"
+                            tone="danger"
                             onClick={() => onRemove(row.line.competencyId)}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
+                          />
                         </span>
                       </td>
                     ) : null}

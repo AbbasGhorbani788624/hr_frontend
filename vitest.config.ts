@@ -12,6 +12,7 @@ export default mergeConfig(
         "src/aiuig/**/*.test.{ts,tsx}",
         "src/pages/**/*.test.{ts,tsx}",
         "src/rbac/**/*.test.{ts,tsx}",
+        "src/evaluation/**/*.test.{ts,tsx}",
       ],
       exclude: ["src/aiuig/lib/server/**"],
     },

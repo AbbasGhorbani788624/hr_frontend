@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
-import { rowActionButtonDangerClassName } from "../ui/tableStyles";
+import { TableActionButton } from "../ui/TableActionButton";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import {
   requirementImportance,
@@ -156,15 +156,13 @@ export function CompetencyRequirementRow({
             </p>
           )}
         </div>
-        <Button
-          type="button"
+        <TableActionButton
+          icon={Trash2}
+          label="حذف شایستگی از مجموعه"
+          tone="danger"
           disabled={disabled}
           onClick={() => onRemove(row.rowId)}
-          className={`${rowActionButtonDangerClassName} h-8 shrink-0 disabled:cursor-not-allowed`}
-        >
-          <Trash2 className="size-4" aria-hidden="true" />
-          حذف از مجموعه
-        </Button>
+        />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

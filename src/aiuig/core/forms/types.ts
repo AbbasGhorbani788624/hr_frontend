@@ -16,4 +16,5 @@ export type FormSubmissionHandler = (
 export type FormHostContext = {
   onFormSubmit?: FormSubmissionHandler;
   isChatBusy?: boolean;
+  readOnly?: boolean;
 };

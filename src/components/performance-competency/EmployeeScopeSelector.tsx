@@ -2,11 +2,12 @@ import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, LoaderCircle, Search, X } from "lucide-react";
+import { Check, LoaderCircle, Search, X } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
 import { fetchAllActiveDepartments } from "../../lib/orgCatalogFetch";
 import { Button } from "../ui/Button";
+import { PaginationControls } from "../ui/PaginationControls";
 
 const EMPLOYEE_PAGE_SIZE = 100;
 const MAX_EMPLOYEE_PAGES = 50;
@@ -335,30 +336,13 @@ export function EmployeeScopeSelector({
       </ul>
 
       {currentPage && currentPage.totalPages > 1 ? (
-        <nav className="flex items-center justify-between gap-3" aria-label="صفحه‌بندی کارمندان">
-          <Button
-            type="button"
-            onClick={() => setPage((value) => Math.max(1, value - 1))}
-            disabled={!currentPage.hasPreviousPage}
-            className="h-9 rounded-lg border border-border bg-background px-3 text-xs disabled:opacity-50"
-          >
-            <ChevronRight className="size-4" aria-hidden="true" />
-            قبلی
-          </Button>
-          <span className="text-xs text-text-secondary">
-            صفحه {currentPage.page} از {currentPage.totalPages} ·{" "}
-            {currentPage.total} نتیجه
-          </span>
-          <Button
-            type="button"
-            onClick={() => setPage((value) => value + 1)}
-            disabled={!currentPage.hasNextPage}
-            className="h-9 rounded-lg border border-border bg-background px-3 text-xs disabled:opacity-50"
-          >
-            بعدی
-            <ChevronLeft className="size-4" aria-hidden="true" />
-          </Button>
-        </nav>
+        <PaginationControls
+          page={currentPage.page}
+          totalPages={currentPage.totalPages}
+          summary={`${currentPage.total} نتیجه`}
+          onPageChange={setPage}
+          disabled={employeeQuery.isFetching}
+        />
       ) : null}
 
       {selectedEmployees.length ? (

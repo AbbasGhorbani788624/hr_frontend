@@ -2,22 +2,21 @@ import { Select } from "../ui/Select";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
-  ChevronLeft,
-  ChevronRight,
   Eye,
   LoaderCircle,
   Pencil,
   Plus,
+  Power,
   Trash2,
 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
+import { PaginationControls } from "../ui/PaginationControls";
+import { TableActionButton } from "../ui/TableActionButton";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionButtonClassName,
-  rowActionButtonDangerClassName,
   tableActionsClassName,
 } from "../ui/tableStyles";
 import { Modal } from "../ui/Modal";
@@ -416,58 +415,44 @@ export function JobsManagementSection({
                     >
                       <div className={tableActionsClassName}>
                         {onOpenJobDetail ? (
-                          <Button
-                            type="button"
+                          <TableActionButton
+                            icon={Eye}
+                            label="جزئیات شغل"
                             onClick={() => onOpenJobDetail(job.id)}
-                            className={rowActionButtonClassName}
-                          >
-                            <Eye className="size-4" aria-hidden="true" />
-                            جزئیات
-                          </Button>
+                          />
                         ) : null}
-                        <Button
-                          type="button"
+                        <TableActionButton
+                          icon={Pencil}
+                          label="ویرایش شغل"
+                          tone="primary"
                           onClick={() => {
                             setOperationError("");
                             setActiveJob(job);
                           }}
-                          className={rowActionButtonClassName}
-                        >
-                          <Pencil className="size-4" aria-hidden="true" />
-                          ویرایش
-                        </Button>
+                        />
                         {job.status === "ACTIVE" ? (
-                          <Button
-                            type="button"
+                          <TableActionButton
+                            icon={Power}
+                            label="غیرفعال‌سازی شغل"
+                            tone="warning"
                             disabled={deactivatingId === job.id}
                             onClick={() => {
                               setOperationError("");
                               setJobToDeactivate(job);
                             }}
-                            className={rowActionButtonClassName}
-                          >
-                            غیرفعال
-                          </Button>
+                          />
                         ) : null}
-                        <Button
-                          type="button"
+                        <TableActionButton
+                          icon={deletingId === job.id ? LoaderCircle : Trash2}
+                          label="حذف دائمی شغل"
+                          tone="danger"
                           disabled={deletingId === job.id}
                           onClick={() => {
                             setOperationError("");
                             setJobToDelete(job);
                           }}
-                          className={rowActionButtonDangerClassName}
-                        >
-                          {deletingId === job.id ? (
-                            <LoaderCircle
-                              className="size-4 animate-spin"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Trash2 className="size-4" aria-hidden="true" />
-                          )}
-                          حذف دائمی
-                        </Button>
+                          className={deletingId === job.id ? "[&_svg]:animate-spin" : ""}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -482,32 +467,15 @@ export function JobsManagementSection({
               {toFarsiNumber(pagination?.page ?? page)} از{" "}
               {toFarsiNumber(currentPageCount)}
             </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                disabled={!pagination?.hasPreviousPage || isLoading}
-                onClick={() => {
-                  setPage((current) => Math.max(current - 1, 1));
-                  setIsLoading(true);
-                }}
-                className="flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-sm text-text-secondary hover:bg-background disabled:opacity-40"
-              >
-                <ChevronRight className="size-4" aria-hidden="true" />
-                قبلی
-              </Button>
-              <Button
-                type="button"
-                disabled={!pagination?.hasNextPage || isLoading}
-                onClick={() => {
-                  setPage((current) => current + 1);
-                  setIsLoading(true);
-                }}
-                className="flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-sm text-text-secondary hover:bg-background disabled:opacity-40"
-              >
-                بعدی
-                <ChevronLeft className="size-4" aria-hidden="true" />
-              </Button>
-            </div>
+            <PaginationControls
+              page={pagination?.page ?? page}
+              totalPages={currentPageCount}
+              disabled={isLoading}
+              onPageChange={(nextPage) => {
+                setPage(nextPage);
+                setIsLoading(true);
+              }}
+            />
           </div>
         </>
       )}

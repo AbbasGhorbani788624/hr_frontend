@@ -8,20 +8,60 @@ import { ChatHeader } from "@/layout/ChatHeader";
 import { ChatInput } from "@/layout/ChatInput";
 import { ChatSidebar } from "@/layout/ChatSidebar";
 import { ChatConversation } from "@/chat/ChatConversation";
-import { useChatSession } from "@/chat/use-chat-session";
+import {
+  useChatSession,
+  type UseChatSessionOptions,
+} from "@/chat/use-chat-session";
 import type { FormSubmission } from "../core/forms/types";
 
-export function ChatApp() {
+export type ChatAppProps = {
+  title?: string;
+  conversationId?: string | null;
+  storageScope?: string | null;
+  lockConversation?: boolean;
+  hideSidebarNewChat?: boolean;
+};
+
+export function ChatApp(props: ChatAppProps = {}) {
   const { user } = useAuth();
+  const sessionKey = [
+    user?.id ?? "anonymous",
+    props.storageScope ?? "",
+    props.conversationId ?? "",
+  ].join(":");
   return (
     <ChatAppSession
-      key={user?.id ?? "anonymous"}
+      key={sessionKey}
       ownerId={user?.id ?? null}
+      title={props.title}
+      conversationId={props.conversationId}
+      storageScope={props.storageScope}
+      lockConversation={props.lockConversation}
+      hideSidebarNewChat={props.hideSidebarNewChat}
     />
   );
 }
 
-function ChatAppSession({ ownerId }: { ownerId: string | null }) {
+function ChatAppSession({
+  ownerId,
+  title = "گفت‌وگو با هوش مصنوعی",
+  conversationId,
+  storageScope,
+  lockConversation,
+  hideSidebarNewChat = false,
+}: {
+  ownerId: string | null;
+  title?: string;
+  conversationId?: string | null;
+  storageScope?: string | null;
+  lockConversation?: boolean;
+  hideSidebarNewChat?: boolean;
+}) {
+  const chatSessionOptions: UseChatSessionOptions = {
+    conversationId,
+    storageScope,
+    lockConversation,
+  };
   const [input, setInput] = useState("");
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">(() =>
@@ -38,7 +78,7 @@ function ChatAppSession({ ownerId }: { ownerId: string | null }) {
     retryAssistant,
     sendMessage,
     startNewChat,
-  } = useChatSession(ownerId);
+  } = useChatSession(ownerId, chatSessionOptions);
   const mockMode = isMockChatMode();
 
   useEffect(() => {
@@ -88,14 +128,16 @@ function ChatAppSession({ ownerId }: { ownerId: string | null }) {
       className={`ai-studio relative flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden bg-background text-foreground${theme === "dark" ? " dark" : ""}`}
       dir="rtl"
     >
-      <ChatHeader title="گفت‌وگو با هوش مصنوعی" mockMode={mockMode} />
+      <ChatHeader title={title} mockMode={mockMode} />
       <div className="relative flex min-h-0 min-w-0 flex-1">
-        <ChatSidebar
-          expanded={sidebarExpanded}
-          onToggleExpanded={() => setSidebarExpanded((open) => !open)}
-          onClose={() => setSidebarExpanded(false)}
-          onNewChat={handleSidebarNewChat}
-        />
+        {!hideSidebarNewChat ? (
+          <ChatSidebar
+            expanded={sidebarExpanded}
+            onToggleExpanded={() => setSidebarExpanded((open) => !open)}
+            onClose={() => setSidebarExpanded(false)}
+            onNewChat={handleSidebarNewChat}
+          />
+        ) : null}
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <ChatConversation
             messages={messages}

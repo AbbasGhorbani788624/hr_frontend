@@ -6,12 +6,13 @@ import { useQuery } from "@tanstack/react-query";
 import { api, getApiErrorMessage } from "../lib/api";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
+import { PaginationControls } from "../components/ui/PaginationControls";
+import { TableActionButton } from "../components/ui/TableActionButton";
 import { PersianDatePicker } from "../components/ui/PersianDatePicker";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
-  rowActionIconButtonClassName,
   tableActionsClassName,
 } from "../components/ui/tableStyles";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
@@ -150,30 +151,12 @@ function PageControls({
   if (!pagination || pagination.totalPages <= 1) return null;
 
   return (
-    <div className="mt-3 flex items-center justify-between gap-3 text-sm text-text-secondary">
-      <span>
-        صفحه {toFarsiNumber(pagination.page)} از{" "}
-        {toFarsiNumber(pagination.totalPages)}
-      </span>
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          onClick={() => onPageChange(pagination.page - 1)}
-          disabled={!pagination.hasPreviousPage}
-          className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40"
-        >
-          قبلی
-        </Button>
-        <Button
-          type="button"
-          onClick={() => onPageChange(pagination.page + 1)}
-          disabled={!pagination.hasNextPage}
-          className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40"
-        >
-          بعدی
-        </Button>
-      </div>
-    </div>
+    <PaginationControls
+      page={pagination.page}
+      totalPages={pagination.totalPages}
+      onPageChange={onPageChange}
+      className="mt-3"
+    />
   );
 }
 
@@ -394,15 +377,11 @@ export function SuperAdminAuditLogsPage() {
                     </td>
                     <td className={dataTableBodyCellClassName}>
                       <div className={tableActionsClassName}>
-                        <Button
-                          type="button"
+                        <TableActionButton
+                          icon={Eye}
+                          label="مشاهدهٔ جزئیات رویداد"
                           onClick={() => setSelectedEventId(event.id)}
-                          aria-label={`جزئیات رویداد ${event.id}`}
-                          title="مشاهده جزئیات"
-                          className={rowActionIconButtonClassName}
-                        >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </Button>
+                        />
                       </div>
                     </td>
                   </tr>

@@ -1,7 +1,7 @@
 import { Textarea } from "../ui/Textarea";
 import { Select } from "../ui/Select";
 import { useCallback, useEffect, useState } from "react";
-import { LoaderCircle, Pencil, Plus } from "lucide-react";
+import { LoaderCircle, Pencil, Plus, Power, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
 import {
@@ -16,7 +16,9 @@ import {
   dataTableBodyCellClassName,
   dataTableClassName,
   dataTableHeadCellClassName,
+  tableActionsClassName,
 } from "../ui/tableStyles";
+import { TableActionButton } from "../ui/TableActionButton";
 
 const pathTypeLabels: Record<JobCareerPathType, string> = {
   VERTICAL: "عمودی",
@@ -238,32 +240,28 @@ export function JobCareerPathsSection() {
                   <td className={dataTableBodyCellClassName}>
                     {row.status === "ACTIVE" ? "فعال" : "غیرفعال"}
                   </td>
-                  <td className={dataTableBodyCellClassName}>
-                    <div className="flex flex-wrap gap-1">
-                      <Button
-                        type="button"
+                  <td className={`${dataTableBodyCellClassName} table-actions-cell`}>
+                    <div className={tableActionsClassName}>
+                      <TableActionButton
+                        icon={Pencil}
+                        label="ویرایش مسیر شغلی"
+                        tone="primary"
                         onClick={() => openEdit(row)}
-                        className="h-8 gap-1 rounded-lg border border-border px-2 text-xs"
-                      >
-                        <Pencil className="size-3.5" />
-                        ویرایش
-                      </Button>
+                      />
                       {row.status === "ACTIVE" ? (
-                        <Button
-                          type="button"
+                        <TableActionButton
+                          icon={Power}
+                          label="غیرفعال‌سازی مسیر شغلی"
+                          tone="warning"
                           onClick={() => void deactivate(row)}
-                          className="h-8 rounded-lg border border-border px-2 text-xs"
-                        >
-                          غیرفعال
-                        </Button>
+                        />
                       ) : (
-                        <Button
-                          type="button"
+                        <TableActionButton
+                          icon={RotateCcw}
+                          label="فعال‌سازی مجدد مسیر شغلی"
+                          tone="success"
                           onClick={() => void reactivate(row)}
-                          className="h-8 rounded-lg border border-border px-2 text-xs"
-                        >
-                          فعال‌سازی
-                        </Button>
+                        />
                       )}
                     </div>
                   </td>

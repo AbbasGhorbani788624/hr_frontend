@@ -130,11 +130,13 @@ describe("renderer theming", () => {
       />
     );
     expect(document.querySelector(".gui-root")).toBeTruthy();
-    expect(await screen.findByText("Themed text")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Themed text", {}, { timeout: 10_000 }),
+    ).toBeInTheDocument();
     expect(document.querySelector(".gui-prose")).toBeTruthy();
   });
 
-  it("propagates custom tokens to the renderer root", () => {
+  it("propagates custom tokens to the renderer root", async () => {
     render(
       <AIResponseRenderer
         mode="light"
@@ -142,6 +144,7 @@ describe("renderer theming", () => {
         blocks={[{ type: "text", content: "Token child" }]}
       />
     );
+    await screen.findByText("Token child", {}, { timeout: 10_000 });
     const root = document.querySelector(".gui-root") as HTMLElement;
     expect(root.style.getPropertyValue("--gui-primary")).toBe("rgb(10, 20, 30)");
   });

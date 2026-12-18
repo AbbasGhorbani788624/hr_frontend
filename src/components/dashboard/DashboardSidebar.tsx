@@ -1,155 +1,12 @@
-import {
-  LogOut,
-  Menu,
-  UserRound,
-  UserPlus,
-  Tags,
-  GitBranch,
-  Building2,
-  LayoutDashboard,
-  Target,
-  Sparkles,
-  ClipboardList,
-  ShieldCheck,
-} from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 import { useState, type SyntheticEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../auth/auth-context";
-import { hasEmployeeProfile } from "../../auth/authEmployee";
+import { isNavPathActive } from "../../navigation/isNavPathActive";
+import { useNavigationItems } from "../../navigation/useNavigationItems";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
-import { SidebarItem, type SidebarItemData } from "./SidebarItem";
-
-const myProfileNavItem: SidebarItemData = {
-  id: "profile",
-  label: "پروفایل من",
-  icon: UserRound,
-  to: "/profile",
-};
-
-const aiStudioNavItem: SidebarItemData = {
-  id: "ai-studio",
-  label: "AI Studio",
-  icon: Sparkles,
-  to: "/ai-studio",
-};
-
-const evaluationParticipationNavItem: SidebarItemData = {
-  id: "evaluation-participation",
-  label: "کارتابل ارزیابی",
-  icon: ClipboardList,
-  to: "/evaluation/participation",
-};
-
-const companyAdminManagementItems: SidebarItemData[] = [
-  {
-    id: "structure",
-    label: "ساختار سازمانی",
-    icon: GitBranch,
-    to: "/structure",
-    requiredRoles: ["COMPANY_ADMIN"],
-  },
-  {
-    id: "expectations",
-    label: "عملکرد و شایستگی",
-    icon: Target,
-    to: "/expectations",
-    requiredRoles: ["COMPANY_ADMIN"],
-  },
-  {
-    id: "evaluation",
-    label: "ارزیابی ۳۶۰°",
-    icon: ClipboardList,
-    to: "/evaluation",
-    requiredRoles: ["COMPANY_ADMIN"],
-  },
-  {
-    id: "evaluation-templates",
-    label: "قالب‌های ارزیابی",
-    icon: ClipboardList,
-    to: "/evaluation/templates",
-    requiredRoles: ["COMPANY_ADMIN"],
-  },
-  {
-    id: "employees",
-    label: "کارکنان",
-    icon: UserPlus,
-    to: "/employees",
-    requiredRoles: ["COMPANY_ADMIN"],
-  },
-  {
-    id: "competencies",
-    label: "بانک شایستگی",
-    icon: Tags,
-    to: "/competencies",
-    requiredRoles: ["COMPANY_ADMIN"],
-  },
-  {
-    id: "custom-roles",
-    label: "نقش‌ها و مجوزها",
-    icon: ShieldCheck,
-    to: "/settings/custom-roles",
-    requiredRoles: ["COMPANY_ADMIN"],
-  },
-];
-
-const employeeItems: SidebarItemData[] = [
-  evaluationParticipationNavItem,
-  aiStudioNavItem,
-  myProfileNavItem,
-];
-
-const superAdminBaseItems: SidebarItemData[] = [
-  {
-    id: "admin-dashboard",
-    label: "داشبورد سامانه",
-    icon: LayoutDashboard,
-    to: "/admin/dashboard",
-    requiredRoles: ["SUPER_ADMIN"],
-  },
-  {
-    id: "admin-profile",
-    label: "حساب کاربری",
-    icon: UserRound,
-    to: "/admin/profile",
-    requiredRoles: ["SUPER_ADMIN"],
-  },
-  {
-    id: "company-admin",
-    label: "مدیریت شرکت‌ها",
-    icon: Building2,
-    to: "/admin/companies",
-    requiredRoles: ["SUPER_ADMIN"],
-  },
-  {
-    id: "system-users",
-    label: "مدیریت کاربران",
-    icon: UserPlus,
-    to: "/admin/users",
-    requiredRoles: ["SUPER_ADMIN"],
-  },
-  {
-    id: "admin-audit-logs",
-    label: "گزارش عملیات مدیریتی",
-    icon: ClipboardList,
-    to: "/admin/audit-logs",
-    requiredRoles: ["SUPER_ADMIN"],
-  },
-  {
-    id: "admin-security",
-    label: "امنیت حساب",
-    icon: ShieldCheck,
-    to: "/admin/security",
-    requiredRoles: ["SUPER_ADMIN"],
-  },
-];
-
-function isSidebarPathActive(pathname: string, to: string): boolean {
-  if (to === "/profile") {
-    return pathname === "/profile";
-  }
-  return pathname === to || pathname.startsWith(`${to}/`);
-}
+import { SidebarItem } from "./SidebarItem";
 
 type DashboardSidebarProps = {
   isOpen: boolean;
@@ -157,42 +14,17 @@ type DashboardSidebarProps = {
 };
 
 export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
-  const { hasAnyRole, logout, user } = useAuth();
-  const isSuperAdmin = hasAnyRole(["SUPER_ADMIN"]);
-  const isCompanyAdmin = hasAnyRole(["COMPANY_ADMIN"]);
-  const showEmployeeProfile = hasEmployeeProfile(user);
+  const { logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const { items: navigationItems, customRolePermissionsPending } =
+    useNavigationItems();
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<{ label: string; top: number } | null>(
     null,
   );
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-
-  const navigationItems = isSuperAdmin
-    ? showEmployeeProfile
-      ? [
-          superAdminBaseItems[0],
-          superAdminBaseItems[1],
-          evaluationParticipationNavItem,
-          myProfileNavItem,
-          superAdminBaseItems[2],
-          superAdminBaseItems[3],
-          superAdminBaseItems[4],
-          superAdminBaseItems[5],
-        ]
-      : superAdminBaseItems
-    : isCompanyAdmin
-      ? [
-          ...companyAdminManagementItems,
-          ...(showEmployeeProfile ? [evaluationParticipationNavItem] : []),
-          aiStudioNavItem,
-          ...(showEmployeeProfile ? [myProfileNavItem] : []),
-        ]
-      : showEmployeeProfile
-        ? employeeItems
-        : [];
 
   const showTooltip = (
     label: string,
@@ -230,7 +62,7 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
           <Button
             type="button"
             onClick={onToggle}
-            className="flex size-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-primary-light hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+            className="flex size-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-primary-light hover:text-primary cursor-pointer"
             aria-label="باز و بسته کردن منو"
             aria-expanded={isOpen}
           >
@@ -241,12 +73,23 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
           className={`min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto ${isOpen ? "p-3" : "px-3 py-3"} scrollbar-hide`}
           aria-label="ناوبری اصلی"
         >
+          {customRolePermissionsPending ? (
+            <p
+              className={`rounded-lg border border-warning/30 bg-warning/5 text-xs leading-5 text-text-secondary ${
+                isOpen ? "px-3 py-2" : "sr-only"
+              }`}
+              role="status"
+            >
+              منوی مدیریت بر اساس مجوزهای نقش سفارشی شما به‌زودی فعال می‌شود؛
+              فعلاً فقط بخش‌های شخصی در دسترس است.
+            </p>
+          ) : null}
           {navigationItems.map((item) => (
             <SidebarItem
               key={item.id}
               item={item}
               isActive={
-                item.to ? isSidebarPathActive(location.pathname, item.to) : false
+                item.to ? isNavPathActive(location.pathname, item.to) : false
               }
               isExpanded={expandedItem === item.id}
               isCollapsed={!isOpen}
@@ -269,7 +112,7 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
           <Button
             type="button"
             onClick={() => setIsLogoutModalOpen(true)}
-            className={`flex h-10 w-full items-center rounded-xl text-sm font-medium text-danger transition-colors hover:bg-danger/10 focus:outline-none focus:ring-2 focus:ring-danger/40 ${
+            className={`flex h-10 w-full items-center rounded-xl text-sm font-medium text-danger transition-colors hover:bg-danger/10 ${
               isOpen ? "gap-3 px-3" : "justify-center"
             }`}
             aria-label="خروج از حساب"
@@ -297,17 +140,17 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
             <>
               <Button
                 type="button"
+                variant="secondary"
                 onClick={() => setIsLogoutModalOpen(false)}
                 disabled={isLoggingOut}
-                className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
               >
                 انصراف
               </Button>
               <Button
                 type="button"
+                variant="danger"
                 onClick={() => void confirmLogout()}
                 disabled={isLoggingOut}
-                className="h-10 rounded-xl bg-danger px-4 text-sm font-semibold text-white hover:bg-danger/90 disabled:opacity-50"
               >
                 {isLoggingOut ? "در حال خروج..." : "خروج از حساب"}
               </Button>
