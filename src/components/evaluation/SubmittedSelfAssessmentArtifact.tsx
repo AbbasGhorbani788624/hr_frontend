@@ -1,4 +1,5 @@
 import type { EvaluationFormQuestion } from "../../evaluation/api";
+import { EvaluationQuestionView } from "./EvaluationSelfAssessmentQuestions";
 
 export type SubmittedSelfAssessmentArtifactProps = {
   title?: string;
@@ -39,17 +40,14 @@ export function SubmittedSelfAssessmentArtifact({
       {questions.length ? (
         <ol className="mt-4 space-y-3">
           {questions.map((question, index) => (
-            <li
+            <EvaluationQuestionView
               key={question.id ?? `${index}`}
-              className="rounded-xl border border-border p-4"
-            >
-              <p className="text-sm font-semibold text-text-primary">
-                {question.prompt}
-              </p>
-              <p className="mt-2 text-sm leading-6 text-text-secondary">
-                {formatSubmittedAnswer(responses[question.id ?? ""])}
-              </p>
-            </li>
+              question={question}
+              index={index}
+              responses={responses}
+              submitted
+              onResponseChange={() => {}}
+            />
           ))}
         </ol>
       ) : (

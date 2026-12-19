@@ -1,7 +1,12 @@
 import { useMemo } from "react";
 import { AIResponseRenderer } from "@/core/renderer/AIResponseRenderer";
-import type { FormSubmissionHandler } from "@/core/forms/types";
+import type { FormSubmission } from "@/core/forms/types";
 import type { EvaluationAssignmentAiMessage } from "../../evaluation/api";
+import {
+  canPosterCompleteAssignmentAiForm,
+  messageHasCollectableAiForm,
+  type AssignmentAiPosterRole,
+} from "../../evaluation/evaluationAssignmentAiFormOwnership";
 import {
   displayEvaluationAiMessageContent,
   isEvaluationAssignmentAiProviderErrorContent,
@@ -12,14 +17,21 @@ import "@/ai-studio.css";
 
 type Props = {
   message: EvaluationAssignmentAiMessage;
+  allMessages?: EvaluationAssignmentAiMessage[];
+  posterRole?: AssignmentAiPosterRole | null;
   isChatBusy?: boolean;
-  onFormSubmit?: FormSubmissionHandler;
+  onFormSubmitReply?: (
+    replyToAiMessageId: string,
+    submission: FormSubmission,
+  ) => Promise<boolean>;
 };
 
 export function EvaluationAiGenerativeUiContent({
   message,
+  allMessages = [],
+  posterRole = null,
   isChatBusy = false,
-  onFormSubmit,
+  onFormSubmitReply,
 }: Props) {
   const generative = useMemo(
     () => resolveEvaluationGenerativeUiResponse(message),
@@ -30,6 +42,20 @@ export function EvaluationAiGenerativeUiContent({
     message.content,
     message.senderRole,
   );
+
+  const hasCollectableForm =
+    message.senderRole === "AI" && messageHasCollectableAiForm(message);
+  const canCompleteForm =
+    hasCollectableForm &&
+    canPosterCompleteAssignmentAiForm(message, allMessages, posterRole);
+
+  const formSubmitHandler = useMemo(() => {
+    if (!canCompleteForm || !onFormSubmitReply) {
+      return undefined;
+    }
+    return (submission: FormSubmission) =>
+      onFormSubmitReply(message.id, submission);
+  }, [canCompleteForm, message.id, onFormSubmitReply]);
 
   if (!generative || generative.blocks.length === 0) {
     if (
@@ -47,14 +73,20 @@ export function EvaluationAiGenerativeUiContent({
 
   return (
     <div dir="auto" className="ai-studio mt-3 min-w-0">
+      {hasCollectableForm && !canCompleteForm ? (
+        <p className="mb-3 rounded-lg border border-border/80 bg-background/80 px-3 py-2 text-xs leading-5 text-text-secondary">
+          این فرم فقط برای مشاهده است؛ تکمیل و ارسال آن فقط توسط صاحب فرم انجام
+          می‌شود.
+        </p>
+      ) : null}
       <AIResponseRenderer
         response={generative}
         mode="inherit"
         theme={evaluationGenerativeUiTheme}
         formContext={{
-          ...(onFormSubmit ? { onFormSubmit } : {}),
+          ...(formSubmitHandler ? { onFormSubmit: formSubmitHandler } : {}),
           isChatBusy,
-          readOnly: !onFormSubmit,
+          readOnly: hasCollectableForm && !canCompleteForm,
         }}
       />
     </div>

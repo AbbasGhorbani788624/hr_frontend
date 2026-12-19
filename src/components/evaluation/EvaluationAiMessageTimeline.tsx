@@ -1,8 +1,9 @@
 import { Bot, LoaderCircle, MessageSquare } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../ui/Button";
-import type { FormSubmissionHandler } from "@/core/forms/types";
+import type { FormSubmission } from "@/core/forms/types";
 import type { EvaluationAssignmentAiMessage } from "../../evaluation/api";
+import type { AssignmentAiPosterRole } from "../../evaluation/evaluationAssignmentAiFormOwnership";
 import { EvaluationAiChatMessageBubble } from "./EvaluationAiChatMessageBubble";
 import { EvaluationAiChatProviderError } from "./EvaluationAiChatProviderError";
 
@@ -19,7 +20,11 @@ type Props = {
   autoSyncPages?: boolean;
   variant?: "default" | "immersive";
   isChatBusy?: boolean;
-  onFormSubmit?: FormSubmissionHandler;
+  posterRole?: AssignmentAiPosterRole | null;
+  onFormSubmitReply?: (
+    replyToAiMessageId: string,
+    submission: FormSubmission,
+  ) => Promise<boolean>;
   providerErrorHumanMessageId?: string | null;
   onRetryProviderError?: (humanMessageId: string) => void;
 };
@@ -35,7 +40,8 @@ export function EvaluationAiMessageTimeline({
   autoSyncPages = false,
   variant = "default",
   isChatBusy = false,
-  onFormSubmit,
+  posterRole = null,
+  onFormSubmitReply,
   providerErrorHumanMessageId = null,
   onRetryProviderError,
 }: Props) {
@@ -151,7 +157,8 @@ export function EvaluationAiMessageTimeline({
             message={message}
             allMessages={merged}
             isChatBusy={isChatBusy}
-            onFormSubmit={onFormSubmit}
+            posterRole={posterRole}
+            onFormSubmitReply={onFormSubmitReply}
             onRetryHumanMessage={onRetryProviderError}
             providerErrorHumanMessageId={providerErrorHumanMessageId}
             showEphemeralProviderError={
@@ -196,7 +203,8 @@ function MotionFragment({
   message,
   allMessages,
   isChatBusy,
-  onFormSubmit,
+  posterRole,
+  onFormSubmitReply,
   onRetryHumanMessage,
   showEphemeralProviderError,
   onRetryEphemeral,
@@ -204,7 +212,11 @@ function MotionFragment({
   message: EvaluationAssignmentAiMessage;
   allMessages: EvaluationAssignmentAiMessage[];
   isChatBusy?: boolean;
-  onFormSubmit?: FormSubmissionHandler;
+  posterRole?: AssignmentAiPosterRole | null;
+  onFormSubmitReply?: (
+    replyToAiMessageId: string,
+    submission: FormSubmission,
+  ) => Promise<boolean>;
   onRetryHumanMessage?: (humanMessageId: string) => void;
   providerErrorHumanMessageId?: string | null;
   showEphemeralProviderError: boolean;
@@ -216,7 +228,8 @@ function MotionFragment({
         message={message}
         allMessages={allMessages}
         isChatBusy={isChatBusy}
-        onFormSubmit={onFormSubmit}
+        posterRole={posterRole}
+        onFormSubmitReply={onFormSubmitReply}
         onRetryHumanMessage={onRetryHumanMessage}
       />
       {showEphemeralProviderError ? (

@@ -52,11 +52,13 @@ export function cycleToFormValues(cycle: EvaluationCycle): CycleFormValues {
   };
 }
 
+export const CYCLE_PURPOSE_MAX_LENGTH = 500;
+
 export function toCycleInput(values: CycleFormValues): EvaluationCycleInput {
   return {
     name: values.name.trim(),
     description: values.description.trim() || undefined,
-    purpose: values.purpose.trim() || undefined,
+    purpose: values.purpose.trim(),
     startDate: values.startDate,
     endDate: values.endDate,
     initialEndsAt: new Date(values.initialEndsAt).toISOString(),
@@ -65,13 +67,55 @@ export function toCycleInput(values: CycleFormValues): EvaluationCycleInput {
   };
 }
 
-export function cycleFormValid(values: CycleFormValues): boolean {
+export function cycleFormPurposeValid(values: CycleFormValues): boolean {
+  const purpose = values.purpose.trim();
+  return purpose.length >= 1 && purpose.length <= CYCLE_PURPOSE_MAX_LENGTH;
+}
+
+export function cycleFormDatesComplete(values: CycleFormValues): boolean {
   return Boolean(
-    values.name.trim() &&
-      values.startDate &&
+    values.startDate &&
       values.endDate &&
       values.initialEndsAt &&
       values.duringEndsAt &&
       values.finalEndsAt,
   );
+}
+
+/** Enough to run participant preview (draft) and pick evaluators. */
+export function cycleFormValidForAssignmentPreview(
+  values: CycleFormValues,
+): boolean {
+  return Boolean(values.name.trim() && values.startDate);
+}
+
+/** Required before activating the cycle (persist + invite). */
+export function cycleFormValid(values: CycleFormValues): boolean {
+  return (
+    Boolean(values.name.trim()) &&
+    cycleFormPurposeValid(values) &&
+    cycleFormDatesComplete(values)
+  );
+}
+
+export function validateCyclePhaseDeadlines(
+  values: CycleFormValues,
+): string | null {
+  if (!cycleFormDatesComplete(values)) {
+    return "همهٔ تاریخ‌های دوره و مهلت فازها را تکمیل کنید.";
+  }
+  const deadlineTimes = [
+    new Date(values.initialEndsAt),
+    new Date(values.duringEndsAt),
+    new Date(values.finalEndsAt),
+  ].map((date) => date.getTime());
+  if (
+    deadlineTimes.some(Number.isNaN) ||
+    !(
+      deadlineTimes[0] < deadlineTimes[1] && deadlineTimes[1] < deadlineTimes[2]
+    )
+  ) {
+    return "مهلت‌ها باید معتبر و به ترتیب فاز اولیه، حین دوره و نهایی باشند.";
+  }
+  return null;
 }

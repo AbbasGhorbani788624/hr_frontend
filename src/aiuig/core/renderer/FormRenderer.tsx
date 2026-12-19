@@ -43,6 +43,7 @@ export function FormRenderer({ block }: Props) {
   });
   const watchedValues = useWatch({ control: form.control }) ?? {};
   const isChatBusy = formContext.isChatBusy ?? false;
+  const readOnly = formContext.readOnly ?? false;
   const visibleFieldNames = block.fields
     .filter((field) => isFieldVisible(field, watchedValues))
     .map((field) => field.name);
@@ -58,6 +59,9 @@ export function FormRenderer({ block }: Props) {
         .map((field) => [field.name, values[field.name]])
     );
 
+    if (readOnly) {
+      return;
+    }
     if (formContext.onFormSubmit) {
       try {
         const answers = visibleFields.flatMap((field) => {
@@ -124,16 +128,20 @@ export function FormRenderer({ block }: Props) {
               field={field}
               register={form.register}
               error={form.formState.errors[field.name]?.message as string | undefined}
-              disabled={isPending || isCompleted || isChatBusy}
+              disabled={readOnly || isPending || isCompleted || isChatBusy}
               onChange={() => setFeedback(null)}
             />
           ))}
-          <Button
-            type="submit"
-            disabled={isPending || isCompleted || isChatBusy}
-          >
-            {isPending ? "در حال ارسال…" : block.submitLabel ?? "ارسال پاسخ‌ها"}
-          </Button>
+          {!readOnly ? (
+            <Button
+              type="submit"
+              disabled={isPending || isCompleted || isChatBusy}
+            >
+              {isPending
+                ? "در حال ارسال…"
+                : (block.submitLabel ?? "ارسال پاسخ‌ها")}
+            </Button>
+          ) : null}
           {isChatBusy ? (
             <p role="status" className="gui-text-xs gui-muted">
               پس از پایان پاسخ فعلی می‌توانید فرم را ارسال کنید.

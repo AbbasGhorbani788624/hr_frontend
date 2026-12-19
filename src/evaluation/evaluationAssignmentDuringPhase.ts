@@ -18,3 +18,22 @@ export function isDuringPhaseAiChatOpen(
   }
   return true;
 }
+
+export function isFinalPhaseAiChatOpen(
+  assignment: Pick<
+    EvaluationAssignmentDetail,
+    "status" | "currentPhase" | "phaseOverdue" | "phaseTimeline"
+  >,
+) {
+  if (assignment.status !== "ACTIVE" || assignment.currentPhase !== "FINAL") {
+    return false;
+  }
+  if (assignment.phaseOverdue) {
+    return false;
+  }
+  const finalPhase = assignment.phaseTimeline?.find((p) => p.phase === "FINAL");
+  if (finalPhase?.status === "EXPIRED") {
+    return false;
+  }
+  return true;
+}

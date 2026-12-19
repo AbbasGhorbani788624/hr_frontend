@@ -14,14 +14,12 @@ function tabEnabled(
   tab: AssignmentWorkspaceTab,
   currentPhase: "INITIAL" | "DURING" | "FINAL" | null,
 ): boolean {
-  if (tab === "RESULT") {
-    return true;
-  }
   if (!currentPhase) {
     return tab === "INITIAL";
   }
-  const rank = { INITIAL: 0, DURING: 1, FINAL: 2 } as const;
-  return rank[tab] <= rank[currentPhase];
+  const rank = { INITIAL: 0, DURING: 1, END: 2 } as const;
+  const phaseRank = { INITIAL: 0, DURING: 1, FINAL: 2 } as const;
+  return rank[tab] <= phaseRank[currentPhase];
 }
 
 export function EvaluationAssignmentPhaseTabs({
@@ -29,12 +27,7 @@ export function EvaluationAssignmentPhaseTabs({
   currentPhase,
   onSelect,
 }: EvaluationAssignmentPhaseTabsProps) {
-  const tabs: AssignmentWorkspaceTab[] = [
-    "INITIAL",
-    "DURING",
-    "FINAL",
-    "RESULT",
-  ];
+  const tabs: AssignmentWorkspaceTab[] = ["INITIAL", "DURING", "END"];
 
   return (
     <div

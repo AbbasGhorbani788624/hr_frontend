@@ -112,18 +112,8 @@ export function validateEvaluationQuestions(questions: QuestionDraft[]) {
   return null;
 }
 
-export function templateStatusLabel(status: EvaluationFormTemplate["status"]) {
-  if (status === "PUBLISHED") return "منتشرشده";
-  return "پیش‌نویس";
-}
-
-export function templateStatusClass(status: EvaluationFormTemplate["status"]) {
-  if (status === "PUBLISHED") return "bg-success/10 text-success";
-  return "bg-warning/10 text-warning";
-}
-
 export function templateCanDelete(template: EvaluationFormTemplate) {
-  return template.status === "DRAFT" && !template.usage?.isUsed;
+  return !template.usage?.isUsed;
 }
 
 export function formatEvaluationTemplateDate(value: string | null) {

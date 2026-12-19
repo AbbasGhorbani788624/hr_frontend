@@ -50,7 +50,7 @@ export function SelfAssessmentHubCard({
   isGoalsAgreementLoading = false,
 }: Props) {
   const [optionalNote, setOptionalNote] = useState("");
-  const chatBase = `/evaluation/assignments/${encodeURIComponent(assignmentId)}/self-assessment/ai`;
+  const chatBase = `/evaluation/assignments/${encodeURIComponent(assignmentId)}?tab=INITIAL`;
 
   const conversationQuery = useQuery({
     queryKey: evaluationAiConversationKey(companyId, assignmentId),
@@ -109,7 +109,7 @@ export function SelfAssessmentHubCard({
     }
     const url =
       intent === "start-self-assessment"
-        ? `${chatBase}?intent=start-self-assessment`
+        ? `${chatBase}&intent=start-self-assessment`
         : chatBase;
     return url;
   };

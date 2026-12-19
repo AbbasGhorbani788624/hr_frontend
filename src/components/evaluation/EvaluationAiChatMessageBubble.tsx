@@ -1,7 +1,8 @@
 import { memo } from "react";
 import { Bot, RefreshCw, UserRound } from "lucide-react";
-import type { FormSubmissionHandler } from "@/core/forms/types";
+import type { FormSubmission } from "@/core/forms/types";
 import type { EvaluationAssignmentAiMessage } from "../../evaluation/api";
+import type { AssignmentAiPosterRole } from "../../evaluation/evaluationAssignmentAiFormOwnership";
 import { formatEvaluationAiMessageTime } from "../../evaluation/evaluationAiChatFormat";
 import {
   displayEvaluationAiMessageContent,
@@ -9,6 +10,7 @@ import {
 } from "../../evaluation/evaluationAiProviderError";
 import {
   canRetryEvaluationAiAssistantMessage,
+  canRetryEvaluationAiForHuman,
 } from "../../evaluation/evaluationAiRetry";
 import { resolveEvaluationGenerativeUiResponse } from "../../evaluation/evaluationAiResponseBlocks";
 import { Button } from "../ui/Button";
@@ -33,7 +35,11 @@ type Props = {
   allMessages?: EvaluationAssignmentAiMessage[];
   isPending?: boolean;
   isChatBusy?: boolean;
-  onFormSubmit?: FormSubmissionHandler;
+  posterRole?: AssignmentAiPosterRole | null;
+  onFormSubmitReply?: (
+    replyToAiMessageId: string,
+    submission: FormSubmission,
+  ) => Promise<boolean>;
   onRetryHumanMessage?: (humanMessageId: string) => void;
 };
 
@@ -42,7 +48,8 @@ function EvaluationAiChatMessageBubbleComponent({
   allMessages = [],
   isPending = false,
   isChatBusy = false,
-  onFormSubmit,
+  posterRole = null,
+  onFormSubmitReply,
   onRetryHumanMessage,
 }: Props) {
   const isAi = message.senderRole === "AI";
@@ -60,11 +67,22 @@ function EvaluationAiChatMessageBubbleComponent({
     isAi && !isPending ? resolveEvaluationGenerativeUiResponse(message) : null;
   const hasGenerativeBlocks = Boolean(generative && generative.blocks.length > 0);
   const showPlainText =
-    !isAi || isPending || !hasGenerativeBlocks || isProviderError;
-  const showRetry =
+    !isAi || isPending || isProviderError;
+  const showRetryOnAssistant =
     isProviderError &&
     canRetryEvaluationAiAssistantMessage(message, allMessages, isChatBusy) &&
     Boolean(onRetryHumanMessage && message.humanMessageId);
+  const showRetryOnHuman =
+    !isAi &&
+  !isPending &&
+    Boolean(onRetryHumanMessage) &&
+    canRetryEvaluationAiForHuman(message.id, allMessages, Boolean(isChatBusy));
+  const showRetry = showRetryOnAssistant || showRetryOnHuman;
+  const retryHumanTargetId = showRetryOnAssistant
+    ? message.humanMessageId
+    : showRetryOnHuman
+      ? message.id
+      : null;
 
   return (
     <article
@@ -118,12 +136,12 @@ function EvaluationAiChatMessageBubbleComponent({
           {displayContent}
         </p>
       ) : null}
-      {showRetry && message.humanMessageId ? (
+      {showRetry && retryHumanTargetId ? (
         <div className="mt-3 flex justify-end">
           <Button
             type="button"
             className="h-9 gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-text-primary"
-            onClick={() => onRetryHumanMessage?.(message.humanMessageId!)}
+            onClick={() => onRetryHumanMessage?.(retryHumanTargetId)}
             disabled={isChatBusy}
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -134,8 +152,10 @@ function EvaluationAiChatMessageBubbleComponent({
       {isAi && !isPending ? (
         <EvaluationAiGenerativeUiContent
           message={message}
+          allMessages={allMessages}
+          posterRole={posterRole}
           isChatBusy={isChatBusy}
-          onFormSubmit={onFormSubmit}
+          onFormSubmitReply={onFormSubmitReply}
         />
       ) : null}
     </article>

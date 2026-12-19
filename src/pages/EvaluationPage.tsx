@@ -32,6 +32,8 @@ import {
   tableActionsClassName,
 } from "../components/ui/tableStyles";
 import { Input } from "../components/ui/Input";
+import { Textarea } from "../components/ui/Textarea";
+import { CYCLE_PURPOSE_MAX_LENGTH } from "../evaluation/cycleFormUtils";
 import { Modal } from "../components/ui/Modal";
 import { Select } from "../components/ui/Select";
 import { PersianDatePicker } from "../components/ui/PersianDatePicker";
@@ -109,9 +111,8 @@ type CycleCreationResult = {
 };
 
 const cycleStatusLabels: Record<EvaluationCycleStatus, string> = {
-  DRAFT: "پیش‌نویس",
   ACTIVE: "فعال",
-  COMPLETED: "تکمیل‌شده",
+  COMPLETED: "پایان دوره",
 };
 
 const CYCLES_PAGE_SIZE = 10;
@@ -181,7 +182,7 @@ function toCycleInput(values: CycleFormValues): EvaluationCycleInput {
   return {
     name: values.name.trim(),
     description: values.description.trim() || undefined,
-    purpose: values.purpose.trim() || undefined,
+    purpose: values.purpose.trim(),
     startDate: values.startDate,
     endDate: values.endDate,
     initialEndsAt: new Date(values.initialEndsAt).toISOString(),
@@ -254,6 +255,13 @@ function CycleForm({
       );
       return;
     }
+    const purposeLen = values.purpose.trim().length;
+    if (!purposeLen || purposeLen > CYCLE_PURPOSE_MAX_LENGTH) {
+      toast.error(
+        `هدف دوره باید بین ۱ تا ${toFarsiNumber(String(CYCLE_PURPOSE_MAX_LENGTH))} کاراکتر باشد.`,
+      );
+      return;
+    }
     onSubmit(toCycleInput(values));
   };
 
@@ -279,12 +287,12 @@ function CycleForm({
         />
       </label>
       <label className="block text-sm font-medium text-text-primary">
-        هدف دوره (اختیاری)
-        <Input
-          maxLength={5000}
+        هدف دوره
+        <Textarea
+          maxLength={CYCLE_PURPOSE_MAX_LENGTH}
           value={values.purpose}
           onChange={(event) => update("purpose", event.currentTarget.value)}
-          className={fieldClassName}
+          className={`${fieldClassName} min-h-[8rem]`}
         />
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -368,7 +376,7 @@ export function EvaluationPage() {
     "ALL" | EvaluationCycleStatus
   >("ALL");
   const [selectedCycleId, setSelectedCycleId] = useState("");
-  const [userClearedSelection, setUserClearedSelection] = useState(false);
+  const [userClearedSelection, setUserClearedSelection] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [initialAssignmentSelection, setInitialAssignmentSelection] =
     useState<ParticipantSelection | null>(null);
@@ -391,23 +399,14 @@ export function EvaluationPage() {
       return { cycle, participants };
     },
     onSuccess: async ({ cycle, participants }) => {
-      toast.success(
-        "پیش‌نویس دوره ایجاد شد؛ پیشنهادها تا زمان تأیید نهایی شما ذخیره نمی‌شوند.",
-      );
+      toast.success("دوره ایجاد شد.");
       setInitialAssignmentSelection(participants);
       setIsCreateOpen(false);
-      setUserClearedSelection(false);
-      setSelectedCycleId(cycle.id);
-      setStatusFilter("DRAFT");
+      setUserClearedSelection(true);
+      setSelectedCycleId("");
+      setStatusFilter("ALL");
       queryClient.setQueryData<EvaluationCycle[]>(
         ["evaluation", companyId, "cycles", "ALL"],
-        (current) => [
-          cycle,
-          ...(current ?? []).filter((item) => item.id !== cycle.id),
-        ],
-      );
-      queryClient.setQueryData<EvaluationCycle[]>(
-        ["evaluation", companyId, "cycles", "DRAFT"],
         (current) => [
           cycle,
           ...(current ?? []).filter((item) => item.id !== cycle.id),
@@ -470,12 +469,12 @@ export function EvaluationPage() {
               <EvaluationCycleComposer
                 companyId={companyId}
                 onCancel={() => setIsCreateOpen(false)}
-                onCompleted={async (cycleId) => {
+                onCompleted={async () => {
                   setIsCreateOpen(false);
-                  setUserClearedSelection(false);
-                  setSelectedCycleId(cycleId);
-                  setStatusFilter("DRAFT");
                   setInitialAssignmentSelection(null);
+                  setUserClearedSelection(true);
+                  setSelectedCycleId("");
+                  setStatusFilter("ALL");
                   await queryClient.invalidateQueries({
                     queryKey: ["evaluation", companyId, "cycles"],
                   });
@@ -1385,7 +1384,6 @@ function CycleList({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-bold text-text-primary">دوره‌ها</h2>
-         
         </div>
         <Button
           type="button"
@@ -1442,18 +1440,7 @@ function CycleList({
           </div>
         ) : (
           <>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-text-secondary">
-              <span>
-                نمایش {toFarsiNumber(String(pageItems.length))} از{" "}
-                {toFarsiNumber(String(sortedCycles.length))} دوره
-              </span>
-              <PaginationControls
-                page={safePage}
-                totalPages={totalPages}
-                onPageChange={setPage}
-                className="flex-1 justify-end sm:flex-none"
-              />
-            </div>
+           
             <table className={dataTableClassName}>
               <thead>
                 <tr className="border-b border-border text-text-secondary">
@@ -1805,7 +1792,6 @@ function CycleDetail({
               <CycleDeadline label="مهلت نهایی" value={cycle.finalEndsAt} />
             </dl>
           </header>
-       
         </>
       )}
 
@@ -2044,61 +2030,61 @@ function CycleDetail({
       </section>
 
       {!canEdit ? (
-      <>
-      <EvaluationCycleAssignmentOverviewPanel
-        companyId={companyId}
-        cycleId={cycleId}
-        enabled={!canEdit}
-      />
-      <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="font-bold text-text-primary">تخصیص‌ها</h3>
-            <p className="mt-1 text-xs text-text-secondary">
-              رابطه و ارزیاب را برای هر فرد مشخص کنید.
-            </p>
-          </div>
-          <span className="rounded-full bg-background px-3 py-1 text-xs font-semibold text-text-secondary">
-            {toFarsiNumber(String(assignments.length))} تخصیص
-          </span>
-        </div>
-        {assignmentsQuery.isLoading ? (
-          <InlineLoading label="در حال دریافت تخصیص‌ها..." />
-        ) : assignmentsQuery.error ? (
-          <div className="mt-4">
-            <QueryError
-              error={assignmentsQuery.error}
-              fallback="دریافت تخصیص‌ها انجام نشد."
-            />
-          </div>
-        ) : assignments.length === 0 ? (
-          <div className="mt-4">
-            <div className="rounded-xl border border-dashed border-border bg-background p-6 text-center">
-              <p className="text-sm font-semibold text-text-primary">
-                هنوز تخصیصی وجود ندارد
-              </p>
-              <p className="mt-1 text-xs text-text-secondary">
-                از بخش مدیریت تخصیص‌ها پیشنهاد بسازید، ارزیاب‌ها را بازبینی کنید
-                و ثبت نهایی را انجام دهید.
-              </p>
+        <>
+          <EvaluationCycleAssignmentOverviewPanel
+            companyId={companyId}
+            cycleId={cycleId}
+            enabled={!canEdit}
+          />
+          <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-text-primary">تخصیص‌ها</h3>
+                <p className="mt-1 text-xs text-text-secondary">
+                  رابطه و ارزیاب را برای هر فرد مشخص کنید.
+                </p>
+              </div>
+              <span className="rounded-full bg-background px-3 py-1 text-xs font-semibold text-text-secondary">
+                {toFarsiNumber(String(assignments.length))} تخصیص
+              </span>
             </div>
-          </div>
-        ) : (
-          <ul className="mt-4 space-y-3">
-            {assignments.map((assignment) => (
-              <AssignmentCard
-                key={`${assignment.id}:${assignment.relationship}:${assignment.evaluatorEmployeeId ?? ""}`}
-                companyId={companyId}
-                assignment={assignment}
-                cycle={cycle}
-                departments={departmentsQuery.data ?? []}
-                canEdit={canEdit}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
-      </>
+            {assignmentsQuery.isLoading ? (
+              <InlineLoading label="در حال دریافت تخصیص‌ها..." />
+            ) : assignmentsQuery.error ? (
+              <div className="mt-4">
+                <QueryError
+                  error={assignmentsQuery.error}
+                  fallback="دریافت تخصیص‌ها انجام نشد."
+                />
+              </div>
+            ) : assignments.length === 0 ? (
+              <div className="mt-4">
+                <div className="rounded-xl border border-dashed border-border bg-background p-6 text-center">
+                  <p className="text-sm font-semibold text-text-primary">
+                    هنوز تخصیصی وجود ندارد
+                  </p>
+                  <p className="mt-1 text-xs text-text-secondary">
+                    از بخش مدیریت تخصیص‌ها پیشنهاد بسازید، ارزیاب‌ها را بازبینی
+                    کنید و ثبت نهایی را انجام دهید.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {assignments.map((assignment) => (
+                  <AssignmentCard
+                    key={`${assignment.id}:${assignment.relationship}:${assignment.evaluatorEmployeeId ?? ""}`}
+                    companyId={companyId}
+                    assignment={assignment}
+                    cycle={cycle}
+                    departments={departmentsQuery.data ?? []}
+                    canEdit={canEdit}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
       ) : null}
       <Modal
         isOpen={isDeleteModalOpen}
@@ -2170,7 +2156,8 @@ function AssignmentCard({
   const [showDetails, setShowDetails] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const isExternal = Boolean(assignment.evaluatorExternalContactId);
-  const isTopDown = (assignment.relationship ?? initialRelationship) === "TOP_DOWN";
+  const isTopDown =
+    (assignment.relationship ?? initialRelationship) === "TOP_DOWN";
 
   const assignmentDetailQuery = useQuery({
     queryKey: ["evaluation", companyId, "assignments", assignment.id],
@@ -2403,8 +2390,8 @@ function AssignmentCard({
                 />
               ) : (
                 <p className="rounded-lg bg-background p-3 text-xs leading-5 text-text-secondary">
-                  هنوز snapshot فرم نهایی برای این تخصیص ساخته نشده است
-                  (معمولاً با فعال‌سازی دوره از روی قالب منتشرشده).
+                  هنوز snapshot فرم نهایی برای این تخصیص ساخته نشده است (معمولاً
+                  با فعال‌سازی دوره از روی قالب منتشرشده).
                 </p>
               )}
             </div>

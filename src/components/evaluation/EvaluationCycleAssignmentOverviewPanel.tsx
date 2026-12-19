@@ -63,7 +63,7 @@ export function EvaluationCycleAssignmentOverviewPanel({
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
         <Stat label="فعال" value={data.totals.active} />
-        <Stat label="تکمیل‌شده" value={data.totals.completed} />
+        <Stat label="پایان دوره" value={data.totals.completed} />
         <Stat label="بسته‌شده" value={data.totals.closed} />
         <Stat label="ناقص" value={data.totals.incomplete} />
         <Stat label="کل" value={data.totals.assignmentCount} />

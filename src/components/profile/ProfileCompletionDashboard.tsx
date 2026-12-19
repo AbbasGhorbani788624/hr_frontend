@@ -366,7 +366,7 @@ function SummaryCard({
         <span className="block text-sm font-bold text-text-primary">
           {percentText(percent)}
         </span>
-        <span className="block text-[10px] text-text-secondary">تکمیل‌شده</span>
+        <span className="block text-[10px] text-text-secondary">پایان دوره</span>
       </span>
       <CompletionRing percent={percent} />
       <ChevronLeft
@@ -484,7 +484,7 @@ function ProfileProgressGroup({
               ? isLoading
                 ? "در حال محاسبه"
                 : "نامشخص"
-              : `${percentText(total)} تکمیل‌شده`}
+              : `${percentText(total)} پایان دوره`}
           </span>
           <div
             className="h-2.5 flex-1 overflow-hidden rounded-full bg-border/70"

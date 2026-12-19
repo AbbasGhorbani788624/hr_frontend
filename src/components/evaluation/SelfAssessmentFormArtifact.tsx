@@ -15,10 +15,9 @@ type Props = {
   canEditForm: boolean;
   responses: Record<string, unknown>;
   onResponseChange: (questionId: string, value: unknown) => void;
-  onSave: () => void;
   onSubmit: () => void;
-  isSaving: boolean;
   isSubmitting: boolean;
+  initiallyExpanded?: boolean;
 };
 
 export function SelfAssessmentFormArtifact({
@@ -27,12 +26,11 @@ export function SelfAssessmentFormArtifact({
   canEditForm,
   responses,
   onResponseChange,
-  onSave,
   onSubmit,
-  isSaving,
   isSubmitting,
+  initiallyExpanded = false,
 }: Props) {
-  const [expanded, setExpanded] = useState(canEditForm);
+  const [expanded, setExpanded] = useState(initiallyExpanded || canEditForm);
   const questions = assessment.formSchema?.questions ?? [];
   const submitted =
     assessment.displayStatus === "SUBMITTED" ||
@@ -122,19 +120,8 @@ export function SelfAssessmentFormArtifact({
         <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
           <Button
             type="button"
-            onClick={onSave}
-            disabled={isSaving || isSubmitting}
-            className="h-10 rounded-xl border border-border px-4 text-sm font-semibold"
-          >
-            {isSaving ? (
-              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            ) : null}
-            ذخیرهٔ پیش‌نویس
-          </Button>
-          <Button
-            type="button"
             onClick={onSubmit}
-            disabled={isSubmitting || isSaving || missingRequired}
+            disabled={isSubmitting || missingRequired}
             className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
           >
             {isSubmitting ? (

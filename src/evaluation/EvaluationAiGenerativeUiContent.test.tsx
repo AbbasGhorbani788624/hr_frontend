@@ -7,8 +7,12 @@ describe("EvaluationAiGenerativeUiContent", () => {
   it("renders FormRenderer for a wireMessage form block in evaluation chat", async () => {
     const message: EvaluationAssignmentAiMessage = {
       id: "msg-1",
+      conversationId: "conv-1",
       senderRole: "AI",
+      senderUserId: null,
+      senderName: null,
       content: "",
+      humanMessageId: "human-1",
       createdAt: "2026-12-18T10:00:00.000Z",
       responseBlocks: {
         format: "generative_ui_v1",
@@ -41,6 +45,7 @@ describe("EvaluationAiGenerativeUiContent", () => {
                   recordId: "log-1",
                   phase: "mid_cycle",
                   formPurpose: "mid_cycle_evidence",
+                  ownerRole: "EVALUATOR",
                 },
               },
             },
@@ -54,7 +59,9 @@ describe("EvaluationAiGenerativeUiContent", () => {
     render(
       <EvaluationAiGenerativeUiContent
         message={message}
-        onFormSubmit={async () => {}}
+        allMessages={[message]}
+        posterRole="EVALUATOR"
+        onFormSubmitReply={async () => true}
       />,
     );
 

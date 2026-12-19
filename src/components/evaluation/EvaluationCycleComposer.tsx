@@ -12,9 +12,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EvaluationComposeAssignmentsSection } from "./EvaluationComposeAssignmentsSection";
 import { EvaluationCycleReadinessPanel } from "./EvaluationCycleReadinessPanel";
+import { EvaluationCycleFormTemplatesSection } from "./EvaluationCycleFormTemplatesSection";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
 import { PersianDatePicker } from "../ui/PersianDatePicker";
 import { getEvaluationErrorMessage } from "../../evaluation/evaluationErrorCopy";
 import {
@@ -41,11 +43,15 @@ import {
 } from "../../evaluation/api";
 import {
   cycleFormValid,
+  cycleFormValidForAssignmentPreview,
   cycleToFormValues,
+  CYCLE_PURPOSE_MAX_LENGTH,
   emptyCycleFormValues,
   toCycleInput,
+  validateCyclePhaseDeadlines,
   type CycleFormValues,
 } from "../../evaluation/cycleFormUtils";
+import { evaluationRelationshipLabels } from "../../evaluation/evaluationRelationshipLabels";
 import {
   loadEmployeesInTopDownScope,
   shouldShowBottomUpAllEvaluateUnitManagerOption,
@@ -145,6 +151,9 @@ export function EvaluationCycleComposer({
     email: "",
   });
   const [isActivateModalOpen, setIsActivateModalOpen] = useState(false);
+  const [formTemplateByRelationship, setFormTemplateByRelationship] = useState<
+    Record<string, string>
+  >(cycle?.formTemplateByRelationship ?? {});
   const [previewAnnouncement, setPreviewAnnouncement] = useState("");
   const silentPreviewRef = useRef(false);
   const skipAutoPreviewRef = useRef(Boolean(cycle?.id));
@@ -228,6 +237,10 @@ export function EvaluationCycleComposer({
       })),
     );
   }, [cycle?.id, existingAssignmentsQuery.data]);
+
+  useEffect(() => {
+    setFormTemplateByRelationship(cycle?.formTemplateByRelationship ?? {});
+  }, [cycle?.id, cycle?.formTemplateByRelationship]);
 
   const readinessQuery = useQuery({
     queryKey: ["evaluation", companyId, "cycles", cycle?.id, "readiness"],
@@ -399,8 +412,48 @@ export function EvaluationCycleComposer({
     return { incompleteCount: rows.length - valid, validRowCount: valid };
   }, [rows, relationship]);
 
+  const formTemplateRelationships = useMemo(() => {
+    if (cycle?.id && readinessQuery.data) {
+      return readinessQuery.data.requiredRelationships ?? [];
+    }
+    if (relationship !== "TOP_DOWN") {
+      return [relationship];
+    }
+    return [];
+  }, [cycle?.id, readinessQuery.data, relationship]);
+
+  const localFormTemplatesReady = useMemo(() => {
+    if (formTemplateRelationships.length === 0) {
+      return true;
+    }
+    return formTemplateRelationships.every((key) =>
+      Boolean(formTemplateByRelationship[key]),
+    );
+  }, [formTemplateRelationships, formTemplateByRelationship]);
+
+  const assertFormTemplatesSelected = () => {
+    if (localFormTemplatesReady) {
+      return;
+    }
+    const missing = formTemplateRelationships.filter(
+      (key) => !formTemplateByRelationship[key],
+    );
+    const labels = missing
+      .map((key) => evaluationRelationshipLabels[key] ?? key)
+      .join("، ");
+    throw new Error(
+      `برای ${labels} فرم ارزیابی انتخاب نشده است. از بخش «اختصاص فرم» یک فرم انتخاب کنید.`,
+    );
+  };
+
   const persistCycle = async (): Promise<EvaluationCycle> => {
-    const input = toCycleInput(values);
+    const input = {
+      ...toCycleInput(values),
+      formTemplateByRelationship:
+        Object.keys(formTemplateByRelationship).length > 0
+          ? formTemplateByRelationship
+          : undefined,
+    };
     if (cycle?.id) {
       return updateEvaluationCycle(companyId, cycle.id, input);
     }
@@ -427,33 +480,38 @@ export function EvaluationCycleComposer({
     });
   };
 
-  const saveDraftMutation = useMutation({
-    mutationFn: async () => {
-      const saved = await persistCycle();
-      await persistAssignments(saved.id);
-      return saved;
-    },
-    onSuccess: async (saved) => {
-      toast.success("پیش‌نویس دوره و تخصیص‌ها ذخیره شد.");
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["evaluation", companyId] }),
-        queryClient.invalidateQueries({
-          queryKey: ["evaluation", companyId, "cycles", saved.id, "readiness"],
-        }),
-      ]);
-      onCompleted(saved.id);
-    },
-    onError: (e) =>
-      toast.error(getEvaluationErrorMessage(e, "ذخیرهٔ پیش‌نویس ناموفق بود")),
-  });
-
   const activateMutation = useMutation({
     mutationFn: async () => {
+      assertFormTemplatesSelected();
       const saved = await persistCycle();
       await persistAssignments(saved.id);
       const readiness = await getEvaluationCycleReadiness(companyId, saved.id);
       if (!readiness.canActivate) {
-        throw new Error("دوره هنوز برای فعال‌سازی آماده نیست (قالب‌ها یا تخصیص‌ها).");
+        const problems: string[] = [];
+        if (readiness.assignmentCount === 0) {
+          problems.push("هیچ تخصیصی روی سرور ثبت نشد");
+        }
+        if (readiness.missingEvaluatorCount > 0) {
+          problems.push("برای بعضی تخصیص‌ها ارزیاب مشخص نیست");
+        }
+        if (readiness.missingRelationshipCount > 0) {
+          problems.push("نوع روش بعضی تخصیص‌ها نامشخص است");
+        }
+        for (const rel of readiness.requiredRelationships) {
+          if (!readiness.templatesByRelationship[rel]?.ready) {
+            problems.push(
+              `فرم «${evaluationRelationshipLabels[rel] ?? rel}» در دوره ذخیره نشده یا معتبر نیست`,
+            );
+          }
+        }
+        if (readiness.cycleStatus !== "DRAFT") {
+          problems.push("دوره دیگر پیش‌نویس نیست");
+        }
+        throw new Error(
+          problems.length > 0
+            ? problems.join("؛ ")
+            : "دوره هنوز برای فعال‌سازی آماده نیست.",
+        );
       }
       return activateEvaluationCycle(companyId, saved.id);
     },
@@ -464,23 +522,19 @@ export function EvaluationCycleComposer({
     },
     onError: (e) =>
       toast.error(
-        getEvaluationErrorMessage(
-          e,
-          "فعال‌سازی ناموفق بود؛ پیش‌نویس ذخیره شده است.",
-        ),
+        getEvaluationErrorMessage(e, "فعال‌سازی دوره انجام نشد."),
       ),
   });
 
-  const canCalculate = cycleFormValid(values) && scopeReady;
-  const serverReady = Boolean(readinessQuery.data?.canActivate);
+  const canCalculate =
+    cycleFormValidForAssignmentPreview(values) && scopeReady;
   const canSave =
     cycleFormValid(values) && validRowCount > 0 && incompleteCount === 0;
-  const canActivateCycle =
-    canSave && (!cycle?.id || serverReady);
-  const busy =
-    saveDraftMutation.isPending ||
-    activateMutation.isPending ||
-    previewMutation.isPending;
+  const busy = activateMutation.isPending || previewMutation.isPending;
+  const showFormSelectionError =
+    relationship !== "TOP_DOWN" &&
+    !localFormTemplatesReady &&
+    canSave;
 
   const localAssignmentReady =
     validRowCount > 0 && incompleteCount === 0 && cycleFormValid(values);
@@ -530,6 +584,33 @@ export function EvaluationCycleComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- debounced scope preview
   }, [autoPreviewKey, canCalculate]);
 
+  const requestActivate = () => {
+    if (!localFormTemplatesReady) {
+      try {
+        assertFormTemplatesSelected();
+      } catch (error) {
+        toast.error(getEvaluationErrorMessage(error, "فرم ارزیابی انتخاب نشده."));
+        return;
+      }
+    }
+    const deadlineError = validateCyclePhaseDeadlines(values);
+    if (deadlineError) {
+      toast.error(deadlineError);
+      return;
+    }
+    if (!cycleFormValid(values)) {
+      toast.error(
+        "نام دوره، هدف (تا ۵۰۰ کاراکتر) و همهٔ تاریخ‌ها را تکمیل کنید.",
+      );
+      return;
+    }
+    if (!canSave) {
+      toast.error("تخصیص‌ها را کامل کنید.");
+      return;
+    }
+    setIsActivateModalOpen(true);
+  };
+
   const confirmActivate = () => {
     setIsActivateModalOpen(false);
     activateMutation.mutate();
@@ -564,7 +645,7 @@ export function EvaluationCycleComposer({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <h2 className="text-lg font-bold text-text-primary">
-              {cycle ? "ویرایش دوره و تخصیص‌ها" : "دورهٔ جدید — یک صفحه"}
+              {cycle ? "ویرایش دوره و تخصیص‌ها" : "دورهٔ جدید"}
             </h2>
             <p className="mt-2 text-sm leading-6 text-text-secondary">
               سه بخش پایین را به‌ترتیب تکمیل کنید؛ تخصیص‌ها پس از انتخاب دامنه
@@ -672,10 +753,14 @@ export function EvaluationCycleComposer({
             می‌شود.
           </li>
           <li>· نام دوره: {values.name || "—"}</li>
+          {!localFormTemplatesReady ? (
+            <li className="text-danger">
+              · برای روش‌های غیر از «بالا به پایین» انتخاب فرم الزامی است.
+            </li>
+          ) : null}
           {readinessQuery.data && !readinessQuery.data.canActivate ? (
             <li className="text-warning">
-              · سیستم هنوز فعال‌سازی را تأیید نمی‌کند (احتمالاً قالب‌ها). در
-              صورت خطا، پیش‌نویس ذخیره می‌ماند.
+              · قبل از فعال‌سازی، موارد آمادگی در پایین صفحه را تکمیل کنید.
             </li>
           ) : null}
         </ul>
@@ -698,6 +783,25 @@ export function EvaluationCycleComposer({
                   }}
                   className={fieldClassName}
                 />
+              </label>
+              <label className="sm:col-span-2 text-xs font-semibold text-text-secondary">
+                هدف دوره
+                <Textarea
+                  value={values.purpose}
+                  maxLength={CYCLE_PURPOSE_MAX_LENGTH}
+                  onChange={(e) =>
+                    setValues((c) => ({
+                      ...c,
+                      purpose: e.currentTarget?.value ?? "",
+                    }))
+                  }
+                  className={`${fieldClassName} min-h-[6rem]`}
+                />
+                <span className="mt-1 block text-[11px] font-normal text-text-secondary">
+                  {toFarsiNumber(String(values.purpose.trim().length))} /{" "}
+                  {toFarsiNumber(String(CYCLE_PURPOSE_MAX_LENGTH))} کاراکتر — نیاز
+                  به پر کردن تاریخ‌ها ندارد.
+                </span>
               </label>
               <label className="text-xs font-semibold text-text-secondary">
                 شروع
@@ -830,6 +934,23 @@ export function EvaluationCycleComposer({
             </div>
           </section>
 
+          {formTemplateRelationships.length > 0 ? (
+            <EvaluationCycleFormTemplatesSection
+              companyId={companyId}
+              requiredRelationships={formTemplateRelationships}
+              formTemplateByRelationship={formTemplateByRelationship}
+              onChange={(next) => {
+                setFormTemplateByRelationship(next);
+                if (cycle?.id) {
+                  void updateEvaluationCycle(companyId, cycle.id, {
+                    formTemplateByRelationship: next,
+                  }).then(() => readinessQuery.refetch());
+                }
+              }}
+              readiness={readinessQuery.data}
+            />
+          ) : null}
+
           <EvaluationComposeAssignmentsSection
             companyId={companyId}
             relationship={relationship}
@@ -859,35 +980,33 @@ export function EvaluationCycleComposer({
             localIncompleteCount={incompleteCount}
             readiness={readinessQuery.data}
             readinessLoading={readinessQuery.isLoading}
+            localFormTemplateRelationships={formTemplateRelationships}
+            formTemplateByRelationship={formTemplateByRelationship}
+            relationship={relationship}
+            formSelectionError={showFormSelectionError}
+            scopeReady={scopeReady}
+            cycleFormPreviewReady={cycleFormValidForAssignmentPreview(values)}
+            cycleFormActivationReady={cycleFormValid(values)}
           />
       </div>
 
-      <footer className="sticky bottom-0 z-10 -mx-1 border-t border-border bg-surface/95 px-1 py-4 backdrop-blur-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-         
-          <div className="flex flex-wrap items-center gap-2">
+     
 
-            <Button
-              type="button"
-              disabled={!canSave || busy}
-              onClick={() => saveDraftMutation.mutate()}
-              className="inline-flex min-h-11 min-w-[9rem] items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              {saveDraftMutation.isPending ? (
-                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-              ) : null}
-              ذخیرهٔ پیش‌نویس
-            </Button>
-            <Button
-              type="button"
-              disabled={!canActivateCycle || busy}
-              onClick={() => setIsActivateModalOpen(true)}
-              className="inline-flex min-h-11 min-w-[9rem] items-center justify-center gap-2 rounded-xl border border-primary/50 bg-surface px-4 text-sm font-semibold text-primary disabled:opacity-50"
-            >
+      <footer className=" bottom-0 z-10 -mx-1   px-1 py-4 backdrop-blur-sm">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+          <Button
+            type="button"
+            disabled={!canSave || busy}
+            onClick={requestActivate}
+            className="inline-flex min-h-11 min-w-[11rem] items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {activateMutation.isPending ? (
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
               <Check className="size-4" aria-hidden="true" />
-              فعال‌سازی دوره
-            </Button>
-          </div>
+            )}
+            فعال‌سازی دوره
+          </Button>
         </div>
       </footer>
     </div>

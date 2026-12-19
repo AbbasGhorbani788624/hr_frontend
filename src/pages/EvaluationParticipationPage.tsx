@@ -38,15 +38,12 @@ import {
 } from "../evaluation/evaluationParticipationDisplay";
 import { toFarsiNumber } from "../utils/TofarsiNumber";
 
-type WorkbenchTab = EvaluationParticipationBucket | "ALL_EVALUATEE" | "MY_CYCLES";
+type WorkbenchTab = EvaluationParticipationBucket;
 
 const evaluatorTabs: { id: WorkbenchTab; label: string }[] = [
-  { id: "PENDING_ACTION", label: "در انتظار اقدام" },
   { id: "ACTIVE", label: "فعال" },
-  { id: "NEAR_DEADLINE", label: "نزدیک مهلت" },
-  { id: "COMPLETED", label: "تکمیل‌شده" },
+  { id: "COMPLETED", label: "پایان دوره" },
   { id: "CLOSED", label: "بسته‌شده" },
-  { id: "FUTURE", label: "دوره‌های آینده" },
 ];
 
 const relationshipLabels: Record<string, string> = {
@@ -93,14 +90,13 @@ export function EvaluationParticipationPage() {
   const hasEvaluatee = evaluateeAssignments.length > 0;
   const hasEvaluator = evaluatorAssignments.length > 0;
 
-  const tabbedEvaluatorList = useMemo(() => {
-    if (evaluatorTab === "ALL_EVALUATEE" || evaluatorTab === "MY_CYCLES") {
-      return [];
-    }
-    return evaluatorAssignments.filter(
-      (item) => item.participationBucket === evaluatorTab,
-    );
-  }, [evaluatorAssignments, evaluatorTab]);
+  const tabbedEvaluatorList = useMemo(
+    () =>
+      evaluatorAssignments.filter(
+        (item) => item.participationBucket === evaluatorTab,
+      ),
+    [evaluatorAssignments, evaluatorTab],
+  );
 
   if (!hasEmployee) {
     return (
@@ -331,23 +327,17 @@ function EvaluateeWorkbenchSection({
       : formatRemainingDuration(hero?.currentPhaseRemainingMs);
 
   const buckets = {
-    current: assignments.filter(
-      (a) =>
-        a.cycle?.status === "ACTIVE" &&
-        (a.status === "ACTIVE" || a.status === "PENDING"),
+    active: assignments.filter(
+      (a) => a.status !== "COMPLETED" && a.status !== "CLOSED",
     ),
     completed: assignments.filter((a) => a.status === "COMPLETED"),
     closed: assignments.filter((a) => a.status === "CLOSED"),
-    future: assignments.filter(
-      (a) => a.cycle?.status === "DRAFT" && a.status !== "CLOSED",
-    ),
   };
 
   const showEvaluateeArchivePanel =
     buckets.completed.length > 0 ||
     buckets.closed.length > 0 ||
-    buckets.future.length > 0 ||
-    buckets.current.some((item) => item.id !== hero?.id);
+    buckets.active.some((item) => item.id !== hero?.id);
 
   return (
     <section className="space-y-4">
@@ -417,6 +407,7 @@ function EvaluateeWorkbenchSection({
               <EvaluationPhaseTimeline
                 phases={timelineFromAssignment(hero)}
                 currentPhase={hero.currentPhase}
+                assignmentId={hero.id}
               />
             </div>
           </div>
@@ -456,22 +447,20 @@ function EvaluateeCyclesPanel({
   primaryAssignmentId,
 }: {
   buckets: {
-    current: EvaluationParticipationAssignment[];
+    active: EvaluationParticipationAssignment[];
     completed: EvaluationParticipationAssignment[];
     closed: EvaluationParticipationAssignment[];
-    future: EvaluationParticipationAssignment[];
   };
   primaryAssignmentId?: string;
 }) {
   const groups = [
     {
-      key: "current",
-      title: "سایر تخصیص‌های فعال",
-      items: buckets.current.filter((item) => item.id !== primaryAssignmentId),
+      key: "active",
+      title: "فعال",
+      items: buckets.active.filter((item) => item.id !== primaryAssignmentId),
     },
-    { key: "completed", title: "تکمیل‌شده", items: buckets.completed },
-    { key: "closed", title: "ارزیابی‌های بسته‌شده", items: buckets.closed },
-    { key: "future", title: "دوره‌های آینده", items: buckets.future },
+    { key: "completed", title: "پایان دوره", items: buckets.completed },
+    { key: "closed", title: "بسته‌شده", items: buckets.closed },
   ].filter((g) => g.items.length > 0);
 
   if (!groups.length) {
@@ -513,10 +502,8 @@ function EvaluatorWorkbenchSection({
 }: {
   summary: {
     active: number;
-    pendingAction: number;
     completed: number;
     closed: number;
-    nearDeadline: number;
   };
   assignments: EvaluationParticipationAssignment[];
   tab: WorkbenchTab;
@@ -525,9 +512,7 @@ function EvaluatorWorkbenchSection({
 }) {
   const stats = [
     { label: "فعال", value: summary.active },
-    { label: "در انتظار اقدام", value: summary.pendingAction },
-    { label: "نزدیک مهلت", value: summary.nearDeadline },
-    { label: "تکمیل‌شده", value: summary.completed },
+    { label: "پایان دوره", value: summary.completed },
     { label: "بسته‌شده", value: summary.closed },
   ];
 
@@ -538,7 +523,7 @@ function EvaluatorWorkbenchSection({
         <p className="text-xs text-text-secondary">نمای ارزیاب</p>
       </header>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-3 gap-2">
         {stats.map((stat) => (
           <div
             key={stat.label}
@@ -708,7 +693,7 @@ function participationAssignmentTab(
     assignment.status === "COMPLETED" &&
     assignment.participationRole === "EVALUATEE"
   ) {
-    return "RESULT";
+    return "END";
   }
   if (assignment.status === "CLOSED") {
     return defaultTabForPhase(assignment.failedPhase ?? assignment.currentPhase);
@@ -731,8 +716,10 @@ function participationAssignmentCta(
   ) {
     return "مشاهدهٔ جزئیات";
   }
-  if (tab === "RESULT") {
-    return "مشاهدهٔ نتیجه";
+  if (tab === "END") {
+    return assignment.participationRole === "EVALUATEE"
+      ? "مشاهدهٔ نتیجه"
+      : "ادامه: پایان دوره";
   }
   if (tab === "INITIAL") {
     return assignment.participationRole === "EVALUATEE"
@@ -741,9 +728,6 @@ function participationAssignmentCta(
   }
   if (tab === "DURING") {
     return "ادامه: حین دوره";
-  }
-  if (tab === "FINAL") {
-    return "ادامه: فرم نهایی";
   }
   return "ادامهٔ تخصیص";
 }

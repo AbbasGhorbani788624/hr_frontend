@@ -4,7 +4,7 @@ export const evaluationCycleStatusLabels: Record<EvaluationCycleStatus, string> 
   {
     DRAFT: "پیش‌نویس",
     ACTIVE: "فعال",
-    COMPLETED: "تکمیل‌شده",
+    COMPLETED: "پایان دوره",
   };
 
 export const evaluationRelationshipLabels: Record<string, string> = {

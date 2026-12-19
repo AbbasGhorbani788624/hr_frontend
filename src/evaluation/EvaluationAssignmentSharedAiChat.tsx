@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import type { FormSubmissionHandler } from "@/core/forms/types";
+import type { FormSubmission } from "@/core/forms/types";
 import { EvaluationAiMessageComposer } from "../components/evaluation/EvaluationAiMessageComposer";
 import { EvaluationAiMessageTimeline } from "../components/evaluation/EvaluationAiMessageTimeline";
 import {
@@ -10,12 +10,16 @@ import {
   type EvaluationAssignmentAiMessage,
 } from "./api";
 import {
+  buildSelfAssessmentFormRequestMessage,
   evaluationAiConversationKey,
   evaluationAiMessagesKey,
   evaluationSelfAssessmentKey,
+  isSelfAssessmentFormRequestMessage,
 } from "./evaluationAiChatKeys";
 import { useEvaluationAiMessages } from "./hooks/useEvaluationAiMessages";
 import { getApiErrorMessage } from "../lib/api";
+import { resolveAssignmentAiComposerAccess } from "./evaluationAssignmentAiComposerGate";
+import type { AssignmentAiPosterRole } from "./evaluationAssignmentAiFormOwnership";
 
 export {
   buildSelfAssessmentFormRequestMessage,
@@ -26,12 +30,14 @@ type Props = {
   companyId: string;
   assignmentId: string;
   canPost: boolean;
-  posterRole: "EVALUATEE" | "EVALUATOR" | null;
+  posterRole: AssignmentAiPosterRole | null;
   posterName?: string | null;
   composerDisabledReason?: string;
   className?: string;
   autoSyncAllPages?: boolean;
   layoutVariant?: "default" | "immersive";
+  betweenTimelineAndComposer?: ReactNode;
+  extraInvalidateQueryKeys?: readonly (readonly unknown[])[];
 };
 
 export function EvaluationAssignmentSharedAiChat({
@@ -44,6 +50,8 @@ export function EvaluationAssignmentSharedAiChat({
   className = "",
   autoSyncAllPages = false,
   layoutVariant = "default",
+  betweenTimelineAndComposer,
+  extraInvalidateQueryKeys = [],
 }: Props) {
   const queryClient = useQueryClient();
   const [awaitingAi, setAwaitingAi] = useState(false);
@@ -68,12 +76,27 @@ export function EvaluationAssignmentSharedAiChat({
 
   const messagesError = messagesQuery.isError;
 
+  const timelineMessages = [...messages, ...optimistic];
+
+  const composerAccess = resolveAssignmentAiComposerAccess({ posterRole });
+  const effectiveCanPost = canPost && composerAccess.canPost;
+  const effectiveDisabledReason =
+    composerDisabledReason ?? composerAccess.disabledReason;
+
   const sendMutation = useMutation({
-    mutationFn: (body: { content: string; retryHumanMessageId?: string }) =>
-      postEvaluationAssignmentAiMessage(companyId, assignmentId, body),
+    mutationFn: (body: {
+      content: string;
+      retryHumanMessageId?: string;
+      replyToAiMessageId?: string;
+    }) => postEvaluationAssignmentAiMessage(companyId, assignmentId, body),
     onMutate: async (body) => {
       if (!posterRole) return;
       if (body.retryHumanMessageId) {
+        setProviderErrorHumanMessageId(null);
+        setAwaitingAi(true);
+        return;
+      }
+      if (isSelfAssessmentFormRequestMessage(body.content)) {
         setProviderErrorHumanMessageId(null);
         setAwaitingAi(true);
         return;
@@ -94,7 +117,7 @@ export function EvaluationAssignmentSharedAiChat({
     onSuccess: async (data) => {
       setOptimistic([]);
       setAwaitingAi(false);
-      if (data.providerError || !data.aiMessage) {
+      if (data.providerError) {
         setProviderErrorHumanMessageId(data.humanMessage.id);
       } else {
         setProviderErrorHumanMessageId(null);
@@ -109,6 +132,9 @@ export function EvaluationAssignmentSharedAiChat({
         queryClient.invalidateQueries({
           queryKey: evaluationAiConversationKey(companyId, assignmentId),
         }),
+        ...extraInvalidateQueryKeys.map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
       ]);
     },
     onError: (error) => {
@@ -132,7 +158,10 @@ export function EvaluationAssignmentSharedAiChat({
       const human =
         messages.find((m) => m.id === humanMessageId) ??
         optimistic.find((m) => m.id === humanMessageId);
-      const content = human?.content?.trim();
+      let content = human?.content?.trim();
+      if (!content) {
+        content = buildSelfAssessmentFormRequestMessage();
+      }
       if (!content) {
         toast.error("متن پیام برای تلاش دوباره یافت نشد.");
         return;
@@ -152,12 +181,20 @@ export function EvaluationAssignmentSharedAiChat({
     messagesQuery.isFetchingNextPage,
   ]);
 
-  const handleFormSubmit = useCallback<FormSubmissionHandler>(
-    async ({ title, answers }) => {
-      if (!canPost || !posterRole || sendMutation.isPending || awaitingAi) {
+  const handleFormSubmitReply = useCallback(
+    async (
+      replyToAiMessageId: string,
+      { title, answers }: FormSubmission,
+    ) => {
+      if (
+        !effectiveCanPost ||
+        !posterRole ||
+        sendMutation.isPending ||
+        awaitingAi
+      ) {
         return false;
       }
-      if (!answers.length) {
+      if (!answers.length || !replyToAiMessageId) {
         return false;
       }
       const answerLines = answers
@@ -167,10 +204,10 @@ export function EvaluationAssignmentSharedAiChat({
         )
         .join("\n");
       const content = `پاسخ‌های فرم «${title}» را برای ادامهٔ گفت‌وگو در نظر بگیر:\n${answerLines}`;
-      sendMutation.mutate({ content });
+      sendMutation.mutate({ content, replyToAiMessageId });
       return true;
     },
-    [awaitingAi, canPost, posterRole, sendMutation],
+    [awaitingAi, effectiveCanPost, posterRole, sendMutation],
   );
 
   const isChatBusy = sendMutation.isPending || awaitingAi;
@@ -198,15 +235,23 @@ export function EvaluationAssignmentSharedAiChat({
         autoSyncPages={autoSyncAllPages}
         variant={immersive ? "immersive" : "default"}
         isChatBusy={isChatBusy}
-        onFormSubmit={canPost && posterRole ? handleFormSubmit : undefined}
+        posterRole={posterRole}
+        onFormSubmitReply={handleFormSubmitReply}
         providerErrorHumanMessageId={providerErrorHumanMessageId}
-        onRetryProviderError={canPost ? handleRetryProviderError : undefined}
+        onRetryProviderError={
+          effectiveCanPost ? handleRetryProviderError : undefined
+        }
       />
+      {betweenTimelineAndComposer ? (
+        <div className="min-h-0 shrink-0 overflow-y-auto">
+          {betweenTimelineAndComposer}
+        </div>
+      ) : null}
       <EvaluationAiMessageComposer
-        canPost={canPost && Boolean(posterRole)}
+        canPost={effectiveCanPost && Boolean(posterRole)}
         isSending={isChatBusy}
         onSend={handleSend}
-        disabledReason={composerDisabledReason}
+        disabledReason={effectiveDisabledReason}
         variant={immersive ? "sticky" : "default"}
       />
     </div>

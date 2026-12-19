@@ -17,7 +17,7 @@ const evaluationErrorCopy: Record<string, string> = {
   FINAL_FORM_ANSWER_REQUIRED: "پاسخ تمام سؤال‌های الزامی لازم است",
   SELF_ASSESSMENT_ANSWER_REQUIRED: "پاسخ تمام سؤال‌های الزامی لازم است",
   DURING_PHASE_CLOSED: "مهلت مرحله حین دوره به پایان رسیده است",
-  FINAL_PHASE_CLOSED: "مهلت مرحله نهایی به پایان رسیده است",
+  FINAL_PHASE_CLOSED: "مهلت مرحله پایان دوره به پایان رسیده است",
   EVALUATION_RESULT_NOT_PUBLISHED: "نتیجه هنوز منتشر نشده است",
   EVALUATION_SYNTHESIS_MISSING: "گزارش جمع‌بندی هنوز آماده نیست",
   EVIDENCE_AUTHOR_REQUIRED: "فقط نویسنده می‌تواند شاهد را ویرایش کند",

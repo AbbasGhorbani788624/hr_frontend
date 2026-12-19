@@ -5,6 +5,62 @@ import { Textarea } from "../ui/Textarea";
 const textAreaClassName =
   "mt-1 min-h-24 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
+type ChoiceOption = { id: string; label: string };
+
+/** API schema may use string options (AI) or { id, label } (templates). */
+export function coerceChoiceOptions(
+  raw: EvaluationFormQuestion["config"]["options"],
+): ChoiceOption[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((entry, index) => {
+    if (typeof entry === "string") {
+      const label = entry.trim();
+      return { id: label, label };
+    }
+    const label =
+      typeof entry?.label === "string" ? entry.label.trim() : "";
+    const id =
+      typeof entry?.id === "string" && entry.id.length > 0
+        ? entry.id
+        : label || `option-${index}`;
+    return { id, label };
+  });
+}
+
+export function formatEvaluationQuestionAnswer(
+  question: EvaluationFormQuestion,
+  value: unknown,
+): string {
+  if (value === null || value === undefined || value === "") {
+    return "";
+  }
+  if (question.questionType === "YES_NO") {
+    return value === true ? "بله" : "خیر";
+  }
+  if (question.questionType === "SINGLE_CHOICE") {
+    const options = coerceChoiceOptions(question.config.options);
+    const id = typeof value === "string" ? value : null;
+    const option = id ? options.find((item) => item.id === id) : undefined;
+    return option?.label ?? (typeof value === "string" ? value : "");
+  }
+  if (question.questionType === "MULTIPLE_CHOICE") {
+    const selected = Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === "string")
+      : [];
+    const options = coerceChoiceOptions(question.config.options);
+    const labels = options
+      .filter((option) => selected.includes(option.id))
+      .map((option) => option.label)
+      .filter(Boolean);
+    if (labels.length) return labels.join("، ");
+    return selected.join("، ");
+  }
+  if (question.questionType === "RATING_SCALE") {
+    return `امتیاز ${toFarsiNumber(String(value))}`;
+  }
+  return String(value);
+}
+
 export function EvaluationQuestionView({
   question,
   index,
@@ -97,9 +153,10 @@ function EvaluationEditableAnswer({
   }
 
   if (question.questionType === "SINGLE_CHOICE") {
+    const options = coerceChoiceOptions(question.config.options);
     return (
       <div className="mt-3 space-y-2">
-        {(question.config.options ?? []).map((option) => (
+        {options.map((option) => (
           <label
             key={option.id ?? option.label}
             className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-text-primary"
@@ -122,9 +179,10 @@ function EvaluationEditableAnswer({
     const selected = Array.isArray(value)
       ? value.filter((item): item is string => typeof item === "string")
       : [];
+    const options = coerceChoiceOptions(question.config.options);
     return (
       <div className="mt-3 space-y-2">
-        {(question.config.options ?? []).map((option) => (
+        {options.map((option) => (
           <label
             key={option.id ?? option.label}
             className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-text-primary"
@@ -184,51 +242,25 @@ function EvaluationReadOnlyAnswer({
   question: EvaluationFormQuestion;
   value: unknown;
 }) {
-  if (value === null || value === undefined || value === "") {
+  const formatted = formatEvaluationQuestionAnswer(question, value);
+  if (!formatted) {
     return (
       <p className="mt-2 text-sm text-text-secondary">پاسخ ثبت نشده است.</p>
     );
   }
-  if (question.questionType === "YES_NO") {
-    return (
-      <p className="mt-2 text-sm font-medium text-text-primary">
-        {value === true ? "بله" : "خیر"}
-      </p>
-    );
-  }
-  if (question.questionType === "SINGLE_CHOICE") {
-    const option = (question.config.options ?? []).find(
-      (item) => item.id === value,
-    );
-    return (
-      <p className="mt-2 text-sm text-text-primary">
-        {option?.label ?? String(value)}
-      </p>
-    );
-  }
-  if (question.questionType === "MULTIPLE_CHOICE") {
-    const selected = Array.isArray(value)
-      ? value.filter((item): item is string => typeof item === "string")
-      : [];
-    const labels = (question.config.options ?? [])
-      .filter((option) => option.id && selected.includes(option.id))
-      .map((option) => option.label);
-    return (
-      <p className="mt-2 text-sm text-text-primary">
-        {labels.length ? labels.join("، ") : "پاسخ ثبت نشده است."}
-      </p>
-    );
-  }
   if (question.questionType === "RATING_SCALE") {
     return (
-      <p className="mt-2 text-sm font-bold text-primary">
-        امتیاز {toFarsiNumber(String(value))}
-      </p>
+      <p className="mt-2 text-sm font-bold text-primary">{formatted}</p>
+    );
+  }
+  if (question.questionType === "YES_NO") {
+    return (
+      <p className="mt-2 text-sm font-medium text-text-primary">{formatted}</p>
     );
   }
   return (
     <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-text-primary">
-      {String(value)}
+      {formatted}
     </p>
   );
 }

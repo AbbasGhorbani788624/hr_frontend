@@ -22,13 +22,13 @@ import { Textarea } from "../components/ui/Textarea";
 import {
   approveEvaluationGoals,
   bootstrapEvaluationFinalForm,
+  prepareEvaluationFinalForm,
   generateEvaluationFinalForm,
   getEvaluationAnalysis,
   getEvaluationAssignment,
   getEvaluationFinalForm,
   getEvaluationGoalsAgreementStatus,
   getEvaluationResult,
-  getEvaluationSelfAssessment,
   issueEvaluationExternalAccess,
   getEvaluationAssignmentAiConversation,
   listEvaluationGoals,
@@ -64,13 +64,17 @@ import {
 } from "../components/evaluation/evaluationAssignmentWorkspace";
 import { toFarsiNumber } from "../utils/TofarsiNumber";
 import { formatAssignmentCloseReasonDetail } from "../evaluation/evaluationParticipationDisplay";
-import { SelfAssessmentHubCard } from "../components/evaluation/SelfAssessmentHubCard";
 import {
   arePerformanceGoalsAgreed,
   isInitialPhaseEditable,
   isInitialPhaseReadOnlyArchive,
 } from "../evaluation/evaluationAssignmentInitialPhase";
-import { isDuringPhaseAiChatOpen } from "../evaluation/evaluationAssignmentDuringPhase";
+import { EvaluationAssignmentInitialAiSection } from "../evaluation/EvaluationAssignmentInitialAiSection";
+import {
+  isDuringPhaseAiChatOpen,
+  isFinalPhaseAiChatOpen,
+} from "../evaluation/evaluationAssignmentDuringPhase";
+import { EvaluationAssignmentEndAiSection } from "../evaluation/EvaluationAssignmentEndAiSection";
 import { EvaluationAssignmentSharedAiChat } from "../evaluation/EvaluationAssignmentSharedAiChat";
 import { evaluationAiConversationKey } from "../evaluation/evaluationAiChatKeys";
 import { EvaluationQuestionView } from "../components/evaluation/EvaluationSelfAssessmentQuestions";
@@ -202,7 +206,7 @@ function formatApprovalDate(value: string | null) {
 function phaseLabel(phase: string | null | undefined) {
   if (phase === "INITIAL") return "اولیه";
   if (phase === "DURING") return "حین دوره";
-  if (phase === "FINAL") return "نهایی";
+  if (phase === "FINAL") return "پایان دوره";
   return "—";
 }
 
@@ -255,13 +259,6 @@ export function EvaluationAssignmentPage() {
     assignmentId,
     "goals-agreement",
   ];
-  const selfAssessmentKey = [
-    "evaluation",
-    companyId,
-    "assignments",
-    assignmentId,
-    "self-assessment",
-  ];
   const finalFormKey = [
     "evaluation",
     companyId,
@@ -299,11 +296,7 @@ export function EvaluationAssignmentPage() {
     enabled: Boolean(assignmentQuery.data),
     queryFn: () => getEvaluationGoalsAgreementStatus(companyId, assignmentId),
   });
-  const selfAssessmentQuery = useQuery({
-    queryKey: selfAssessmentKey,
-    enabled: Boolean(assignmentQuery.data),
-    queryFn: () => getEvaluationSelfAssessment(companyId, assignmentId),
-  });
+  const workspaceTabHint = parseAssignmentWorkspaceTab(searchParams.get("tab"));
   const duringAiConversationQuery = useQuery({
     queryKey: evaluationAiConversationKey(companyId, assignmentId),
     enabled:
@@ -312,18 +305,29 @@ export function EvaluationAssignmentPage() {
     queryFn: () =>
       getEvaluationAssignmentAiConversation(companyId, assignmentId),
   });
+  const initialAiConversationQuery = useQuery({
+    queryKey: [
+      ...evaluationAiConversationKey(companyId, assignmentId),
+      "initial-tab",
+    ],
+    enabled:
+      Boolean(companyId && assignmentId && assignmentQuery.data) &&
+      (workspaceTabHint ??
+        defaultTabForPhase(assignmentQuery.data.currentPhase)) === "INITIAL" &&
+      arePerformanceGoalsAgreed(agreementQuery.data),
+    queryFn: () =>
+      getEvaluationAssignmentAiConversation(companyId, assignmentId),
+  });
+  const endTabSelected =
+    parseAssignmentWorkspaceTab(searchParams.get("tab")) === "END" ||
+    (!searchParams.get("tab") &&
+      assignmentQuery.data?.currentPhase === "FINAL");
   const finalFormQuery = useQuery({
     queryKey: finalFormKey,
     enabled:
-      Boolean(assignmentQuery.data) &&
-      assignmentQuery.data?.currentPhase === "FINAL" &&
-      Boolean(
-        hasAnyRole(["COMPANY_ADMIN"]) ||
-        (assignmentQuery.data.relationship === "TOP_DOWN"
-          ? assignmentQuery.data.evaluateeEmployeeId === employeeId
-          : !assignmentQuery.data.evaluatorExternalContactId &&
-            assignmentQuery.data.evaluatorEmployeeId === employeeId),
-      ),
+      Boolean(companyId && assignmentId && assignmentQuery.data) &&
+      endTabSelected &&
+      isPhaseAtLeast(assignmentQuery.data.currentPhase, "FINAL"),
     queryFn: () => getEvaluationFinalForm(companyId, assignmentId),
   });
   const analysisQuery = useQuery({
@@ -352,11 +356,29 @@ export function EvaluationAssignmentPage() {
       }),
     onSuccess: async (result) => {
       queryClient.setQueryData<EvaluationGoal[]>(goalsKey, result.goals);
+      queryClient.setQueryData<EvaluationGoalsAgreementStatus>(
+        agreementKey,
+        (current) =>
+          current
+            ? {
+                ...current,
+                hasAiSuggestion: true,
+                goalsSubmittedForAgreementAt: null,
+                evaluateeGoalsApprovedAt: null,
+                evaluatorGoalsApprovedAt: null,
+                goalCounts: {
+                  ...current.goalCounts,
+                  DRAFT: result.goals.length,
+                  PENDING_AGREEMENT: 0,
+                },
+              }
+            : current,
+      );
       setGoalsAreDirty(false);
       setUserPrompt("");
       setIsSuggestConfirmationOpen(false);
       toast.success(
-        `${toFarsiNumber(String(result.goals.length))} هدف برای بررسی پیشنهاد شد.`,
+        `${toFarsiNumber(String(result.goals.length))} هدف پیشنهاد شد؛ می‌توانید آن‌ها را ویرایش و سپس برای توافق ارسال کنید.`,
       );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: agreementKey }),
@@ -369,25 +391,11 @@ export function EvaluationAssignmentPage() {
       ),
   });
 
-  const saveMutation = useMutation({
-    mutationFn: (goals: EvaluationGoalInput[]) =>
-      replaceEvaluationGoals(companyId, assignmentId, goals),
-    onSuccess: async (goals) => {
-      queryClient.setQueryData<EvaluationGoal[]>(goalsKey, goals);
-      setGoalsAreDirty(false);
-      toast.success("اهداف ذخیره شدند.");
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: agreementKey }),
-        queryClient.invalidateQueries({ queryKey: assignmentKey }),
-      ]);
+  const sendGoalsForAgreementMutation = useMutation({
+    mutationFn: async (goals: EvaluationGoalInput[]) => {
+      await replaceEvaluationGoals(companyId, assignmentId, goals);
+      return submitEvaluationGoalsForAgreement(companyId, assignmentId);
     },
-    onError: (error) =>
-      toast.error(getApiErrorMessage(error, "ذخیرهٔ اهداف انجام نشد.")),
-  });
-
-  const submitMutation = useMutation({
-    mutationFn: () =>
-      submitEvaluationGoalsForAgreement(companyId, assignmentId),
     onSuccess: async (result) => {
       queryClient.setQueryData<EvaluationGoal[]>(goalsKey, result.goals);
       setGoalsAreDirty(false);
@@ -470,10 +478,29 @@ export function EvaluationAssignmentPage() {
       toast.error(getApiErrorMessage(error, "تولید فرم نهایی انجام نشد.")),
   });
 
+  const prepareFinalFormMutation = useMutation({
+    mutationFn: () => prepareEvaluationFinalForm(companyId, assignmentId),
+    onSuccess: async (form) => {
+      queryClient.setQueryData<EvaluationFinalForm>(finalFormKey, form);
+      await queryClient.invalidateQueries({ queryKey: finalFormKey });
+      toast.success("فرم نهایی از قالب دوره آماده شد.");
+    },
+    onError: (error) =>
+      toast.error(
+        getApiErrorMessage(error, "آماده‌سازی فرم نهایی انجام نشد."),
+      ),
+  });
+
   const bootstrapFinalFormMutation = useMutation({
     mutationFn: () => bootstrapEvaluationFinalForm(companyId, assignmentId),
-    onSuccess: async () => {
+    onSuccess: async (payload) => {
       await queryClient.invalidateQueries({ queryKey: finalFormKey });
+      if (payload?.skipped && payload?.reason === "MISSING_FINAL_SNAPSHOT") {
+        toast.error(
+          "قالب فرم این روش در دوره تنظیم یا منتشر نشده است؛ از تنظیمات دوره قالب را انتخاب کنید.",
+        );
+        return;
+      }
       toast.success("فرم نهایی بررسی یا آماده‌سازی شد.");
     },
     onError: (error) =>
@@ -500,7 +527,26 @@ export function EvaluationAssignmentPage() {
       setFinalResponses(form.responses ?? {});
       setIsFinalSubmitConfirmationOpen(false);
       await queryClient.invalidateQueries({ queryKey: assignmentKey });
-      toast.success("فرم نهایی ارسال شد.");
+      const relationship = assignmentQuery.data?.relationship;
+      if (relationship && relationship !== "TOP_DOWN") {
+        try {
+          await runEvaluationAnalysis(companyId, assignmentId, false);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: analysisKey }),
+            queryClient.invalidateQueries({ queryKey: resultKey }),
+          ]);
+          toast.success("فرم ارسال شد و تحلیل هوش مصنوعی اجرا شد.");
+        } catch (error) {
+          toast.error(
+            getApiErrorMessage(
+              error,
+              "فرم ارسال شد اما اجرای تحلیل ناموفق بود؛ از بخش تحلیل دوباره تلاش کنید.",
+            ),
+          );
+        }
+      } else {
+        toast.success("فرم نهایی ارسال شد.");
+      }
     },
     onError: (error) =>
       toast.error(getApiErrorMessage(error, "ارسال فرم نهایی انجام نشد.")),
@@ -540,6 +586,48 @@ export function EvaluationAssignmentPage() {
       setSearchParams(next, { replace: true });
     }
   }, [assignmentQuery.data?.currentPhase, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    const assignment = assignmentQuery.data;
+    if (!assignment || !employeeId) {
+      return;
+    }
+
+    const isEvaluatorOnAssignment =
+      assignment.evaluatorEmployeeId === employeeId;
+    const useTopDownEndChat =
+      assignment.relationship === "TOP_DOWN" &&
+      Boolean(assignment.evaluatorEmployeeId);
+    const initialPhaseArchive =
+      isInitialPhaseReadOnlyArchive(assignment) ||
+      assignment.status === "CLOSED";
+    const urlTab = parseAssignmentWorkspaceTab(searchParams.get("tab"));
+    const workspaceTab: AssignmentWorkspaceTab = initialPhaseArchive
+      ? "INITIAL"
+      : (urlTab ?? defaultTabForPhase(assignment.currentPhase));
+    const finalPhaseAiOpen = isFinalPhaseAiChatOpen(assignment);
+
+    if (
+      workspaceTab !== "END" ||
+      useTopDownEndChat ||
+      !isEvaluatorOnAssignment ||
+      !finalPhaseAiOpen ||
+      finalFormQuery.isLoading ||
+      finalFormQuery.data ||
+      prepareFinalFormMutation.isPending
+    ) {
+      return;
+    }
+    prepareFinalFormMutation.mutate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- auto-prepare template form once
+  }, [
+    assignmentQuery.data,
+    employeeId,
+    searchParams,
+    finalFormQuery.isLoading,
+    finalFormQuery.data,
+    prepareFinalFormMutation.isPending,
+  ]);
 
   if (!hasEmployeeProfile(user)) {
     return (
@@ -594,16 +682,19 @@ export function EvaluationAssignmentPage() {
     isInitialPhaseReadOnlyArchive(assignment) || isAssignmentClosed;
   const isInitialActive = initialPhaseEditable;
   const hasInternalEvaluator = Boolean(assignment.evaluatorEmployeeId);
+  const useTopDownEndChat =
+    assignment.relationship === "TOP_DOWN" && hasInternalEvaluator;
   const isLocked = (agreement?.goalCounts.LOCKED ?? 0) > 0;
   const goalsAgreedForAiHub = arePerformanceGoalsAgreed(agreement);
   const isPending =
     Boolean(agreement?.goalsSubmittedForAgreementAt) ||
     (agreement?.goalCounts.PENDING_AGREEMENT ?? 0) > 0;
+  const hasDraftGoals = goals.some((goal) => goal.status === "DRAFT");
   const canEditGoals =
     isEvaluator &&
     hasInternalEvaluator &&
     isInitialActive &&
-    Boolean(agreement?.hasAiSuggestion) &&
+    hasDraftGoals &&
     !isPending &&
     !isLocked;
   const canSuggest =
@@ -627,9 +718,9 @@ export function EvaluationAssignmentPage() {
     initialPhaseEditable;
   const isGoalsLoading = goalsQuery.isLoading || agreementQuery.isLoading;
   const isWorkspaceBusy =
-    saveMutation.isPending ||
+    sendGoalsForAgreementMutation.isPending ||
     suggestMutation.isPending ||
-    submitMutation.isPending;
+    approveMutation.isPending;
   const stage = isLocked ? "locked" : isPending ? "pending" : "draft";
   const goalsVersion = goals
     .map((goal) => `${goal.id}:${goal.updatedAt}:${goal.status}`)
@@ -666,9 +757,24 @@ export function EvaluationAssignmentPage() {
   }
   const duringCanPostAi =
     duringPhaseAiOpen && Boolean(duringPosterRole);
+  const finalPhaseAiOpen = isFinalPhaseAiChatOpen(assignment);
+
   const duringAiComposerDisabledReason = duringPhaseAiOpen
     ? undefined
     : "مهلت فاز حین دوره به پایان رسیده است؛ می‌توانید تاریخچهٔ گفتگو را مرور کنید.";
+
+  const initialAiParticipants = initialAiConversationQuery.data?.participants;
+  let initialPosterRole: "EVALUATEE" | "EVALUATOR" | null = null;
+  let initialPosterName: string | null = null;
+  if (isEvaluatee) {
+    initialPosterRole = "EVALUATEE";
+    initialPosterName =
+      initialAiParticipants?.evaluatee?.name ?? evaluateeDisplayName;
+  } else if (isEvaluator) {
+    initialPosterRole = "EVALUATOR";
+    initialPosterName =
+      initialAiParticipants?.evaluator?.name ?? evaluatorDisplayName;
+  }
 
   const goalsWorkspace = (
     <>
@@ -783,9 +889,12 @@ export function EvaluationAssignmentPage() {
             <GoalDraftEditor
               key={goalsVersion}
               goals={goals}
-              isSaving={isWorkspaceBusy}
+              isBusy={isWorkspaceBusy}
               onDirtyChange={setGoalsAreDirty}
-              onSave={(drafts) => saveMutation.mutate(drafts)}
+              onSendForAgreement={(drafts) =>
+                sendGoalsForAgreementMutation.mutate(drafts)
+              }
+              isSendingForAgreement={sendGoalsForAgreementMutation.isPending}
             />
           ) : goals.length > 0 ? (
             <GoalReadonlyList
@@ -811,37 +920,6 @@ export function EvaluationAssignmentPage() {
             </section>
           ) : null}
 
-          {canSuggest && goals.length > 0 ? (
-            <div className="flex flex-wrap justify-end gap-3">
-              <Button
-                type="button"
-                onClick={() => {
-                  if (goalsAreDirty) {
-                    toast.error("ابتدا تغییرات اهداف را ذخیره کنید.");
-                    return;
-                  }
-                  submitMutation.mutate();
-                }}
-                disabled={
-                  goalsAreDirty ||
-                  !agreement?.hasAiSuggestion ||
-                  isWorkspaceBusy
-                }
-                className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {submitMutation.isPending ? (
-                  <LoaderCircle
-                    className="size-4 animate-spin"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Check className="size-4" aria-hidden="true" />
-                )}
-                ارسال برای توافق
-              </Button>
-            </div>
-          ) : null}
-
           {canApprove ? (
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary-light/10 p-4">
               <div>
@@ -864,7 +942,7 @@ export function EvaluationAssignmentPage() {
                 ) : (
                   <Check className="size-4" aria-hidden="true" />
                 )}
-                تأیید توافق
+                تأیید
               </Button>
             </section>
           ) : null}
@@ -919,7 +997,9 @@ export function EvaluationAssignmentPage() {
             </dd>
           </div>
         </dl>
-        <AgreementStepper stage={stage} />
+        {workspaceTab === "INITIAL" && !initialPhaseArchive ? (
+          <AgreementStepper stage={stage} />
+        ) : null}
       </header>
       <EvaluationAssignmentRoleBanner
         isEvaluator={isEvaluator}
@@ -1071,16 +1151,20 @@ export function EvaluationAssignmentPage() {
           {!isAssignmentClosed ? goalsWorkspace : null}
 
           {!initialPhaseArchive ? (
-            <SelfAssessmentHubCard
+            <EvaluationAssignmentInitialAiSection
               companyId={companyId}
               assignmentId={assignmentId}
+              closesAt={
+                assignment.phases?.find((phase) => phase.phase === "INITIAL")
+                  ?.closesAt ?? null
+              }
+              initialPhaseOpen={isInitialActive}
+              goalsAgreed={goalsAgreedForAiHub}
+              goalsAgreementLoading={isGoalsLoading}
               isEvaluatee={isEvaluatee}
               isEvaluator={isEvaluator}
-              areGoalsLocked={goalsAgreedForAiHub}
-              isInitialActive={isInitialActive}
-              assessment={selfAssessmentQuery.data}
-              isAssessmentLoading={selfAssessmentQuery.isLoading}
-              isGoalsAgreementLoading={isGoalsLoading}
+              posterRole={initialPosterRole}
+              posterName={initialPosterName}
             />
           ) : null}
         </div>
@@ -1109,86 +1193,155 @@ export function EvaluationAssignmentPage() {
           )}
         </div>
       ) : null}
-      {workspaceTab === "FINAL" ? (
-        <div className="space-y-5" role="tabpanel" id="assignment-tab-FINAL">
+      {workspaceTab === "END" ? (
+        <div className="space-y-5" role="tabpanel" id="assignment-tab-END">
           {!isPhaseAtLeast(assignment.currentPhase, "FINAL") ? (
             <AssignmentPhasePlaceholder
-              title="فاز نهایی هنوز شروع نشده"
-              description="پس از ورود تخصیص به فاز «نهایی»، تکمیل فرم ارزیابی در این تب نمایش داده می‌شود."
+              title="فاز پایان دوره هنوز شروع نشده"
+              description="پس از ورود به فاز پایان دوره: از بالا به پایین با گفتگو و فرم هوشمند؛ سایر روش‌ها با فرم قالب دوره و تحلیل AI."
             />
           ) : (
-            <FinalFormSection
-              isEvaluatee={isEvaluatee}
-              isEvaluator={isEvaluator}
-              isCompanyAdmin={isCompanyAdmin}
-              relationship={assignment.relationship}
-              hasExternalEvaluator={Boolean(
+            <>
+              {Boolean(
                 assignment.evaluatorExternalContactId &&
                 !assignment.evaluatorEmployeeId,
+              ) ? (
+                <FinalFormSection
+                  isEvaluatee={isEvaluatee}
+                  isEvaluator={isEvaluator}
+                  isCompanyAdmin={isCompanyAdmin}
+                  relationship={assignment.relationship}
+                  hasExternalEvaluator
+                  form={finalFormQuery.data}
+                  isLoading={finalFormQuery.isLoading}
+                  responses={{
+                    ...(finalFormQuery.data?.responses ?? {}),
+                    ...finalResponses,
+                  }}
+                  prompt={finalPrompt}
+                  onPromptChange={setFinalPrompt}
+                  onResponseChange={(questionId, value) =>
+                    setFinalResponses((current) => ({
+                      ...current,
+                      [questionId]: value,
+                    }))
+                  }
+                  onGenerate={() => generateFinalFormMutation.mutate()}
+                  onBootstrap={() => bootstrapFinalFormMutation.mutate()}
+                  onPrepare={() => prepareFinalFormMutation.mutate()}
+                  onSave={() =>
+                    saveFinalFormMutation.mutate({
+                      ...(finalFormQuery.data?.responses ?? {}),
+                      ...finalResponses,
+                    })
+                  }
+                  onSubmit={() => setIsFinalSubmitConfirmationOpen(true)}
+                  isSubmitConfirmationOpen={isFinalSubmitConfirmationOpen}
+                  onSubmitConfirmationClose={() =>
+                    setIsFinalSubmitConfirmationOpen(false)
+                  }
+                  onSubmitConfirmed={() =>
+                    submitFinalFormMutation.mutate({
+                      ...(finalFormQuery.data?.responses ?? {}),
+                      ...finalResponses,
+                    })
+                  }
+                  isGenerating={generateFinalFormMutation.isPending}
+                  isBootstrapping={bootstrapFinalFormMutation.isPending}
+                  isPreparing={prepareFinalFormMutation.isPending}
+                  isSaving={saveFinalFormMutation.isPending}
+                  isSubmitting={submitFinalFormMutation.isPending}
+                />
+              ) : useTopDownEndChat ? (
+                <EvaluationAssignmentEndAiSection
+                  companyId={companyId}
+                  assignmentId={assignmentId}
+                  closesAt={
+                    assignment.phases?.find((phase) => phase.phase === "FINAL")
+                      ?.closesAt ?? null
+                  }
+                  finalPhaseOpen={finalPhaseAiOpen}
+                  isEvaluator={isEvaluator}
+                  isEvaluatee={isEvaluatee}
+                  evaluateeDisplayName={evaluateeDisplayName}
+                  posterRole={isEvaluator ? "EVALUATOR" : null}
+                  posterName={isEvaluator ? evaluatorDisplayName : null}
+                  finalForm={finalFormQuery.data}
+                  finalFormLoading={finalFormQuery.isLoading}
+                />
+              ) : (
+                <FinalFormSection
+                  isEvaluatee={isEvaluatee}
+                  isEvaluator={isEvaluator}
+                  isCompanyAdmin={isCompanyAdmin}
+                  relationship={assignment.relationship}
+                  hasExternalEvaluator={false}
+                  form={finalFormQuery.data}
+                  isLoading={
+                    finalFormQuery.isLoading ||
+                    prepareFinalFormMutation.isPending
+                  }
+                  responses={{
+                    ...(finalFormQuery.data?.responses ?? {}),
+                    ...finalResponses,
+                  }}
+                  prompt={finalPrompt}
+                  onPromptChange={setFinalPrompt}
+                  onResponseChange={(questionId, value) =>
+                    setFinalResponses((current) => ({
+                      ...current,
+                      [questionId]: value,
+                    }))
+                  }
+                  onGenerate={() => generateFinalFormMutation.mutate()}
+                  onBootstrap={() => bootstrapFinalFormMutation.mutate()}
+                  onPrepare={() => prepareFinalFormMutation.mutate()}
+                  onSave={() =>
+                    saveFinalFormMutation.mutate({
+                      ...(finalFormQuery.data?.responses ?? {}),
+                      ...finalResponses,
+                    })
+                  }
+                  onSubmit={() => setIsFinalSubmitConfirmationOpen(true)}
+                  isSubmitConfirmationOpen={isFinalSubmitConfirmationOpen}
+                  onSubmitConfirmationClose={() =>
+                    setIsFinalSubmitConfirmationOpen(false)
+                  }
+                  onSubmitConfirmed={() =>
+                    submitFinalFormMutation.mutate({
+                      ...(finalFormQuery.data?.responses ?? {}),
+                      ...finalResponses,
+                    })
+                  }
+                  isGenerating={generateFinalFormMutation.isPending}
+                  isBootstrapping={bootstrapFinalFormMutation.isPending}
+                  isPreparing={prepareFinalFormMutation.isPending}
+                  isSaving={saveFinalFormMutation.isPending}
+                  isSubmitting={submitFinalFormMutation.isPending}
+                />
               )}
-              form={finalFormQuery.data}
-              isLoading={finalFormQuery.isLoading}
-              responses={{
-                ...(finalFormQuery.data?.responses ?? {}),
-                ...finalResponses,
-              }}
-              prompt={finalPrompt}
-              onPromptChange={setFinalPrompt}
-              onResponseChange={(questionId, value) =>
-                setFinalResponses((current) => ({
-                  ...current,
-                  [questionId]: value,
-                }))
-              }
-              onGenerate={() => generateFinalFormMutation.mutate()}
-              onBootstrap={() => bootstrapFinalFormMutation.mutate()}
-              onSave={() =>
-                saveFinalFormMutation.mutate({
-                  ...(finalFormQuery.data?.responses ?? {}),
-                  ...finalResponses,
-                })
-              }
-              onSubmit={() => setIsFinalSubmitConfirmationOpen(true)}
-              isSubmitConfirmationOpen={isFinalSubmitConfirmationOpen}
-              onSubmitConfirmationClose={() =>
-                setIsFinalSubmitConfirmationOpen(false)
-              }
-              onSubmitConfirmed={() =>
-                submitFinalFormMutation.mutate({
-                  ...(finalFormQuery.data?.responses ?? {}),
-                  ...finalResponses,
-                })
-              }
-              isGenerating={generateFinalFormMutation.isPending}
-              isBootstrapping={bootstrapFinalFormMutation.isPending}
-              isSaving={saveFinalFormMutation.isPending}
-              isSubmitting={submitFinalFormMutation.isPending}
-            />
+              <AnalysisResultSection
+                canAnalyze={isEvaluator}
+                isEvaluatee={isEvaluatee}
+                analysis={analysisQuery.data}
+                analysisLoading={analysisQuery.isLoading}
+                analysisError={analysisQuery.error}
+                result={resultQuery.data}
+                resultLoading={resultQuery.isLoading}
+                resultError={resultQuery.error}
+                onRun={() => runAnalysisMutation.mutate(false)}
+                onRetry={(forceRetry) => runAnalysisMutation.mutate(forceRetry)}
+                isRunning={runAnalysisMutation.isPending}
+                onPublish={() => setIsPublishConfirmationOpen(true)}
+                isPublishing={publishResultMutation.isPending}
+                isPublishConfirmationOpen={isPublishConfirmationOpen}
+                onPublishConfirmationClose={() =>
+                  setIsPublishConfirmationOpen(false)
+                }
+                onPublishConfirmed={() => publishResultMutation.mutate()}
+              />
+            </>
           )}
-        </div>
-      ) : null}
-      {workspaceTab === "RESULT" ? (
-        <div className="space-y-5" role="tabpanel" id="assignment-tab-RESULT">
-          <AnalysisResultSection
-            canAnalyze={isEvaluator}
-            isEvaluatee={isEvaluatee}
-            analysis={analysisQuery.data}
-            analysisLoading={analysisQuery.isLoading}
-            analysisError={analysisQuery.error}
-            result={resultQuery.data}
-            resultLoading={resultQuery.isLoading}
-            resultError={resultQuery.error}
-            onRun={() => runAnalysisMutation.mutate(false)}
-            onRetry={(forceRetry) => runAnalysisMutation.mutate(forceRetry)}
-            isRunning={runAnalysisMutation.isPending}
-            onPublish={() => setIsPublishConfirmationOpen(true)}
-            isPublishing={publishResultMutation.isPending}
-            isPublishConfirmationOpen={isPublishConfirmationOpen}
-            onPublishConfirmationClose={() =>
-              setIsPublishConfirmationOpen(false)
-            }
-            onPublishConfirmed={() => publishResultMutation.mutate()}
-          />
         </div>
       ) : null}{" "}
       <Modal
@@ -1229,14 +1382,16 @@ export function EvaluationAssignmentPage() {
 
 function GoalDraftEditor({
   goals,
-  isSaving,
+  isBusy,
   onDirtyChange,
-  onSave,
+  onSendForAgreement,
+  isSendingForAgreement,
 }: {
   goals: EvaluationGoal[];
-  isSaving: boolean;
+  isBusy: boolean;
   onDirtyChange: (dirty: boolean) => void;
-  onSave: (goals: EvaluationGoalInput[]) => void;
+  onSendForAgreement: (goals: EvaluationGoalInput[]) => void;
+  isSendingForAgreement: boolean;
 }) {
   const [drafts, setDrafts] = useState<GoalDraft[]>(() =>
     goals.map(toGoalDraft),
@@ -1268,7 +1423,7 @@ function GoalDraftEditor({
             }
             changeDrafts((current) => [...current, newGoal()]);
           }}
-          disabled={drafts.length >= 12 || isSaving}
+          disabled={drafts.length >= 12 || isBusy}
           className="h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text-primary disabled:opacity-40"
         >
           <Plus className="size-4" aria-hidden="true" />
@@ -1295,7 +1450,7 @@ function GoalDraftEditor({
                   <Button
                     type="button"
                     aria-label="انتقال هدف به بالا"
-                    disabled={index === 0 || isSaving}
+                    disabled={index === 0 || isBusy}
                     onClick={() =>
                       changeDrafts((current) => moveGoal(current, index, -1))
                     }
@@ -1306,7 +1461,7 @@ function GoalDraftEditor({
                   <Button
                     type="button"
                     aria-label="انتقال هدف به پایین"
-                    disabled={index === drafts.length - 1 || isSaving}
+                    disabled={index === drafts.length - 1 || isBusy}
                     onClick={() =>
                       changeDrafts((current) => moveGoal(current, index, 1))
                     }
@@ -1317,7 +1472,7 @@ function GoalDraftEditor({
                   <Button
                     type="button"
                     aria-label="حذف هدف"
-                    disabled={isSaving}
+                    disabled={isBusy}
                     onClick={() =>
                       changeDrafts((current) =>
                         current.filter(
@@ -1336,7 +1491,7 @@ function GoalDraftEditor({
                 <Input
                   value={goal.title}
                   maxLength={300}
-                  disabled={isSaving}
+                  disabled={isBusy}
                   onChange={(event) => {
                     const title = event.currentTarget.value;
                     changeDrafts((current) =>
@@ -1354,7 +1509,7 @@ function GoalDraftEditor({
                 <Textarea
                   value={goal.successCriteria}
                   maxLength={5000}
-                  disabled={isSaving}
+                  disabled={isBusy}
                   onChange={(event) => {
                     const successCriteria = event.currentTarget.value;
                     changeDrafts((current) =>
@@ -1407,16 +1562,18 @@ function GoalDraftEditor({
       <div className="mt-5 flex justify-end border-t border-border pt-4">
         <Button
           type="button"
-          onClick={() => onSave(inputs)}
-          disabled={isSaving || Boolean(validationMessage)}
+          onClick={() => onSendForAgreement(inputs)}
+          disabled={
+            isBusy || isSendingForAgreement || Boolean(validationMessage)
+          }
           className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isSaving ? (
+          {isSendingForAgreement ? (
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
           ) : (
             <Check className="size-4" aria-hidden="true" />
           )}
-          {isSaving ? "در حال ذخیره..." : "ذخیرهٔ اهداف"}
+          {isSendingForAgreement ? "در حال ارسال..." : "ارسال برای توافق"}
         </Button>
       </div>
     </section>
@@ -1652,9 +1809,7 @@ function AnalysisResultSection({
           <h2 className="font-bold text-text-primary">
             تحلیل و نتیجهٔ ارزیابی
           </h2>
-          <p className="mt-1 text-xs leading-5 text-text-secondary">
-            تحلیل AI قبل از انتشار، فقط برای ادمین و ارزیاب قابل مشاهده است.
-          </p>
+         
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -1734,7 +1889,7 @@ function AnalysisResultSection({
                     }`}
                   >
                     {status?.status === "COMPLETED"
-                      ? "تکمیل‌شده"
+                      ? "پایان دوره"
                       : status?.status === "FAILED"
                         ? "ناموفق"
                         : status?.status === "RUNNING"
@@ -1977,10 +2132,12 @@ function FinalFormSection({
   onResponseChange,
   onGenerate,
   onBootstrap,
+  onPrepare,
   onSave,
   onSubmit,
   isGenerating,
   isBootstrapping,
+  isPreparing = false,
   isSaving,
   isSubmitting,
   isSubmitConfirmationOpen,
@@ -2000,10 +2157,12 @@ function FinalFormSection({
   onResponseChange: (questionId: string, value: unknown) => void;
   onGenerate: () => void;
   onBootstrap: () => void;
+  onPrepare?: () => void;
   onSave: () => void;
   onSubmit: () => void;
   isGenerating: boolean;
   isBootstrapping: boolean;
+  isPreparing?: boolean;
   isSaving: boolean;
   isSubmitting: boolean;
   isSubmitConfirmationOpen: boolean;
@@ -2014,10 +2173,7 @@ function FinalFormSection({
     return <GoalLoading label="در حال بارگذاری فرم نهایی..." />;
   }
 
-  const submitterIsEvaluatee = relationship === "TOP_DOWN";
-  const canSubmit = submitterIsEvaluatee
-    ? isEvaluatee
-    : isEvaluator && !hasExternalEvaluator;
+  const canSubmit = isEvaluator && !hasExternalEvaluator;
   const submitted = form?.status === "SUBMITTED";
   const questions = form?.formSchema?.questions ?? [];
 
@@ -2056,14 +2212,47 @@ function FinalFormSection({
   }
 
   if (!canSubmit) {
+    if (!form) {
+      return (
+        <section className="rounded-2xl border border-dashed border-border bg-surface p-6 text-center">
+          <h2 className="font-bold text-text-primary">فرم نهایی ارزیاب</h2>
+          <p className="mt-2 text-sm leading-6 text-text-secondary">
+            فرم نهایی توسط ارزیاب دربارهٔ شما تکمیل و ارسال می‌شود. پس از
+            انتشار نتیجه، خلاصه در همین تب و در کارتابل شما نمایش داده می‌شود.
+          </p>
+        </section>
+      );
+    }
     return (
-      <section className="rounded-2xl border border-dashed border-border bg-surface p-6 text-center">
-        <h2 className="font-bold text-text-primary">
-          فرم نهایی در این رابطه برای نقش شما قابل تکمیل نیست
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">
-          submitter مجاز مطابق رابطهٔ این تخصیص تعیین می‌شود.
-        </p>
+      <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
+        <div>
+          <h2 className="font-bold text-text-primary">
+            {form.formSchema?.title ?? "فرم نهایی"} (مشاهده)
+          </h2>
+          <p className="mt-1 text-xs text-text-secondary">
+            {submitted
+              ? "فرم توسط ارزیاب ارسال شده است."
+              : "فرم در حال تکمیل توسط ارزیاب است."}
+          </p>
+        </div>
+        {questions.length ? (
+          <ol className="mt-4 space-y-3">
+            {questions.map((question, index) => (
+              <EvaluationQuestionView
+                key={question.id ?? `${index}`}
+                question={question}
+                index={index}
+                responses={responses}
+                submitted
+                onResponseChange={onResponseChange}
+              />
+            ))}
+          </ol>
+        ) : (
+          <p className="mt-4 text-sm text-text-secondary">
+            محتوای فرم هنوز در دسترس نیست.
+          </p>
+        )}
       </section>
     );
   }
@@ -2110,7 +2299,7 @@ function FinalFormSection({
   }
 
   if (!form) {
-    if (relationship === "TOP_DOWN" && isEvaluatee) {
+    if (relationship === "TOP_DOWN" && isEvaluator) {
       return (
         <section className="rounded-2xl border border-primary/25 bg-gradient-to-b from-primary/5 to-surface p-4 shadow-sm sm:p-5">
           <div className="flex items-start gap-3">
@@ -2122,8 +2311,8 @@ function FinalFormSection({
                 تولید فرم نهایی هوشمند
               </h2>
               <p className="mt-1 text-xs leading-5 text-text-secondary">
-                فرم نهایی برای ارزیابی TOP_DOWN بر اساس اهداف، خودارزیابی و
-                شواهد ساخته می‌شود.
+                فرم نهایی TOP_DOWN را شما دربارهٔ ارزیابی‌شونده تکمیل می‌کنید؛
+                دستیار بر اساس اهداف، خودارزیابی و گفتگوی دوره آن را می‌سازد.
               </p>
             </div>
           </div>
@@ -2159,14 +2348,42 @@ function FinalFormSection({
       );
     }
 
+    if (relationship !== "TOP_DOWN" && isEvaluator && onPrepare) {
+      return (
+        <section className="rounded-2xl border border-border bg-surface p-6 text-center sm:p-8">
+          <h2 className="font-bold text-text-primary">فرم ارزیابی نهایی</h2>
+          <p className="mt-2 text-sm leading-6 text-text-secondary">
+            همان قالبی که هنگام ایجاد دوره برای این روش ارزیابی انتخاب شده
+            است. پس از آماده‌سازی، فرم را پر کنید و ارسال کنید؛ پاسخ‌ها برای
+            تحلیل هوش مصنوعی می‌روند (بدون گفتگوی چت).
+          </p>
+          <Button
+            type="button"
+            onClick={onPrepare}
+            disabled={isPreparing}
+            className="mt-4 h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {isPreparing ? (
+              <LoaderCircle
+                className="size-4 animate-spin"
+                aria-hidden="true"
+              />
+            ) : null}
+            {isPreparing ? "در حال آماده‌سازی..." : "بارگذاری فرم دوره"}
+          </Button>
+        </section>
+      );
+    }
+
     return (
       <section className="rounded-2xl border border-dashed border-border bg-surface p-6 text-center">
         <h2 className="font-bold text-text-primary">
           فرم نهایی هنوز آماده نشده است
         </h2>
         <p className="mt-2 text-sm leading-6 text-text-secondary">
-          ادمین یا bootstrapکنندهٔ تخصیص باید فرم نهایی را از snapshot آماده
-          کند.
+          {relationship !== "TOP_DOWN"
+            ? "فرم از قالب دوره بارگذاری می‌شود؛ ارزیاب می‌تواند آن را آماده کند."
+            : "ادمین یا bootstrapکنندهٔ تخصیص باید فرم نهایی را از snapshot آماده کند."}
         </p>
         {isCompanyAdmin ? (
           <Button
@@ -2205,7 +2422,9 @@ function FinalFormSection({
           {form.formSchema?.title ?? "فرم نهایی"}
         </h2>
         <p className="mt-1 text-xs text-text-secondary">
-          پاسخ‌ها فقط تا قبل از ارسال قابل ویرایش هستند.
+          {relationship !== "TOP_DOWN"
+            ? "فرم ثابت دوره؛ پس از ارسال، تحلیل AI اجرا می‌شود."
+            : "پاسخ‌ها فقط تا قبل از ارسال قابل ویرایش هستند."}
         </p>
       </div>
       {questions.length ? (
@@ -2224,17 +2443,22 @@ function FinalFormSection({
         <p className="mt-4 text-sm text-danger">فرم نهایی بدون سؤال است.</p>
       )}
       <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
-        <Button
-          type="button"
-          onClick={onSave}
-          disabled={isSaving || isSubmitting}
-          className="h-10 rounded-xl border border-border px-4 text-sm font-semibold text-text-primary disabled:opacity-50"
-        >
-          {isSaving ? (
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          ) : null}
-          ذخیرهٔ پیش‌نویس
-        </Button>
+        {relationship === "TOP_DOWN" ? (
+          <Button
+            type="button"
+            onClick={onSave}
+            disabled={isSaving || isSubmitting}
+            className="h-10 rounded-xl border border-border px-4 text-sm font-semibold text-text-primary disabled:opacity-50"
+          >
+            {isSaving ? (
+              <LoaderCircle
+                className="size-4 animate-spin"
+                aria-hidden="true"
+              />
+            ) : null}
+            ذخیرهٔ پیش‌نویس
+          </Button>
+        ) : null}
         <Button
           type="button"
           onClick={onSubmit}

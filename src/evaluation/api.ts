@@ -26,6 +26,7 @@ export type EvaluationCycle = {
   finalEndsAt: string;
   activatedAt: string | null;
   updatedAt: string;
+  formTemplateByRelationship?: Record<string, string>;
   assignmentCount?: number;
 };
 
@@ -54,12 +55,9 @@ export type EvaluationPhaseTimelineItem = {
 };
 
 export type EvaluationParticipationBucket =
-  | "PENDING_ACTION"
   | "ACTIVE"
-  | "NEAR_DEADLINE"
   | "COMPLETED"
-  | "CLOSED"
-  | "FUTURE";
+  | "CLOSED";
 
 export type EvaluationAssignment = {
   id: string;
@@ -128,6 +126,7 @@ export type EvaluationActivationReadiness = {
     {
       ready: boolean;
       templateId: string | null;
+      templateTitle?: string | null;
       version: number | null;
       questionCount: number;
     }
@@ -281,10 +280,8 @@ export type EvaluationParticipationAssignment = EvaluationAssignment & {
 
 export type EvaluationParticipationSummary = {
   active: number;
-  pendingAction: number;
   completed: number;
   closed: number;
-  nearDeadline: number;
 };
 
 export type EvaluationParticipationWorkbench = {
@@ -335,6 +332,7 @@ export type EvaluationCycleInput = {
   initialEndsAt: string;
   duringEndsAt: string;
   finalEndsAt: string;
+  formTemplateByRelationship?: Record<string, string>;
 };
 
 export type EvaluationFormRelationship =
@@ -375,7 +373,7 @@ export type EvaluationFormQuestionInput = Omit<
 export type EvaluationFormTemplate = {
   id: string;
   companyId: string;
-  relationship: EvaluationFormRelationship;
+  relationship: EvaluationFormRelationship | null;
   title: string;
   status: "DRAFT" | "PUBLISHED";
   version: number | null;
@@ -1019,15 +1017,47 @@ export async function listEligibleEvaluators(
   };
 }
 
+export type EvaluationFormTemplateListPage = {
+  items: EvaluationFormTemplate[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+export type EvaluationFormTemplatePickerItem = {
+  id: string;
+  title: string;
+  status: "PUBLISHED";
+  relationship: EvaluationFormRelationship | null;
+  updatedAt: string;
+  questionCount: number;
+};
+
 export async function listEvaluationFormTemplates(
   companyId: string,
-  relationship?: EvaluationFormRelationship,
-  status?: EvaluationFormTemplate["status"],
+  params?: {
+    relationship?: EvaluationFormRelationship;
+    status?: EvaluationFormTemplate["status"];
+    q?: string;
+    page?: number;
+    pageSize?: number;
+  },
 ) {
-  const { data } = await api.get<ApiEnvelope<EvaluationFormTemplate[]>>(
+  const { data } = await api.get<ApiEnvelope<EvaluationFormTemplateListPage>>(
     `${companyPath(companyId)}/evaluation-form-templates`,
-    { params: { relationship, status } },
+    { params },
   );
+  return data.data;
+}
+
+export async function pickEvaluationFormTemplates(
+  companyId: string,
+  params?: { q?: string; limit?: number },
+) {
+  const { data } = await api.get<
+    ApiEnvelope<EvaluationFormTemplatePickerItem[]>
+  >(`${companyPath(companyId)}/evaluation-form-templates/picker`, { params });
   return data.data;
 }
 
@@ -1043,21 +1073,11 @@ export async function getEvaluationFormTemplate(
 
 export async function createEvaluationFormTemplate(
   companyId: string,
-  input: { relationship: EvaluationFormRelationship; title: string },
+  input: { title: string; relationship?: EvaluationFormRelationship },
 ) {
   const { data } = await api.post<ApiEnvelope<EvaluationFormTemplate>>(
     `${companyPath(companyId)}/evaluation-form-templates`,
     input,
-  );
-  return data.data;
-}
-
-export async function createEvaluationFormTemplateVersion(
-  companyId: string,
-  templateId: string,
-) {
-  const { data } = await api.post<ApiEnvelope<EvaluationFormTemplate>>(
-    `${companyPath(companyId)}/evaluation-form-templates/${encodeURIComponent(templateId)}/versions`,
   );
   return data.data;
 }
@@ -1321,8 +1341,23 @@ export async function listEvaluationAssignmentAiMessages(
 export async function postEvaluationAssignmentAiMessage(
   companyId: string,
   assignmentId: string,
-  body: { content: string; retryHumanMessageId?: string },
+  body: {
+    content: string;
+    retryHumanMessageId?: string;
+    replyToAiMessageId?: string;
+  },
 ) {
+  const { logEvalFinalFormIo, previewEvalFinalFormText } = await import(
+    "./evaluationFinalFormIoDebug"
+  );
+  logEvalFinalFormIo("POST ai-conversation/messages request", {
+    companyId,
+    assignmentId,
+    contentPreview: previewEvalFinalFormText(body.content, 400),
+    contentLength: body.content?.length ?? 0,
+    retryHumanMessageId: body.retryHumanMessageId ?? null,
+    replyToAiMessageId: body.replyToAiMessageId ?? null,
+  });
   const { data } = await api.post<
     ApiEnvelope<{
       humanMessage: EvaluationAssignmentAiMessage;
@@ -1330,6 +1365,22 @@ export async function postEvaluationAssignmentAiMessage(
       providerError?: boolean;
     }>
   >(`${assignmentPath(companyId, assignmentId)}/ai-conversation/messages`, body);
+  logEvalFinalFormIo("POST ai-conversation/messages response", {
+    companyId,
+    assignmentId,
+    providerError: data.data.providerError ?? false,
+    humanMessageId: data.data.humanMessage?.id,
+    aiMessageId: data.data.aiMessage?.id,
+    aiContentPreview: previewEvalFinalFormText(
+      data.data.aiMessage?.content,
+      240,
+    ),
+    aiHasFormBlock: Boolean(
+      data.data.aiMessage?.aiResponse?.blocks?.some(
+        (block) => block?.type === "form",
+      ),
+    ),
+  });
   return data.data;
 }
 
@@ -1407,6 +1458,19 @@ export async function getEvaluationFinalForm(
   const { data } = await api.get<ApiEnvelope<EvaluationFinalForm | null>>(
     `${assignmentPath(companyId, assignmentId)}/final-form`,
   );
+  const { logEvalFinalFormIo } = await import("./evaluationFinalFormIoDebug");
+  logEvalFinalFormIo("GET final-form response", {
+    companyId,
+    assignmentId,
+    form: data.data
+      ? {
+          id: data.data.id,
+          status: data.data.status,
+          questionCount: data.data.formSchema?.questions?.length ?? 0,
+          title: data.data.formSchema?.title,
+        }
+      : null,
+  });
   return data.data;
 }
 
@@ -1419,6 +1483,31 @@ export async function generateEvaluationFinalForm(
     `${assignmentPath(companyId, assignmentId)}/final-form/generate`,
     input,
   );
+  return data.data;
+}
+
+export async function prepareEvaluationFinalForm(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { logEvalFinalFormIo } = await import("./evaluationFinalFormIoDebug");
+  logEvalFinalFormIo("POST final-form/prepare request", {
+    companyId,
+    assignmentId,
+  });
+  const { data } = await api.post<ApiEnvelope<EvaluationFinalForm>>(
+    `${assignmentPath(companyId, assignmentId)}/final-form/prepare`,
+  );
+  logEvalFinalFormIo("POST final-form/prepare response", {
+    companyId,
+    assignmentId,
+    form: {
+      id: data.data.id,
+      status: data.data.status,
+      questionCount: data.data.formSchema?.questions?.length ?? 0,
+      title: data.data.formSchema?.title,
+    },
+  });
   return data.data;
 }
 

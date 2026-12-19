@@ -91,7 +91,7 @@ export function StructureFlowStepper({
                 ) : isDone ? (
                   <CheckCircle2
                     className="size-4 shrink-0 text-success"
-                    aria-label="تکمیل‌شده"
+                    aria-label="پایان دوره"
                   />
                 ) : null}
               </span>

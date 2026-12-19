@@ -97,6 +97,7 @@ export function EvaluationAssignmentStatusBanner({ assignment }: Props) {
           phases={timeline}
           compact
           currentPhase={assignment.currentPhase}
+          assignmentId={assignment.id}
         />
       </div>
     </section>

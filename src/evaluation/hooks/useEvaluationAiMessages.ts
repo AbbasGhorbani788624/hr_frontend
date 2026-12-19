@@ -4,9 +4,15 @@ import {
   listEvaluationAssignmentAiMessages,
   type EvaluationAssignmentAiMessage,
 } from "../api";
-import { evaluationAiMessagesKey } from "../evaluationAiChatKeys";
+import {
+  evaluationAiMessagesKey,
+  isSelfAssessmentFormRequestMessage,
+} from "../evaluationAiChatKeys";
 
 const PAGE_SIZE = 15;
+
+const visibleInTimeline = (message: EvaluationAssignmentAiMessage) =>
+  !isSelfAssessmentFormRequestMessage(message.content);
 
 export function useEvaluationAiMessages(
   companyId: string,
@@ -57,9 +63,9 @@ export function useEvaluationAiMessages(
       );
       setOlderItems((current) => {
         const seen = new Set(current.map((message) => message.id));
-        const merged = [...(page.items ?? [])].filter(
-          (message) => message?.id && !seen.has(message.id),
-        );
+        const merged = [...(page.items ?? [])]
+          .filter(visibleInTimeline)
+          .filter((message) => message?.id && !seen.has(message.id));
         return [...merged, ...current];
       });
       const next = page.olderCursor ?? null;
@@ -80,7 +86,7 @@ export function useEvaluationAiMessages(
   ]);
 
   const messages = useMemo(() => {
-    const newest = latestQuery.data?.items ?? [];
+    const newest = (latestQuery.data?.items ?? []).filter(visibleInTimeline);
     if (!olderItems.length) return newest;
     const seen = new Set(olderItems.map((message) => message.id));
     const tail = newest.filter((message) => !seen.has(message.id));

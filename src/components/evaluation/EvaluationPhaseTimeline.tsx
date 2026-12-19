@@ -1,5 +1,10 @@
 import { Check, Circle } from "lucide-react";
+import { Link } from "react-router";
 import type { EvaluationPhaseTimelineItem } from "../../evaluation/api";
+import {
+  assignmentWorkspaceHref,
+  isTimelinePhaseNavigable,
+} from "./evaluationAssignmentWorkspace";
 import {
   evaluationPhaseDisplayStatusLabel,
   evaluationPhaseLabel,
@@ -13,23 +18,34 @@ type EvaluationPhaseTimelineProps = {
   phases: EvaluationPhaseTimelineItem[];
   compact?: boolean;
   currentPhase?: "INITIAL" | "DURING" | "FINAL" | null;
+  /** When set, open/completed/expired steps link to the assignment workspace tab. */
+  assignmentId?: string;
 };
 
 export function EvaluationPhaseTimeline({
   phases,
   compact = false,
   currentPhase = null,
+  assignmentId,
 }: EvaluationPhaseTimelineProps) {
   if (compact) {
     return (
       <ol className="space-y-2" aria-label="مراحل ارزیابی">
-        {phases.map((phase) => (
-          <CompactPhaseRow
-            key={phase.phase}
-            phase={phase}
-            visualStatus={resolveTimelineVisualStatus(phase, currentPhase)}
-          />
-        ))}
+        {phases.map((phase) => {
+          const visualStatus = resolveTimelineVisualStatus(phase, currentPhase);
+          return (
+            <CompactPhaseRow
+              key={phase.phase}
+              phase={phase}
+              visualStatus={visualStatus}
+              href={
+                assignmentId && isTimelinePhaseNavigable(visualStatus)
+                  ? assignmentWorkspaceHref(assignmentId, phase.phase)
+                  : null
+              }
+            />
+          );
+        })}
       </ol>
     );
   }
@@ -45,6 +61,46 @@ export function EvaluationPhaseTimeline({
         const connectorDone = visualStatus === "COMPLETED";
         const isLast = index === phases.length - 1;
         const remaining = formatRemainingDuration(phase.remainingMs);
+        const href =
+          assignmentId && isTimelinePhaseNavigable(visualStatus)
+            ? assignmentWorkspaceHref(assignmentId, phase.phase)
+            : null;
+        const body = (
+          <>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-text-primary">
+                  {evaluationPhaseLabel(phase.phase)}
+                </p>
+                <p className="mt-1 text-xs leading-5 text-text-secondary">
+                  {formatPersianDateTime(phase.opensAt)} —{" "}
+                  {formatPersianDateTime(phase.closesAt)}
+                </p>
+              </div>
+              <span
+                className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${phaseStatusBadgeClass(visualStatus)}`}
+              >
+                {evaluationPhaseDisplayStatusLabel(visualStatus)}
+              </span>
+            </div>
+            {visualStatus === "OPEN" && remaining ? (
+              <p className="mt-2 text-xs font-medium text-primary">
+                {remaining}
+              </p>
+            ) : null}
+            {visualStatus === "COMPLETED" && phase.closedAt ? (
+              <p className="mt-2 text-xs text-text-secondary">
+                تکمیل: {formatPersianDateTime(phase.closedAt)}
+              </p>
+            ) : null}
+            {visualStatus === "EXPIRED" ? (
+              <p className="mt-2 text-xs leading-5 text-danger">
+                {phase.expiredReason ??
+                  "این مرحله در مهلت مقرر انجام نشده و ارزیابی بسته شده است."}
+              </p>
+            ) : null}
+          </>
+        );
 
         return (
           <li key={phase.phase} className="relative flex gap-3">
@@ -62,38 +118,17 @@ export function EvaluationPhaseTimeline({
               ) : null}
             </div>
             <div className="min-w-0 flex-1 pb-6 pt-0.5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-text-primary">
-                    {evaluationPhaseLabel(phase.phase)}
-                  </p>
-                  <p className="mt-1 text-xs leading-5 text-text-secondary">
-                    {formatPersianDateTime(phase.opensAt)} —{" "}
-                    {formatPersianDateTime(phase.closesAt)}
-                  </p>
-                </div>
-                <span
-                  className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${phaseStatusBadgeClass(visualStatus)}`}
+              {href ? (
+                <Link
+                  to={href}
+                  className="-m-2 block rounded-xl p-2 transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  aria-label={`ورود به ${evaluationPhaseLabel(phase.phase)}`}
                 >
-                  {evaluationPhaseDisplayStatusLabel(visualStatus)}
-                </span>
-              </div>
-              {visualStatus === "OPEN" && remaining ? (
-                <p className="mt-2 text-xs font-medium text-primary">
-                  {remaining}
-                </p>
-              ) : null}
-              {visualStatus === "COMPLETED" && phase.closedAt ? (
-                <p className="mt-2 text-xs text-text-secondary">
-                  تکمیل: {formatPersianDateTime(phase.closedAt)}
-                </p>
-              ) : null}
-              {visualStatus === "EXPIRED" ? (
-                <p className="mt-2 text-xs leading-5 text-danger">
-                  {phase.expiredReason ??
-                    "این مرحله در مهلت مقرر انجام نشده و ارزیابی بسته شده است."}
-                </p>
-              ) : null}
+                  {body}
+                </Link>
+              ) : (
+                body
+              )}
             </div>
           </li>
         );
@@ -150,13 +185,15 @@ function StepIndicator({
 function CompactPhaseRow({
   phase,
   visualStatus,
+  href,
 }: {
   phase: EvaluationPhaseTimelineItem;
   visualStatus: ReturnType<typeof resolveTimelineVisualStatus>;
+  href: string | null;
 }) {
   const remaining = formatRemainingDuration(phase.remainingMs);
-  return (
-    <li className="flex gap-3 rounded-xl border border-border bg-background/60 p-3">
+  const inner = (
+    <>
       <StepIndicator status={visualStatus} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -173,6 +210,26 @@ function CompactPhaseRow({
           <p className="mt-1 text-xs text-primary">{remaining}</p>
         ) : null}
       </div>
+    </>
+  );
+
+  if (href) {
+    return (
+      <li>
+        <Link
+          to={href}
+          className="flex gap-3 rounded-xl border border-border bg-background/60 p-3 transition-colors hover:border-primary/30 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          aria-label={`ورود به ${evaluationPhaseLabel(phase.phase)}`}
+        >
+          {inner}
+        </Link>
+      </li>
+    );
+  }
+
+  return (
+    <li className="flex gap-3 rounded-xl border border-border bg-background/60 p-3">
+      {inner}
     </li>
   );
 }

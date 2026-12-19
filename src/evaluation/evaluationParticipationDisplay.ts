@@ -15,21 +15,21 @@ const phaseLabels: Record<string, string> = {
 const cycleStatusLabels: Record<string, string> = {
   DRAFT: "پیش‌نویس",
   ACTIVE: "فعال",
-  COMPLETED: "تکمیل‌شده",
+  COMPLETED: "پایان دوره",
 };
 
 const assignmentStatusLabels: Record<string, string> = {
   PENDING: "در انتظار شروع",
   ACTIVE: "در جریان",
   CLOSED: "بسته‌شده",
-  COMPLETED: "تکمیل‌شده",
+  COMPLETED: "پایان دوره",
   CANCELLED: "لغو‌شده",
 };
 
 const phaseDisplayLabels: Record<EvaluationPhaseDisplayStatus, string> = {
   PENDING: "در انتظار شروع",
   OPEN: "مرحله فعلی",
-  COMPLETED: "تکمیل‌شده",
+  COMPLETED: "پایان دوره",
   EXPIRED: "انجام‌نشده / منقضی‌شده",
 };
 

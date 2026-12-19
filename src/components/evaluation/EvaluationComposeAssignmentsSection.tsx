@@ -241,8 +241,10 @@ export function EvaluationComposeAssignmentsSection({
       ) : null}
 
       {rows.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-sm text-text-secondary">
-          پس از انتخاب دامنه، تخصیص‌ها به‌صورت خودکار پیشنهاد می‌شوند.
+        <p className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-sm leading-7 text-text-secondary">
+          {scopeReady
+            ? "افراد یا واحدهای انتخاب‌شده همان «دامنه» است. اگر جدول خالی می‌ماند، نام دوره و تاریخ شروع را وارد کنید؛ ردیف‌های تخصیص خودکار می‌آیند (هدف دوره برای فعال‌سازی لازم است، نه برای پیشنهاد تخصیص)."
+            : "در بخش «دامنه در سازمان» حداقل یک واحد (تیک کنار نام واحد) یا فرد (تیک کنار نام) را انتخاب کنید."}
         </p>
       ) : hideBottomUpAssignmentTable ? (
         <p
