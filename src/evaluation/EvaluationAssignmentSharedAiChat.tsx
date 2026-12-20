@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { FormSubmission } from "@/core/forms/types";
+import { AiChatFormBuilderPanel } from "../components/ai/AiChatFormBuilderPanel";
 import { EvaluationAiMessageComposer } from "../components/evaluation/EvaluationAiMessageComposer";
 import { EvaluationAiMessageTimeline } from "../components/evaluation/EvaluationAiMessageTimeline";
 import {
@@ -20,6 +21,7 @@ import { useEvaluationAiMessages } from "./hooks/useEvaluationAiMessages";
 import { getApiErrorMessage } from "../lib/api";
 import { resolveAssignmentAiComposerAccess } from "./evaluationAssignmentAiComposerGate";
 import type { AssignmentAiPosterRole } from "./evaluationAssignmentAiFormOwnership";
+import { EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL } from "./evaluationFormBuilderLabels";
 
 export {
   buildSelfAssessmentFormRequestMessage,
@@ -35,9 +37,24 @@ type Props = {
   composerDisabledReason?: string;
   className?: string;
   autoSyncAllPages?: boolean;
-  layoutVariant?: "default" | "immersive";
+  layoutVariant?: "default" | "immersive" | "fullscreen";
   betweenTimelineAndComposer?: ReactNode;
   extraInvalidateQueryKeys?: readonly (readonly unknown[])[];
+  formBuilder?: {
+    enabled: boolean;
+    /** بدون پنل توضیحات جدا؛ دکمه مستقیم درخواست را می‌فرستد (متن گفتگو در سرور) */
+    directAction?: boolean;
+    /** متن دکمه در خالی و کنار composer */
+    buttonLabel?: string;
+    /** راهنمای زیر ماسکوت وقتی چت خالی است */
+    emptyStateHint?: string;
+    title?: string;
+    description?: string;
+    placeholder?: string;
+    generateLabel?: string;
+    onGenerate: (prompt?: string) => void;
+    isGenerating: boolean;
+  };
 };
 
 export function EvaluationAssignmentSharedAiChat({
@@ -52,8 +69,11 @@ export function EvaluationAssignmentSharedAiChat({
   layoutVariant = "default",
   betweenTimelineAndComposer,
   extraInvalidateQueryKeys = [],
+  formBuilder,
 }: Props) {
   const queryClient = useQueryClient();
+  const [formBuilderOpen, setFormBuilderOpen] = useState(false);
+  const [formBuilderPrompt, setFormBuilderPrompt] = useState("");
   const [awaitingAi, setAwaitingAi] = useState(false);
   const [providerErrorHumanMessageId, setProviderErrorHumanMessageId] =
     useState<string | null>(null);
@@ -212,11 +232,41 @@ export function EvaluationAssignmentSharedAiChat({
 
   const isChatBusy = sendMutation.isPending || awaitingAi;
 
-  const immersive = layoutVariant === "immersive";
+  const immersive =
+    layoutVariant === "immersive" || layoutVariant === "fullscreen";
+  const timelineVariant =
+    layoutVariant === "fullscreen" ? "fullscreen" : immersive ? "immersive" : "default";
+  const composerVariant =
+    layoutVariant === "fullscreen"
+      ? "fullscreen"
+      : immersive
+        ? "sticky"
+        : "default";
+
+  const triggerFormBuilder = useCallback(() => {
+    if (!formBuilder?.enabled || formBuilder.isGenerating) return;
+    if (formBuilder.directAction) {
+      formBuilder.onGenerate();
+      return;
+    }
+    setFormBuilderOpen((open) => !open);
+  }, [formBuilder]);
+
+  const handleFormBuilderGenerate = () => {
+    if (!formBuilder?.enabled || formBuilder.isGenerating) return;
+    if (formBuilder.directAction) {
+      formBuilder.onGenerate();
+      return;
+    }
+    const trimmed = formBuilderPrompt.trim();
+    if (!trimmed) return;
+    formBuilder.onGenerate(trimmed);
+    setFormBuilderOpen(false);
+  };
 
   return (
     <div
-      className={`flex min-h-0 flex-1 flex-col ${immersive ? "gap-0" : "gap-3"} ${className}`}
+      className={`flex min-h-0 flex-1 flex-col ${layoutVariant === "fullscreen" ? "h-full" : ""} ${immersive ? "gap-0" : "gap-3"} ${className}`}
       dir="rtl"
     >
       {messagesError ? (
@@ -233,7 +283,7 @@ export function EvaluationAssignmentSharedAiChat({
         isAwaitingAi={awaitingAi}
         onLoadMore={loadMore}
         autoSyncPages={autoSyncAllPages}
-        variant={immersive ? "immersive" : "default"}
+        variant={timelineVariant}
         isChatBusy={isChatBusy}
         posterRole={posterRole}
         onFormSubmitReply={handleFormSubmitReply}
@@ -241,6 +291,17 @@ export function EvaluationAssignmentSharedAiChat({
         onRetryProviderError={
           effectiveCanPost ? handleRetryProviderError : undefined
         }
+        showFormBuilderCta={Boolean(
+          formBuilder?.enabled &&
+            (effectiveCanPost || Boolean(formBuilder.directAction)) &&
+            layoutVariant === "fullscreen",
+        )}
+        onFormBuilderCta={triggerFormBuilder}
+        formBuilderBusy={formBuilder?.isGenerating ?? false}
+        formBuilderCtaLabel={
+          formBuilder?.buttonLabel ?? EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL
+        }
+        formBuilderEmptyHint={formBuilder?.emptyStateHint}
       />
       {betweenTimelineAndComposer ? (
         <div className="min-h-0 shrink-0 overflow-y-auto">
@@ -252,7 +313,33 @@ export function EvaluationAssignmentSharedAiChat({
         isSending={isChatBusy}
         onSend={handleSend}
         disabledReason={effectiveDisabledReason}
-        variant={immersive ? "sticky" : "default"}
+        variant={composerVariant}
+        showFormBuilderButton={Boolean(
+          formBuilder?.enabled &&
+            (effectiveCanPost || Boolean(formBuilder.directAction)) &&
+            (timelineMessages.length > 0 || formBuilder.directAction),
+        )}
+        formBuilderOpen={formBuilderOpen}
+        onToggleFormBuilder={triggerFormBuilder}
+        formBuilderButtonLabel={
+          formBuilder?.buttonLabel ?? EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL
+        }
+        formBuilderPanel={
+          formBuilder?.enabled && !formBuilder.directAction ? (
+            <AiChatFormBuilderPanel
+              open={formBuilderOpen}
+              onClose={() => setFormBuilderOpen(false)}
+              prompt={formBuilderPrompt}
+              onPromptChange={setFormBuilderPrompt}
+              onGenerate={handleFormBuilderGenerate}
+              isGenerating={formBuilder.isGenerating}
+              title={formBuilder.title}
+              description={formBuilder.description}
+              placeholder={formBuilder.placeholder}
+              generateLabel={formBuilder.generateLabel}
+            />
+          ) : null
+        }
       />
     </div>
   );

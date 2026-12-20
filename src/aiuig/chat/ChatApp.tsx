@@ -16,10 +16,13 @@ import type { FormSubmission } from "../core/forms/types";
 
 export type ChatAppProps = {
   title?: string;
+  description?: string;
   conversationId?: string | null;
   storageScope?: string | null;
   lockConversation?: boolean;
   hideSidebarNewChat?: boolean;
+  /** No sidebar or history column — full-width conversation only. */
+  conversationOnly?: boolean;
 };
 
 export function ChatApp(props: ChatAppProps = {}) {
@@ -38,6 +41,8 @@ export function ChatApp(props: ChatAppProps = {}) {
       storageScope={props.storageScope}
       lockConversation={props.lockConversation}
       hideSidebarNewChat={props.hideSidebarNewChat}
+      conversationOnly={props.conversationOnly}
+      description={props.description}
     />
   );
 }
@@ -49,13 +54,17 @@ function ChatAppSession({
   storageScope,
   lockConversation,
   hideSidebarNewChat = false,
+  conversationOnly = false,
+  description,
 }: {
   ownerId: string | null;
   title?: string;
+  description?: string;
   conversationId?: string | null;
   storageScope?: string | null;
   lockConversation?: boolean;
   hideSidebarNewChat?: boolean;
+  conversationOnly?: boolean;
 }) {
   const chatSessionOptions: UseChatSessionOptions = {
     conversationId,
@@ -63,7 +72,10 @@ function ChatAppSession({
     lockConversation,
   };
   const [input, setInput] = useState("");
+  const [formBuilderOpen, setFormBuilderOpen] = useState(false);
+  const [formBuilderPrompt, setFormBuilderPrompt] = useState("");
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const hideSidebar = conversationOnly || hideSidebarNewChat;
   const [theme, setTheme] = useState<"light" | "dark">(() =>
     typeof document !== "undefined" &&
     document.documentElement.classList.contains("dark")
@@ -128,9 +140,14 @@ function ChatAppSession({
       className={`ai-studio relative flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden bg-background text-foreground${theme === "dark" ? " dark" : ""}`}
       dir="rtl"
     >
-      <ChatHeader title={title} mockMode={mockMode} />
+      <ChatHeader
+        title={title}
+        subtitle={description}
+        mockMode={mockMode}
+        conversationOnly={conversationOnly}
+      />
       <div className="relative flex min-h-0 min-w-0 flex-1">
-        {!hideSidebarNewChat ? (
+        {!hideSidebar ? (
           <ChatSidebar
             expanded={sidebarExpanded}
             onToggleExpanded={() => setSidebarExpanded((open) => !open)}
@@ -154,6 +171,20 @@ function ChatAppSession({
             isLoading={isLoading}
             onSend={() => void handleSend()}
             onCancel={cancelRequest}
+            showFormBuilderToggle={conversationOnly}
+            formBuilderOpen={formBuilderOpen}
+            onToggleFormBuilder={() => setFormBuilderOpen((open) => !open)}
+            formBuilderPrompt={formBuilderPrompt}
+            onFormBuilderPromptChange={setFormBuilderPrompt}
+            onFormBuilderGenerate={() => {
+              const trimmed = formBuilderPrompt.trim();
+              if (!trimmed || isLoading || !isHydrated) return;
+              setFormBuilderOpen(false);
+              setFormBuilderPrompt("");
+              void sendMessage(
+                `درخواست ساخت فرم:\n${trimmed}\n\nساختار فرم را به‌صورت بلوک فرم در پاسخ برگردان.`,
+              );
+            }}
           />
         </main>
       </div>

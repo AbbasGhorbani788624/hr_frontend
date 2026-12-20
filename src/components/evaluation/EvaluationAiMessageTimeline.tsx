@@ -1,4 +1,6 @@
-import { Bot, LoaderCircle, MessageSquare } from "lucide-react";
+import { Bot, LoaderCircle, Wand2 } from "lucide-react";
+import { EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL } from "../../evaluation/evaluationFormBuilderLabels";
+import { EvaluationAiAssistantMascot } from "./EvaluationAiAssistantMascot";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../ui/Button";
 import type { FormSubmission } from "@/core/forms/types";
@@ -18,7 +20,7 @@ type Props = {
   isAwaitingAi: boolean;
   onLoadMore: () => void;
   autoSyncPages?: boolean;
-  variant?: "default" | "immersive";
+  variant?: "default" | "immersive" | "fullscreen";
   isChatBusy?: boolean;
   posterRole?: AssignmentAiPosterRole | null;
   onFormSubmitReply?: (
@@ -27,6 +29,11 @@ type Props = {
   ) => Promise<boolean>;
   providerErrorHumanMessageId?: string | null;
   onRetryProviderError?: (humanMessageId: string) => void;
+  showFormBuilderCta?: boolean;
+  onFormBuilderCta?: () => void;
+  formBuilderBusy?: boolean;
+  formBuilderCtaLabel?: string;
+  formBuilderEmptyHint?: string;
 };
 
 export function EvaluationAiMessageTimeline({
@@ -44,8 +51,14 @@ export function EvaluationAiMessageTimeline({
   onFormSubmitReply,
   providerErrorHumanMessageId = null,
   onRetryProviderError,
+  showFormBuilderCta = false,
+  onFormBuilderCta,
+  formBuilderBusy = false,
+  formBuilderCtaLabel = EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL,
+  formBuilderEmptyHint,
 }: Props) {
-  const immersive = variant === "immersive";
+  const immersive = variant === "immersive" || variant === "fullscreen";
+  const fullscreen = variant === "fullscreen";
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [stickToBottom, setStickToBottom] = useState(true);
   const prevScrollHeightRef = useRef(0);
@@ -118,10 +131,12 @@ export function EvaluationAiMessageTimeline({
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className={`min-h-0 flex-1 basis-0 space-y-3 overflow-y-auto overscroll-contain p-1 sm:p-2 ${
-          immersive
-            ? "bg-transparent"
-            : "rounded-xl border border-border bg-background/40 p-3"
+        className={`min-h-0 flex-1 basis-0 overflow-y-auto overscroll-contain scrollbar-hide ${
+          fullscreen
+            ? "space-y-4 px-1 py-2 sm:px-2"
+            : immersive
+              ? "space-y-3 bg-transparent p-1 sm:p-2"
+              : "space-y-3 rounded-xl border border-border bg-background/40 p-3"
         }`}
         role="log"
         aria-live="polite"
@@ -134,22 +149,52 @@ export function EvaluationAiMessageTimeline({
           </div>
         ) : null}
         {!isLoading && merged.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-4 py-10 text-center sm:py-14">
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <Bot className="size-6" aria-hidden="true" />
-            </span>
-            <p className="mt-4 text-sm font-semibold text-text-primary">
-              گفت‌وگوی ارزیابی شما
-            </p>
-            <p className="mt-2 max-w-md text-xs leading-6 text-text-secondary">
-              درباره عملکرد، اهداف و خودارزیابی با دستیار هوشمند صحبت کنید.
-              پیام‌های شما برای ارزیاب و ارزیابی‌شونده مشترک است.
-            </p>
-            <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-teal-600 dark:text-teal-400">
-              <MessageSquare className="size-3.5" aria-hidden="true" />
-              اولین پیام را در کادر پایین بنویسید.
-            </p>
-          </div>
+          fullscreen ? (
+            <div className="flex min-h-[min(52vh,28rem)] flex-col items-center justify-center px-2 py-6 text-center">
+              <EvaluationAiAssistantMascot />
+              {showFormBuilderCta && formBuilderEmptyHint ? (
+                <p className="mt-4 max-w-lg text-xs leading-6 text-text-secondary">
+                  {formBuilderEmptyHint}
+                </p>
+              ) : showFormBuilderCta ? (
+                <p className="mt-4 max-w-lg text-xs leading-6 text-text-secondary">
+                  نیازها را در گفتگوی پایین بنویسید؛ هر زمان آماده بودید با دکمهٔ
+                  زیر فرم خودارزیابی را بسازید.
+                </p>
+              ) : null}
+              {showFormBuilderCta && onFormBuilderCta ? (
+                <button
+                  type="button"
+                  disabled={formBuilderBusy}
+                  onClick={onFormBuilderCta}
+                  className="evaluation-immersive-form-cta mt-5"
+                >
+                  {formBuilderBusy ? (
+                    <LoaderCircle
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Wand2 className="size-4 text-primary" aria-hidden="true" />
+                  )}
+                  {formBuilderCtaLabel}
+                </button>
+              ) : null}
+            
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center px-4 py-10 text-center sm:py-14">
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Bot className="size-6" aria-hidden="true" />
+              </span>
+              <p className="mt-4 text-sm font-semibold text-text-primary">
+                گفت‌وگوی ارزیابی شما
+              </p>
+              <p className="mt-2 max-w-md text-xs leading-6 text-text-secondary">
+                درباره عملکرد، اهداف و خودارزیابی با دستیار هوشمند صحبت کنید.
+              </p>
+            </div>
+          )
         ) : null}
         {merged.map((message) => (
           <MotionFragment
@@ -177,6 +222,26 @@ export function EvaluationAiMessageTimeline({
             }}
           />
         ))}
+        {!isLoading && merged.length > 0 && showFormBuilderCta && onFormBuilderCta ? (
+          <div className="mt-4 flex justify-center px-1 pb-2">
+            <button
+              type="button"
+              disabled={formBuilderBusy}
+              onClick={onFormBuilderCta}
+              className="evaluation-immersive-form-cta flex w-full max-w-lg justify-center"
+            >
+              {formBuilderBusy ? (
+                <LoaderCircle
+                  className="size-4 animate-spin"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Wand2 className="size-4 text-primary" aria-hidden="true" />
+              )}
+              {formBuilderCtaLabel}
+            </button>
+          </div>
+        ) : null}
         {optimisticMessages.some((m) => m.senderRole !== "AI") && isAwaitingAi ? (
           <div
             className="rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-4 text-sm text-text-secondary"
@@ -222,6 +287,18 @@ function MotionFragment({
   showEphemeralProviderError: boolean;
   onRetryEphemeral: () => void;
 }) {
+  const ephemeralContextLine =
+    showEphemeralProviderError &&
+    (message.senderRole === "EVALUATEE" || message.senderRole === "EVALUATOR")
+      ? `این خطا در پاسخ به پیام ${
+          message.senderRole === "EVALUATEE" ? "ارزیابی‌شونده" : "ارزیاب"
+        }${message.senderName ? ` (${message.senderName})` : ""} رخ داد.`
+      : null;
+  const allowEphemeralRetry =
+    showEphemeralProviderError &&
+    posterRole != null &&
+    message.senderRole === posterRole;
+
   return (
     <>
       <EvaluationAiChatMessageBubble
@@ -235,7 +312,15 @@ function MotionFragment({
       {showEphemeralProviderError ? (
         <EvaluationAiChatProviderError
           isChatBusy={isChatBusy}
-          onRetry={onRetryEphemeral}
+          contextLine={
+            ephemeralContextLine ??
+            (message.senderRole === "EVALUATEE" || message.senderRole === "EVALUATOR"
+              ? `این خطا در پاسخ به پیام ${
+                  message.senderRole === "EVALUATEE" ? "ارزیابی‌شونده" : "ارزیاب"
+                }${message.senderName ? ` (${message.senderName})` : ""} رخ داد.`
+              : null)
+          }
+          onRetry={allowEphemeralRetry ? onRetryEphemeral : undefined}
         />
       ) : null}
     </>

@@ -13,6 +13,7 @@ import {
 import { Button } from "../ui/Button";
 import { PersianDatePicker } from "../ui/PersianDatePicker";
 import { AssignedProfileContentPanel } from "./AssignedProfileContentPanel";
+import { PersonPerformanceGoalsPanel } from "./PersonPerformanceGoalsPanel";
 import { PersonExperienceSection } from "./PersonExperienceSection";
 import { PersonEducationSection } from "./PersonEducationSection";
 import { PersonTrainingSection } from "./PersonTrainingSection";
@@ -459,7 +460,8 @@ export function PersonalProfileSection({
         </div>
       ) : null}
       {activeTab === "performance" ? (
-        <div id="person-performance-panel" role="tabpanel">
+        <div id="person-performance-panel" role="tabpanel" className="space-y-4">
+          <PersonPerformanceGoalsPanel />
           <AssignedProfileContentPanel kind="performance" scope="EMPLOYEE" />
         </div>
       ) : null}

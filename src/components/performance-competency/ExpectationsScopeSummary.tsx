@@ -32,9 +32,7 @@ export function ExpectationsScopeSummary({
         {profileLoading ? (
           <span>در حال بررسی وضعیت پروفایل…</span>
         ) : profileStatus ? (
-          <span className="rounded-full bg-surface px-3 py-1 text-text-primary">
-            {profileViewLabelForScope(scope, profileStatus)}
-          </span>
+         <></>
         ) : (
           <span className="text-text-secondary">پروفایلی برای این مالک یافت نشد</span>
         )}

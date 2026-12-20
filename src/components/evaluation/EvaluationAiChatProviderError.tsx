@@ -5,11 +5,13 @@ import { Button } from "../ui/Button";
 type Props = {
   isChatBusy?: boolean;
   onRetry?: () => void;
+  contextLine?: string | null;
 };
 
 export function EvaluationAiChatProviderError({
   isChatBusy = false,
   onRetry,
+  contextLine = null,
 }: Props) {
   return (
     <div
@@ -17,7 +19,14 @@ export function EvaluationAiChatProviderError({
       role="alert"
       aria-live="assertive"
     >
-      <p className="text-sm font-semibold text-danger">
+      {contextLine ? (
+        <p className="text-xs font-medium text-text-secondary">{contextLine}</p>
+      ) : null}
+      <p
+        className={`text-sm font-semibold text-danger ${
+          contextLine ? "mt-2" : ""
+        }`}
+      >
         {EVALUATION_ASSIGNMENT_AI_PROVIDER_ERROR_DISPLAY}
       </p>
       {onRetry ? (

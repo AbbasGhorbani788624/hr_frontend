@@ -177,9 +177,9 @@ export type EvaluationParticipantSelection = {
   departmentIds?: string[];
   employeeIds?: string[];
   includeDescendants?: boolean;
-  /** از پایین به بالا: علاوه بر مافوق مستقیم، همهٔ اعضای واحد مدیر واحد را ارزیابی کنند */
+  /** ارزیابی توسط کارکنان: علاوه بر مافوق مستقیم، همهٔ اعضای واحد مدیر واحد را ارزیابی کنند */
   bottomUpAllEvaluateUnitManager?: boolean;
-  /** از بالا به پایین: همهٔ کارکنان هر واحد توسط مدیر همان واحد ارزیابی شوند */
+  /** ارزیابی توسط مدیر: همهٔ کارکنان هر واحد توسط مدیر همان واحد ارزیابی شوند */
   topDownAllEvaluatedByUnitManager?: boolean;
   evaluatorEmployeeId?: string;
   externalContact?: {
@@ -461,11 +461,20 @@ export type EvaluationSelfAssessmentAnalysis = {
   goalAlignmentNotes: string;
 };
 
+export type EvaluationSelfAssessmentLastFormGeneration = {
+  status: "FAILED" | "RUNNING";
+  aiRunId: string;
+  failedAt: string | null;
+  errorCode: string | null;
+  category: "NONE" | "USER" | "APP" | "AI_PROVIDER";
+};
+
 export type EvaluationSelfAssessment = {
   id?: string;
   assignmentId?: string;
   status?: "DRAFT" | "SUBMITTED" | "ANALYZED";
   displayStatus: SelfAssessmentDisplayStatus;
+  lastFormGeneration?: EvaluationSelfAssessmentLastFormGeneration | null;
   responses?: Record<string, unknown>;
   submittedAt?: string | null;
   formSnapshotId?: string;
@@ -1304,6 +1313,9 @@ export type EvaluationAssignmentAiMessage = {
     packedAt?: string | null;
   } | null;
   humanMessageId?: string | null;
+  /** پیام انسانی مرتبط وقتی پاسخ AI خطای provider است (حتی اگر پیام در timeline مخفی باشد) */
+  providerErrorForRole?: "EVALUATEE" | "EVALUATOR" | null;
+  providerErrorForSenderName?: string | null;
   createdAt: string;
 };
 
@@ -1362,7 +1374,12 @@ export async function postEvaluationAssignmentAiMessage(
     ApiEnvelope<{
       humanMessage: EvaluationAssignmentAiMessage;
       aiMessage: EvaluationAssignmentAiMessage | null;
-      providerError?: boolean;
+      providerError: boolean;
+      outcome: import("./evaluationAssignmentAiOutcome").AssignmentAiOutcome;
+      errorCategory: import("./evaluationAssignmentAiOutcome").AssignmentAiErrorCategory;
+      errorCode: string | null;
+      aiRunId: string | null;
+      humanMessageId: string | null;
     }>
   >(`${assignmentPath(companyId, assignmentId)}/ai-conversation/messages`, body);
   logEvalFinalFormIo("POST ai-conversation/messages response", {

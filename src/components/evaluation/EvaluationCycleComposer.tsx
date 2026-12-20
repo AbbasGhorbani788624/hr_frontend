@@ -61,6 +61,9 @@ import { toFarsiNumber } from "../../utils/TofarsiNumber";
 const fieldClassName =
   "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
+const textareaFieldClassName =
+  "mt-1 min-h-[6rem] w-full resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+
 const relationshipOptions: {
   value: EvaluationRelationship;
   title: string;
@@ -69,13 +72,13 @@ const relationshipOptions: {
 }[] = [
   {
     value: "TOP_DOWN",
-    title: "از بالا به پایین",
+    title: "ارزیابی توسط مدیر",
     hint: "مدیر واحد یا گزارش‌دهی مستقیم، ارزیاب می‌شود.",
     icon: ArrowDown,
   },
   {
     value: "BOTTOM_UP",
-    title: "از پایین به بالا",
+    title: "ارزیابی توسط کارکنان",
     hint: "زیردستان، مدیر انتخاب‌شده را ارزیابی می‌کنند.",
     icon: ArrowUp,
   },
@@ -641,19 +644,7 @@ export function EvaluationCycleComposer({
 
   return (
     <div className="space-y-6" dir="rtl">
-      <header className="rounded-2xl border border-primary/20 bg-surface p-4 sm:p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold text-text-primary">
-              {cycle ? "ویرایش دوره و تخصیص‌ها" : "دورهٔ جدید"}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-text-secondary">
-              سه بخش پایین را به‌ترتیب تکمیل کنید؛ تخصیص‌ها پس از انتخاب دامنه
-              خودکار پیشنهاد می‌شوند.
-            </p>
-          </div>
-        </div>
-      </header>
+     
 
       <div
         role="status"
@@ -771,10 +762,13 @@ export function EvaluationCycleComposer({
             id="compose-cycle"
             className="scroll-mt-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
           >
-            <h3 className="text-sm font-bold text-text-primary">مشخصات دوره</h3>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="sm:col-span-2 text-xs font-semibold text-text-secondary">
-                نام دوره
+            <h3 className="text-sm font-bold text-text-primary">مشخصات ارزیابی</h3>
+            <div
+              id="compose-cycle-fields"
+              className="relative z-20 mt-4 space-y-3"
+            >
+              <label className="block text-xs font-semibold text-text-secondary">
+                نام ارزیابی
                 <Input
                   value={values.name}
                   onChange={(e) => {
@@ -784,8 +778,8 @@ export function EvaluationCycleComposer({
                   className={fieldClassName}
                 />
               </label>
-              <label className="sm:col-span-2 text-xs font-semibold text-text-secondary">
-                هدف دوره
+              <label className="block text-xs font-semibold text-text-secondary">
+                هدف ارزیابی
                 <Textarea
                   value={values.purpose}
                   maxLength={CYCLE_PURPOSE_MAX_LENGTH}
@@ -795,7 +789,7 @@ export function EvaluationCycleComposer({
                       purpose: e.currentTarget?.value ?? "",
                     }))
                   }
-                  className={`${fieldClassName} min-h-[6rem]`}
+                  className={textareaFieldClassName}
                 />
                 <span className="mt-1 block text-[11px] font-normal text-text-secondary">
                   {toFarsiNumber(String(values.purpose.trim().length))} /{" "}
@@ -803,9 +797,19 @@ export function EvaluationCycleComposer({
                   به پر کردن تاریخ‌ها ندارد.
                 </span>
               </label>
+            </div>
+            <div
+              id="compose-cycle-dates"
+              className="relative z-0 mt-6 grid gap-3 border-t border-border pt-5 sm:grid-cols-2"
+            >
+              <p className="sm:col-span-2 text-xs font-semibold text-text-secondary">
+                تاریخ‌های دوره و مهلت فازها
+              </p>
               <label className="text-xs font-semibold text-text-secondary">
                 شروع
                 <PersianDatePicker
+                  openOnFocus={false}
+                  zIndex={200}
                   value={values.startDate}
                   onChange={(v) => setValues((c) => ({ ...c, startDate: v }))}
                   className={fieldClassName}
@@ -814,6 +818,8 @@ export function EvaluationCycleComposer({
               <label className="text-xs font-semibold text-text-secondary">
                 پایان
                 <PersianDatePicker
+                  openOnFocus={false}
+                  zIndex={200}
                   value={values.endDate}
                   onChange={(v) => setValues((c) => ({ ...c, endDate: v }))}
                   className={fieldClassName}
@@ -822,6 +828,8 @@ export function EvaluationCycleComposer({
               <label className="text-xs font-semibold text-text-secondary">
                 مهلت اولیه
                 <PersianDatePicker
+                  openOnFocus={false}
+                  zIndex={200}
                   includeTime
                   value={values.initialEndsAt}
                   onChange={(v) =>
@@ -833,6 +841,8 @@ export function EvaluationCycleComposer({
               <label className="text-xs font-semibold text-text-secondary">
                 مهلت حین دوره
                 <PersianDatePicker
+                  openOnFocus={false}
+                  zIndex={200}
                   includeTime
                   value={values.duringEndsAt}
                   onChange={(v) =>
@@ -844,6 +854,8 @@ export function EvaluationCycleComposer({
               <label className="sm:col-span-2 text-xs font-semibold text-text-secondary">
                 مهلت نهایی
                 <PersianDatePicker
+                  openOnFocus={false}
+                  zIndex={200}
                   includeTime
                   value={values.finalEndsAt}
                   onChange={(v) =>

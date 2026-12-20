@@ -4,10 +4,17 @@ import { Sparkles } from "lucide-react";
 
 type Props = {
   title: string;
+  subtitle?: string;
   mockMode?: boolean;
+  conversationOnly?: boolean;
 };
 
-export function ChatHeader({ title, mockMode = false }: Props) {
+export function ChatHeader({
+  title,
+  subtitle,
+  mockMode = false,
+  conversationOnly = false,
+}: Props) {
   return (
     <header className="z-10 flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-background/85 px-4 pb-2.5 pt-1 backdrop-blur-md sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
@@ -19,7 +26,12 @@ export function ChatHeader({ title, mockMode = false }: Props) {
             {title}
           </h1>
           <p className="text-xs text-muted-foreground">
-            {mockMode ? "حالت آزمایشی" : "دستیار هوشمند"}
+            {subtitle ??
+              (mockMode
+                ? "حالت آزمایشی"
+                : conversationOnly
+                  ? "محیط گفتگوی تمام‌عرض"
+                  : "دستیار هوشمند")}
           </p>
         </div>
       </div>

@@ -13,7 +13,6 @@ const phaseLabels: Record<string, string> = {
 };
 
 const cycleStatusLabels: Record<string, string> = {
-  DRAFT: "پیش‌نویس",
   ACTIVE: "فعال",
   COMPLETED: "پایان دوره",
 };
@@ -45,6 +44,348 @@ export function evaluationCycleStatusLabel(status: string | undefined) {
     return "—";
   }
   return cycleStatusLabels[status] ?? status;
+}
+
+export function evaluationCycleStatusBadgeClass(status: string | undefined) {
+  switch (status) {
+    case "ACTIVE":
+      return "bg-success/15 text-success";
+    case "COMPLETED":
+      return " text-text-secondary  ";
+    case "DRAFT":
+      return "bg-warning/15 text-warning";
+    default:
+      return "bg-background text-text-secondary  ";
+  }
+}
+
+export type CycleParticipationStatusCounts = {
+  completedCount: number;
+  incompleteCount: number;
+  inProgressCount: number;
+  overdueCount: number;
+};
+
+export type EvaluationParticipationCycleGroup = {
+  cycleId: string;
+  cycle: EvaluationCycle | null;
+  assignments: EvaluationParticipationAssignment[];
+  evaluatorAssignments: EvaluationParticipationAssignment[];
+  evaluateeAssignments: EvaluationParticipationAssignment[];
+  evaluatorCount: number;
+  evaluateeCount: number;
+  totalCount: number;
+  statusCounts: CycleParticipationStatusCounts;
+};
+
+function dedupeParticipationAssignments(
+  items: EvaluationParticipationAssignment[],
+): EvaluationParticipationAssignment[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.id)) {
+      return false;
+    }
+    seen.add(item.id);
+    return true;
+  });
+}
+
+export function summarizeCycleParticipationStatuses(
+  assignments: EvaluationParticipationAssignment[],
+): CycleParticipationStatusCounts {
+  const counts: CycleParticipationStatusCounts = {
+    completedCount: 0,
+    incompleteCount: 0,
+    inProgressCount: 0,
+    overdueCount: 0,
+  };
+
+  for (const assignment of assignments) {
+    if (assignment.status === "COMPLETED") {
+      counts.completedCount += 1;
+    } else if (assignment.status === "CLOSED") {
+      counts.incompleteCount += 1;
+    } else {
+      counts.inProgressCount += 1;
+    }
+    if (
+      assignment.phaseOverdue &&
+      assignment.status !== "CLOSED" &&
+      assignment.status !== "COMPLETED"
+    ) {
+      counts.overdueCount += 1;
+    }
+  }
+
+  return counts;
+}
+
+export function formatCycleParticipationSummaryLines(
+  counts: CycleParticipationStatusCounts,
+): string[] {
+  const lines: string[] = [];
+  if (counts.completedCount > 0) {
+    lines.push(
+      `${toFarsiNumber(String(counts.completedCount))} تخصیص تکمیل‌شده`,
+    );
+  }
+  if (counts.incompleteCount > 0) {
+    lines.push(
+      `${toFarsiNumber(String(counts.incompleteCount))} تخصیص ناقص`,
+    );
+  }
+  if (counts.inProgressCount > 0) {
+    lines.push(
+      `${toFarsiNumber(String(counts.inProgressCount))} تخصیص در جریان`,
+    );
+  }
+  if (counts.overdueCount > 0) {
+    lines.push(
+      `${toFarsiNumber(String(counts.overdueCount))} مورد با مهلت گذشته`,
+    );
+  }
+  return lines;
+}
+
+const cycleStatusSortRank: Record<string, number> = {
+  ACTIVE: 0,
+  DRAFT: 1,
+  COMPLETED: 2,
+};
+
+function compareParticipationCycleGroups(
+  a: EvaluationParticipationCycleGroup,
+  b: EvaluationParticipationCycleGroup,
+) {
+  const statusA = a.cycle?.status ?? "COMPLETED";
+  const statusB = b.cycle?.status ?? "COMPLETED";
+  const rankDiff =
+    (cycleStatusSortRank[statusA] ?? 3) - (cycleStatusSortRank[statusB] ?? 3);
+  if (rankDiff !== 0) {
+    return rankDiff;
+  }
+  const numA = a.cycle?.cycleNumber ?? 0;
+  const numB = b.cycle?.cycleNumber ?? 0;
+  if (numB !== numA) {
+    return numB - numA;
+  }
+  const endA = a.cycle?.endDate ? Date.parse(a.cycle.endDate) : 0;
+  const endB = b.cycle?.endDate ? Date.parse(b.cycle.endDate) : 0;
+  return endB - endA;
+}
+
+export function groupParticipationAssignmentsByCycle(
+  assignments: EvaluationParticipationAssignment[],
+): EvaluationParticipationCycleGroup[] {
+  const byCycleId = new Map<string, EvaluationParticipationAssignment[]>();
+
+  for (const assignment of assignments) {
+    const cycleId = assignment.cycleId || assignment.cycle?.id;
+    if (!cycleId) {
+      continue;
+    }
+    const bucket = byCycleId.get(cycleId) ?? [];
+    bucket.push(assignment);
+    byCycleId.set(cycleId, bucket);
+  }
+
+  const groups: EvaluationParticipationCycleGroup[] = [];
+  for (const [cycleId, rawItems] of byCycleId) {
+    const assignmentsForCycle = dedupeParticipationAssignments(rawItems);
+    const evaluatorAssignments = assignmentsForCycle.filter(
+      (item) => item.participationRole === "EVALUATOR",
+    );
+    const evaluateeAssignments = assignmentsForCycle.filter(
+      (item) => item.participationRole === "EVALUATEE",
+    );
+    const cycle =
+      assignmentsForCycle.find((item) => item.cycle)?.cycle ?? null;
+    const statusCounts = summarizeCycleParticipationStatuses(assignmentsForCycle);
+
+    groups.push({
+      cycleId,
+      cycle,
+      assignments: assignmentsForCycle,
+      evaluatorAssignments,
+      evaluateeAssignments,
+      evaluatorCount: evaluatorAssignments.length,
+      evaluateeCount: evaluateeAssignments.length,
+      totalCount: assignmentsForCycle.length,
+      statusCounts,
+    });
+  }
+
+  return groups.sort(compareParticipationCycleGroups);
+}
+
+export function findParticipationCycleGroup(
+  groups: EvaluationParticipationCycleGroup[],
+  cycleId: string,
+): EvaluationParticipationCycleGroup | undefined {
+  return groups.find((group) => group.cycleId === cycleId);
+}
+
+export function isEvaluateeAssignmentActionable(
+  assignment: EvaluationParticipationAssignment,
+): boolean {
+  return (
+    assignment.status !== "CLOSED" &&
+    assignment.status !== "COMPLETED" &&
+    assignment.status !== "CANCELLED"
+  );
+}
+
+function evaluateeHeroPriority(assignment: EvaluationParticipationAssignment) {
+  let score = 0;
+  if (assignment.cycle?.status === "ACTIVE") {
+    score += 100;
+  }
+  if (isEvaluateeAssignmentActionable(assignment)) {
+    score += 50;
+  }
+  if (assignment.phaseOverdue) {
+    score += 25;
+  }
+  if (assignment.status === "ACTIVE") {
+    score += 15;
+  }
+  if (assignment.status === "PENDING") {
+    score += 10;
+  }
+  return score;
+}
+
+/** Picks the evaluatee assignment to feature in “وضعیت فعلی من” (action-first). */
+export function pickPrimaryEvaluateeAssignment(
+  assignments: EvaluationParticipationAssignment[],
+  serverPrimary: EvaluationParticipationAssignment | null,
+): EvaluationParticipationAssignment | null {
+  if (!assignments.length) {
+    return null;
+  }
+
+  const actionable = assignments.filter(isEvaluateeAssignmentActionable);
+  const pool = actionable.length > 0 ? actionable : assignments;
+
+  const ranked = [...pool].sort(
+    (a, b) => evaluateeHeroPriority(b) - evaluateeHeroPriority(a),
+  );
+
+  if (
+    serverPrimary &&
+    pool.some((item) => item.id === serverPrimary.id) &&
+    evaluateeHeroPriority(serverPrimary) >= evaluateeHeroPriority(ranked[0]!)
+  ) {
+    return serverPrimary;
+  }
+
+  return ranked[0] ?? null;
+}
+
+/** Assignments shown in the hero switcher (same cycle as hero, or all actionable). */
+export type ParticipationCycleStatusFilter = "ALL" | "ACTIVE" | "COMPLETED";
+
+const PARTICIPATION_CYCLES_PAGE_SIZE = 10;
+const PARTICIPATION_ASSIGNMENTS_PAGE_SIZE = 10;
+
+export function getParticipationCyclesPageSize() {
+  return PARTICIPATION_CYCLES_PAGE_SIZE;
+}
+
+export function getParticipationAssignmentsPageSize() {
+  return PARTICIPATION_ASSIGNMENTS_PAGE_SIZE;
+}
+
+export function assignmentParticipationSortTimestamp(
+  assignment: EvaluationParticipationAssignment,
+): number {
+  const row = assignment as EvaluationParticipationAssignment & {
+    updatedAt?: string;
+    createdAt?: string;
+  };
+  const value =
+    row.updatedAt ?? assignment.closedAt ?? row.createdAt ?? null;
+  return value ? Date.parse(value) : 0;
+}
+
+export function sortParticipationAssignmentsNewestFirst(
+  assignments: EvaluationParticipationAssignment[],
+): EvaluationParticipationAssignment[] {
+  return [...assignments].sort(
+    (a, b) =>
+      assignmentParticipationSortTimestamp(b) -
+      assignmentParticipationSortTimestamp(a),
+  );
+}
+
+export function filterParticipationCycleGroups(
+  groups: EvaluationParticipationCycleGroup[],
+  options: {
+    searchQuery: string;
+    statusFilter: ParticipationCycleStatusFilter;
+  },
+): EvaluationParticipationCycleGroup[] {
+  const query = options.searchQuery.trim().toLowerCase();
+  return groups.filter((group) => {
+    if (options.statusFilter === "ACTIVE" && group.cycle?.status !== "ACTIVE") {
+      return false;
+    }
+    if (
+      options.statusFilter === "COMPLETED" &&
+      group.cycle?.status !== "COMPLETED"
+    ) {
+      return false;
+    }
+    if (!query) {
+      return true;
+    }
+    const name = group.cycle?.name ?? "";
+    return name.toLowerCase().includes(query);
+  });
+}
+
+export function paginateParticipationCycleGroups<T>(
+  items: T[],
+  page: number,
+  pageSize = PARTICIPATION_CYCLES_PAGE_SIZE,
+): {
+  pageItems: T[];
+  safePage: number;
+  totalPages: number;
+  total: number;
+} {
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = (safePage - 1) * pageSize;
+  return {
+    pageItems: items.slice(start, start + pageSize),
+    safePage,
+    totalPages,
+    total,
+  };
+}
+
+export function evaluateeAssignmentsForHeroSwitcher(
+  assignments: EvaluationParticipationAssignment[],
+  hero: EvaluationParticipationAssignment | null,
+): EvaluationParticipationAssignment[] {
+  if (!hero) {
+    return [];
+  }
+  const cycleId = hero.cycleId || hero.cycle?.id;
+  const inCycle = assignments.filter(
+    (item) => (item.cycleId || item.cycle?.id) === cycleId,
+  );
+  if (inCycle.length > 1) {
+    return inCycle;
+  }
+  const actionable = assignments.filter(isEvaluateeAssignmentActionable);
+  if (actionable.length > 1) {
+    return actionable;
+  }
+  return inCycle.length > 0 ? inCycle : [hero];
 }
 
 export function formatAssignmentCloseReasonDetail(
@@ -132,11 +473,11 @@ export function cyclePhaseScheduleLines(cycle: EvaluationCycle | null) {
 export function phaseStatusBadgeClass(status: EvaluationPhaseDisplayStatus) {
   switch (status) {
     case "COMPLETED":
-      return "bg-success/15 text-success";
+      return " text-success";
     case "OPEN":
       return "bg-primary/15 text-primary";
     case "EXPIRED":
-      return "bg-danger/15 text-danger";
+      return " text-danger";
     default:
       return "bg-background text-text-secondary border border-border";
   }
@@ -145,15 +486,15 @@ export function phaseStatusBadgeClass(status: EvaluationPhaseDisplayStatus) {
 export function assignmentStatusBadgeClass(status: string | undefined) {
   switch (status) {
     case "ACTIVE":
-      return "bg-primary/15 text-primary";
+      return " text-primary";
     case "COMPLETED":
-      return "bg-success/15 text-success";
+      return " text-success";
     case "CLOSED":
-      return "bg-danger/15 text-danger";
+      return " text-danger";
     case "PENDING":
-      return "bg-warning/15 text-warning";
+      return " text-warning";
     default:
-      return "bg-background text-text-secondary border border-border";
+      return " text-text-secondary border border-border";
   }
 }
 

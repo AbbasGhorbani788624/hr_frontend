@@ -20,6 +20,15 @@
   opacity: 1;
 }
 
+/* Date pickers in cycle composer: keep popper layers from blocking fields above. */
+#compose-cycle-fields {
+  isolation: isolate;
+}
+#compose-cycle-dates .rmdp-container {
+  position: relative;
+  z-index: 0;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
@@ -208,4 +217,238 @@ input[type="radio"]:disabled {
 
 textarea {
   outline: none;
+}
+
+/* —— چت تمام‌صفحهٔ ارزیابی (شروع / حین / پایان) —— */
+.evaluation-immersive-chat {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  background: var(--app-background);
+  color: var(--app-text-primary);
+}
+
+.evaluation-immersive-chat--hidden {
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.evaluation-immersive-chat::before,
+.evaluation-immersive-chat::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.evaluation-immersive-chat::before {
+  background:
+    radial-gradient(
+      ellipse 90% 55% at 50% 35%,
+      color-mix(in srgb, var(--app-primary) 20%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 50% 40% at 85% 75%,
+      color-mix(in srgb, var(--app-primary-light) 35%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 45% 35% at 10% 70%,
+      color-mix(in srgb, var(--app-primary) 12%, transparent),
+      transparent 65%
+    );
+}
+
+.evaluation-immersive-chat::after {
+  opacity: 0.55;
+  background-image:
+    repeating-linear-gradient(
+      105deg,
+      transparent,
+      transparent 48px,
+      color-mix(in srgb, var(--app-primary) 8%, transparent) 48px,
+      color-mix(in srgb, var(--app-primary) 8%, transparent) 49px
+    ),
+    repeating-linear-gradient(
+      -12deg,
+      transparent,
+      transparent 72px,
+      color-mix(in srgb, var(--app-border) 35%, transparent) 72px,
+      color-mix(in srgb, var(--app-border) 35%, transparent) 73px
+    );
+  mask-image: linear-gradient(to bottom, black 15%, transparent 85%);
+}
+
+.evaluation-immersive-chat__content {
+  position: relative;
+  z-index: 1;
+}
+
+.evaluation-ai-orbit {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  translate: -50% -50%;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--app-primary) 45%, transparent);
+  animation: evaluation-ai-orbit-spin 18s linear infinite;
+}
+
+.evaluation-ai-orbit--outer {
+  width: 130%;
+  height: 95%;
+  opacity: 0.7;
+}
+
+.evaluation-ai-orbit--inner {
+  width: 105%;
+  height: 78%;
+  opacity: 0.45;
+  animation-duration: 12s;
+  animation-direction: reverse;
+}
+
+.evaluation-ai-star {
+  position: absolute;
+  z-index: 2;
+  animation: evaluation-ai-star-pulse 2.4s ease-in-out infinite;
+}
+
+.evaluation-ai-star--1 {
+  left: 8%;
+  top: 28%;
+}
+
+.evaluation-ai-star--2 {
+  right: 6%;
+  top: 18%;
+  animation-delay: 0.8s;
+}
+
+.evaluation-ai-typing-bubble {
+  position: absolute;
+  z-index: 2;
+  left: 62%;
+  top: 8%;
+  min-width: 2rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-surface) 88%, var(--app-primary));
+  border: 1px solid color-mix(in srgb, var(--app-primary) 35%, var(--app-border));
+  color: var(--app-text-secondary);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+}
+
+@keyframes evaluation-ai-orbit-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes evaluation-ai-star-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+.evaluation-immersive-composer-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.45rem 0.45rem 0.45rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--app-primary) 35%, var(--app-border));
+  background: color-mix(in srgb, var(--app-surface) 82%, transparent);
+  box-shadow:
+    0 8px 32px color-mix(in srgb, var(--app-primary) 12%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--app-primary) 8%, transparent) inset;
+  backdrop-filter: blur(12px);
+}
+
+.evaluation-immersive-composer-bar textarea {
+  min-height: 2.75rem;
+  max-height: 8rem;
+  flex: 1;
+  resize: none;
+  border: 0;
+  background: transparent;
+  padding: 0.55rem 0.35rem;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  color: var(--app-text-primary);
+}
+
+.evaluation-immersive-composer-bar textarea::placeholder {
+  color: var(--app-text-secondary);
+}
+
+.evaluation-immersive-form-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.35rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--app-primary) 40%, var(--app-border));
+  background: color-mix(in srgb, var(--app-surface) 75%, var(--app-primary-light));
+  color: var(--app-text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--app-primary) 14%, transparent);
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.15s ease;
+}
+
+.evaluation-immersive-form-cta:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--app-primary) 55%, var(--app-border));
+  background: color-mix(in srgb, var(--app-primary-light) 45%, var(--app-surface));
+}
+
+.evaluation-immersive-form-cta:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.evaluation-immersive-close {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  inset-inline-end: max(0.75rem, env(safe-area-inset-right));
+  z-index: 30;
+  display: grid;
+  size: 2.5rem;
+  place-items: center;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
+  background: color-mix(in srgb, var(--app-surface) 70%, transparent);
+  color: var(--app-text-secondary);
+  backdrop-filter: blur(8px);
+}
+
+.evaluation-immersive-close:hover {
+  color: var(--app-text-primary);
+  border-color: color-mix(in srgb, var(--app-primary) 35%, var(--app-border));
 }

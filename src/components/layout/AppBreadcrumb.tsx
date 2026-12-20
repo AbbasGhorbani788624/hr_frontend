@@ -21,6 +21,29 @@ function isPathSegmentId(segment: string): boolean {
   );
 }
 
+function withEvaluationParticipationCycleCrumbs(
+  pathname: string,
+  crumbs: Crumb[],
+): Crumb[] {
+  const match = /^\/evaluation\/participation\/cycles\/([^/]+)$/.exec(pathname);
+  if (!match) {
+    return crumbs;
+  }
+
+  return [
+    {
+      to: "/evaluation/participation",
+      label: labelForBreadcrumbSegment("participation"),
+      isCurrent: false,
+    },
+    {
+      to: pathname,
+      label: "جزئیات دوره",
+      isCurrent: true,
+    },
+  ];
+}
+
 function withEvaluationAssignmentCrumbs(
   pathname: string,
   crumbs: Crumb[],
@@ -235,6 +258,7 @@ export function AppBreadcrumb() {
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   let crumbs = buildCrumbs(pathname);
+  crumbs = withEvaluationParticipationCycleCrumbs(pathname, crumbs);
   crumbs = withEvaluationAssignmentCrumbs(pathname, crumbs);
   crumbs = withPeopleDetailCrumbs(pathname, crumbs);
   crumbs = withStructureStepCrumbs(pathname, crumbs, searchParams);

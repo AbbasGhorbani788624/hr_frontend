@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { ExpectationsOwnerReadyGate } from "./ExpectationsOwnerReadyGate";
-import { GoalModeBanner } from "./GoalModeBanner";
 import { GoalDetailDrawer } from "./GoalDetailDrawer";
 import { PerformanceGoalFormModal } from "./PerformanceGoalFormModal";
 import { PerformanceGoalsGoalsList } from "./PerformanceGoalsGoalsList";
@@ -108,10 +107,6 @@ export function PerformanceGoalsTab({
     <div className="space-y-5">
       {!ownerReady ? (
         <ExpectationsOwnerReadyGate scope={scope} panelMode="goals" />
-      ) : null}
-
-      {ownerReady ? (
-        <GoalModeBanner scope={scope} ownerTitle={ownerTitle} />
       ) : null}
 
       {ownerReady && aiScope && entityId ? (

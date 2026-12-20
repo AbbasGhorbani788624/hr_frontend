@@ -39,16 +39,20 @@ export function SidebarItem({
   const hasChildren = Boolean(item.children?.length);
 
   return (
-    <div className="group relative">
+    <div className="group relative mb-3">
       <div className="flex items-center gap-1">
         <Button
           type="button"
           onClick={onClick}
-          className={`flex min-w-0 flex-1 items-center rounded-xl text-right text-sm font-medium transition-colors cursor-pointer ${
+          className={`flex min-w-0 flex-1 flex-row items-center rounded-xl text-right text-sm font-medium transition-colors cursor-pointer ${
             isActive
               ? "bg-primary text-white shadow-sm"
               : "text-text-secondary hover:bg-primary hover:text-white hover:shadow-sm"
-          } ${isCollapsed ? "size-10 justify-center" : "gap-3 px-3 py-3"}`}
+          } ${
+            isCollapsed
+              ? "size-10 shrink-0 justify-center"
+              : "w-full justify-start gap-3 px-3 py-2.5"
+          }`}
           aria-label={item.label}
           onMouseEnter={(event) =>
             isCollapsed && onTooltipShow(item.label, event)

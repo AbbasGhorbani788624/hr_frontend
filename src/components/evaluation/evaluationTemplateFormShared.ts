@@ -12,7 +12,7 @@ export const evaluationRelationships: {
   value: EvaluationFormRelationship;
   label: string;
 }[] = [
-  { value: "BOTTOM_UP", label: "از پایین به بالا" },
+  { value: "BOTTOM_UP", label: "ارزیابی توسط کارکنان" },
   { value: "PEER", label: "همکار" },
   { value: "INTERNAL_CUSTOMER", label: "مشتری داخلی" },
   { value: "EXTERNAL_CUSTOMER", label: "مشتری خارجی" },

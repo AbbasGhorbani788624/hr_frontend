@@ -1,7 +1,6 @@
 import { Input } from "../ui/Input";
 import {
   AtSign,
-  Bell,
   Check,
   ChevronDown,
   Eye,
@@ -22,6 +21,7 @@ import { hasEmployeeProfile } from "../../auth/authEmployee";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Modal } from "../ui/Modal";
 import { Button } from "../ui/Button";
+import { NotificationBell } from "./NotificationBell";
 
 type AccountView = "overview" | "username" | "password";
 
@@ -33,6 +33,17 @@ type ChangeUsernameResponse = {
     };
   };
 };
+
+function companyRoleDisplayLabel(code: string): string {
+  switch (code) {
+    case "COMPANY_ADMIN":
+      return "مدیرعامل";
+    case "EMPLOYEE":
+      return "کارمند";
+    default:
+      return "کاربر";
+  }
+}
 
 function AccountValue({
   label,
@@ -85,9 +96,10 @@ export function DashboardHeader() {
     : (user?.username ?? "کاربر");
   const avatarText = Array.from(displayName)[0] ?? "ک";
   const memberships =
-    user?.companyRoles.map(({ company, role }) =>
-      company ? `${role.name} · ${company.name}` : role.name,
-    ) ?? [];
+    user?.companyRoles.map(({ company, role }) => {
+      const label = companyRoleDisplayLabel(role.code);
+      return company ? `${label} · ${company.name}` : label;
+    }) ?? [];
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDarkMode);
@@ -215,7 +227,11 @@ export function DashboardHeader() {
                 <span className="block text-xs text-text-secondary">
                   {isSuperAdmin
                     ? "مدیر ارشد سامانه"
-                    : (user?.companyRoles[0]?.role.name ?? "کاربر")}
+                    : hasAnyRole(["COMPANY_ADMIN"])
+                      ? "مدیرعامل"
+                      : hasAnyRole(["EMPLOYEE"])
+                        ? "کارمند"
+                        : "کاربر"}
                 </span>
               </span>
               <ChevronDown
@@ -267,14 +283,7 @@ export function DashboardHeader() {
             )}
           </div>
 
-          <Button
-            type="button"
-            className="relative flex size-10 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-primary-light hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/40"
-            aria-label="اعلان‌ها"
-          >
-            <Bell className="size-5" aria-hidden="true" />
-            <span className="absolute right-2 top-2 size-2 rounded-full bg-danger ring-2 ring-surface" />
-          </Button>
+          <NotificationBell />
         </div>
       </header>
 

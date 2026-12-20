@@ -1,17 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { LoaderCircle, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { SelfAssessmentAnalysisArtifact } from "../components/evaluation/SelfAssessmentAnalysisArtifact";
 import { SelfAssessmentFormArtifact } from "../components/evaluation/SelfAssessmentFormArtifact";
-import { Textarea } from "../components/ui/Textarea";
-import { Button } from "../components/ui/Button";
 import {
   postEvaluationAssignmentAiMessage,
   retryEvaluationSelfAssessmentAnalysis,
   submitEvaluationSelfAssessment,
+  type EvaluationSelfAssessment,
 } from "./api";
+import { EvaluationAiChatFullscreenHost } from "../components/ai/EvaluationAiChatFullscreenHost";
+import { EvaluationFormStructurePreview } from "../components/ai/EvaluationFormStructurePreview";
 import { EvaluationAssignmentSharedAiChat } from "./EvaluationAssignmentSharedAiChat";
 import {
   buildSelfAssessmentFormRequestMessage,
@@ -20,6 +21,11 @@ import {
   selfAssessmentFormNoteStorageKey,
   selfAssessmentIntentStorageKey,
 } from "./evaluationAiChatKeys";
+import {
+  ASSIGNMENT_AI_OUTCOMES,
+  formatAiRunSupportId,
+  isSelfAssessmentAiProviderFailure,
+} from "./evaluationAssignmentAiOutcome";
 import { getEvaluationErrorMessage } from "./evaluationErrorCopy";
 import {
   patchEvaluationSelfAssessmentCache,
@@ -27,10 +33,8 @@ import {
 } from "./hooks/useEvaluationSelfAssessment";
 import { formatEvaluationAiMessageTime } from "./evaluationAiChatFormat";
 import { evaluationSelfAssessmentKey } from "./evaluationAiChatKeys";
+import { EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL } from "./evaluationFormBuilderLabels";
 import "@/ai-studio.css";
-
-const textAreaClassName =
-  "mt-1 min-h-16 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 type Props = {
   companyId: string;
@@ -63,7 +67,6 @@ export function EvaluationAssignmentInitialAiSection({
   const [searchParams, setSearchParams] = useSearchParams();
   const intentStartedRef = useRef(false);
   const [responses, setResponses] = useState<Record<string, unknown>>({});
-  const [optionalNote, setOptionalNote] = useState("");
   const [currentTime] = useState(() => Date.now());
 
   const assessmentQuery = useEvaluationSelfAssessment(
@@ -86,7 +89,7 @@ export function EvaluationAssignmentInitialAiSection({
   const startFormMutation = useMutation({
     mutationFn: (content: string) =>
       postEvaluationAssignmentAiMessage(companyId, assignmentId, { content }),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: evaluationAiMessagesKey(companyId, assignmentId),
@@ -101,7 +104,36 @@ export function EvaluationAssignmentInitialAiSection({
       await queryClient.refetchQueries({
         queryKey: evaluationSelfAssessmentKey(companyId, assignmentId),
       });
-      toast.success("درخواست تولید فرم در مکالمه ثبت شد.");
+      const fresh = queryClient.getQueryData<EvaluationSelfAssessment>(
+        evaluationSelfAssessmentKey(companyId, assignmentId),
+      );
+      const hasPersistedDraft =
+        fresh?.displayStatus === "DRAFT" &&
+        (fresh.formSchema?.questions?.length ?? 0) > 0;
+
+      if (hasPersistedDraft) {
+        toast.success("فرم خودارزیابی آماده شد.");
+        return;
+      }
+
+      if (
+        isSelfAssessmentAiProviderFailure(result) ||
+        result.outcome === ASSIGNMENT_AI_OUTCOMES.AI_FAILED
+      ) {
+        const supportId = formatAiRunSupportId(result.aiRunId);
+        toast.error(
+          supportId
+            ? `سرویس هوش مصنوعی فرم را نساخت؛ پیام شما در گفتگو ذخیره است. شناسه پیگیری: ${supportId}`
+            : "سرویس هوش مصنوعی فرم را نساخت؛ پیام شما در گفتگو ذخیره است. این از سمت شما نیست.",
+        );
+        return;
+      }
+
+      if (result.outcome === ASSIGNMENT_AI_OUTCOMES.FORM_CREATED) {
+        toast.message(
+          "درخواست ثبت شد؛ اگر فرم را نمی‌بینید، چند ثانیه بعد صفحه را رفرش کنید.",
+        );
+      }
     },
     onError: (error) =>
       toast.error(
@@ -143,13 +175,6 @@ export function EvaluationAssignmentInitialAiSection({
       toast.error(getEvaluationErrorMessage(error, "تحلیل مجدد انجام نشد.")),
   });
 
-  const handleStartSelfAssessment = useCallback(() => {
-    if (!isEvaluatee || !canPostAi || startFormMutation.isPending) return;
-    startFormMutation.mutate(
-      buildSelfAssessmentFormRequestMessage(optionalNote.trim() || undefined),
-    );
-  }, [canPostAi, isEvaluatee, optionalNote, startFormMutation]);
-
   useEffect(() => {
     if (intentStartedRef.current) return;
     if (searchParams.get("intent") !== "start-self-assessment") return;
@@ -177,7 +202,6 @@ export function EvaluationAssignmentInitialAiSection({
     );
     if (note) {
       sessionStorage.removeItem(selfAssessmentFormNoteStorageKey(assignmentId));
-      setOptionalNote(note);
     }
     startFormMutation.mutate(
       buildSelfAssessmentFormRequestMessage(note?.trim() || undefined),
@@ -234,6 +258,12 @@ export function EvaluationAssignmentInitialAiSection({
 
   const showFormPanel = hasPersistedForm;
 
+  const showAiFormFailureBanner =
+    isEvaluatee &&
+    assessment?.displayStatus === "NOT_STARTED" &&
+    assessment?.lastFormGeneration?.status === "FAILED" &&
+    assessment.lastFormGeneration.category === "AI_PROVIDER";
+
   const showStartSelfAssessment =
     isEvaluatee &&
     canPostAi &&
@@ -249,8 +279,8 @@ export function EvaluationAssignmentInitialAiSection({
             خودارزیابی و گفت‌وگو با دستیار
           </h2>
           <p className="mt-1 text-xs leading-5 text-text-secondary">
-            ارزیاب و ارزیابی‌شونده در یک نخ مشترک گفتگو می‌کنند؛ فرم خودارزیابی
-            در همین صفحه، زیر پیام‌ها نمایش داده می‌شود.
+            با «باز کردن دستیار هوشمند» وارد محیط تمام‌صفحه شوید؛ فرم خودارزیابی
+            هم در چت و هم در پیش‌نمایش زیر قابل مشاهده است.
           </p>
         </div>
         {closesAt ? (
@@ -268,43 +298,34 @@ export function EvaluationAssignmentInitialAiSection({
       </div>
 
       {showStartSelfAssessment ? (
-        <div className="mt-4 rounded-xl border border-dashed border-primary/30 bg-primary/5 p-3 sm:p-4">
-          <p className="text-xs leading-6 text-text-secondary">
-            برای تولید فرم خودارزیابی بر اساس اهداف قفل‌شده، دکمه زیر را بزنید
-            یا در چت با دستیار گفتگو کنید.
-          </p>
-          <label className="mt-3 block text-xs font-semibold text-text-secondary">
-            یادداشت اختیاری برای تولید فرم
-            <Textarea
-              value={optionalNote}
-              maxLength={4000}
-              onChange={(event) => setOptionalNote(event.currentTarget.value)}
-              className={textAreaClassName}
-              placeholder="زمینه یا موضوعی که باید در خودارزیابی دیده شود."
-            />
-          </label>
-          <div className="mt-3 flex justify-end">
-            <Button
-              type="button"
-              onClick={handleStartSelfAssessment}
-              disabled={startFormMutation.isPending}
-              className="h-10 gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white"
-            >
-              {startFormMutation.isPending ? (
-                <LoaderCircle className="size-4 animate-spin" />
-              ) : (
-                <Sparkles className="size-4" />
-              )}
-              شروع خودارزیابی
-            </Button>
-          </div>
-        </div>
+        <p className="mt-4 text-xs leading-6 text-text-secondary">
+          برای تولید فرم خودارزیابی، دستیار را باز کنید و «ایجاد فرم
+          خودارزیابی» را بزنید یا در چت درخواست بدهید.
+        </p>
       ) : null}
 
-      {startFormMutation.isPending ? (
-        <p className="mt-3 text-xs text-text-secondary">
-          در حال تولید فرم خودارزیابی…
-        </p>
+      {showAiFormFailureBanner && assessment?.lastFormGeneration ? (
+        <div
+          className="mt-4 rounded-xl border border-warning/40 bg-warning/5 px-3 py-3 text-xs leading-6 text-text-secondary"
+          role="status"
+        >
+          <p className="font-semibold text-text-primary">
+            آخرین تلاش برای ساخت فرم به‌خاطر سرویس هوش مصنوعی ناموفق بود
+          </p>
+          <p className="mt-1">
+            گفتگو و داده‌های شما سالم است؛ این خطا از اپلیکیشن شما نیست. دوباره
+            «ایجاد فرم خودارزیابی» را بزنید یا از چت «تلاش دوباره» استفاده
+            کنید.
+          </p>
+          {assessment.lastFormGeneration.aiRunId ? (
+            <p className="mt-2 text-[11px] text-text-secondary">
+              شناسه پیگیری:{" "}
+              <span className="font-mono">
+                {formatAiRunSupportId(assessment.lastFormGeneration.aiRunId)}
+              </span>
+            </p>
+          ) : null}
+        </div>
       ) : null}
 
       {assessmentQuery.isError ? (
@@ -321,6 +342,17 @@ export function EvaluationAssignmentInitialAiSection({
             تلاش دوباره
           </button>
         </p>
+      ) : null}
+
+      {showFormPanel && assessment?.formSchema?.questions?.length ? (
+        <div className="mt-4">
+          <EvaluationFormStructurePreview
+            title={assessment.formSchema.title}
+            description={undefined}
+            questions={assessment.formSchema.questions}
+            className="mb-3"
+          />
+        </div>
       ) : null}
 
       {showFormPanel && assessment ? (
@@ -365,13 +397,18 @@ export function EvaluationAssignmentInitialAiSection({
         </div>
       ) : null}
 
-      <div className="mt-5 flex max-h-[min(56vh,520px)] min-h-[min(40vh,360px)] flex-col overflow-hidden rounded-xl border border-border/70 bg-background/40">
+      <div className="mt-5">
         {!initialPhaseOpen && !canPostAi ? (
-          <p className="shrink-0 border-b border-border/60 bg-danger/5 px-4 py-2 text-xs leading-5 text-danger">
+          <p className="mb-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-xs leading-5 text-danger">
             مهلت مرحله اولیه به پایان رسیده است؛ ارسال پیام جدید ممکن نیست.
           </p>
         ) : null}
-        <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
+        <EvaluationAiChatFullscreenHost
+          title="دستیار هوشمند"
+          workspaceTitle="خودارزیابی و گفت‌وگو با دستیار"
+          description="ارزیاب و ارزیابی‌شونده در یک نخ مشترک گفتگو می‌کنند؛ تاریخچه با بستن و باز کردن حفظ می‌شود."
+          isProcessing={startFormMutation.isPending}
+        >
           <EvaluationAssignmentSharedAiChat
             companyId={companyId}
             assignmentId={assignmentId}
@@ -385,9 +422,27 @@ export function EvaluationAssignmentInitialAiSection({
                 : undefined)
             }
             className="min-h-0 flex-1"
-            layoutVariant="immersive"
+            layoutVariant="fullscreen"
+            formBuilder={
+              isEvaluatee &&
+              !isEvaluator &&
+              canPostAi &&
+              assessment?.displayStatus === "NOT_STARTED"
+                ? {
+                    enabled: true,
+                    directAction: true,
+                    buttonLabel: EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL,
+                    isGenerating: startFormMutation.isPending,
+                    onGenerate: () => {
+                      startFormMutation.mutate(
+                        buildSelfAssessmentFormRequestMessage(),
+                      );
+                    },
+                  }
+                : undefined
+            }
           />
-        </div>
+        </EvaluationAiChatFullscreenHost>
       </div>
     </section>
   );

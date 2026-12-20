@@ -10,10 +10,7 @@ import { ExpectationsHubGuide } from "./ExpectationsHubGuide";
 import { ExpectationsOwnerPanel } from "./ExpectationsOwnerPanel";
 import { ExpectationsScopeSummary } from "./ExpectationsScopeSummary";
 import { ExpectationsTerminologyBanner } from "./ExpectationsTerminologyBanner";
-import {
-  competencyTabGuide,
-  goalsTabGuide,
-} from "./expectationsPageCopy";
+import { competencyTabGuide } from "./expectationsPageCopy";
 import {
   buildExpectationsSearchParams,
   fetchEmployeeScopeOptions,
@@ -221,11 +218,6 @@ export function PerformanceCompetencyHub({
     onEntityChange: handleEntityChange,
   };
 
-  const tabGuide =
-    tab === "goals"
-      ? { title: "اهداف عملکردی", body: goalsTabGuide }
-      : { title: "شایستگی‌ها", body: competencyTabGuide };
-
   const entityKey = scope === "COMPANY" ? companyId : entityId;
   const ownerReady = scope === "COMPANY" || Boolean(entityId);
   const { listProfile, profilesQuery } = useGoalsListProfile(
@@ -281,7 +273,9 @@ export function PerformanceCompetencyHub({
         ) : null}
       </section>
 
-      <ExpectationsHubGuide title={tabGuide.title} body={tabGuide.body} />
+      {tab === "competency" ? (
+        <ExpectationsHubGuide title="شایستگی‌ها" body={competencyTabGuide} />
+      ) : null}
 
       <div
         className="grid gap-2 rounded-2xl border border-border bg-surface p-2 sm:grid-cols-2"

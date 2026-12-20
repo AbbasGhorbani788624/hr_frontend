@@ -31,6 +31,10 @@ type PersianDatePickerProps = {
   placeholder?: string;
   clearable?: boolean;
   includeTime?: boolean;
+  portal?: boolean;
+  zIndex?: number;
+  /** When false, calendar opens only on click (not focus). Helps avoid focus traps in dense forms. */
+  openOnFocus?: boolean;
 };
 
 function toPersianDate(value: string, includeTime: boolean) {
@@ -76,6 +80,9 @@ export function PersianDatePicker({
   placeholder = "انتخاب تاریخ",
   clearable,
   includeTime = false,
+  portal = true,
+  zIndex = portal ? 200 : 2,
+  openOnFocus = true,
 }: PersianDatePickerProps) {
   const canClear = clearable ?? !required;
   const displayFormat = includeTime ? "YYYY/MM/DD HH:mm" : "YYYY/MM/DD";
@@ -98,8 +105,8 @@ export function PersianDatePicker({
         calendarPosition="bottom-right"
         className="font-[Dana]"
         containerClassName="w-full"
-        portal
-        zIndex={200}
+        portal={portal}
+        zIndex={zIndex}
         editable={false}
         inputMode="none"
         render={(displayValue, openCalendar) => (
@@ -114,7 +121,7 @@ export function PersianDatePicker({
             disabled={disabled}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            onFocus={openCalendar}
+            onFocus={openOnFocus ? openCalendar : undefined}
             onClick={openCalendar}
             className={`${className} w-full cursor-pointer ${
               canClear && value ? "pe-9" : ""

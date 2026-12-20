@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   Inbox,
   ShieldCheck,
-  Sparkles,
   Target,
   UserPlus,
   UserRound,
@@ -135,18 +134,6 @@ export const tenantNavGroups: NavGroupConfig[] = [
       },
     ],
   },
-  {
-    id: "tenant-settings",
-    items: [
-      {
-        id: "custom-roles",
-        label: "نقش‌ها و مجوزها",
-        icon: ShieldCheck,
-        to: "/settings/custom-roles",
-        companyAdminOnly: true,
-      },
-    ],
-  },
 ];
 
 export const personalNavItems: NavItemConfig[] = [
@@ -155,12 +142,6 @@ export const personalNavItems: NavItemConfig[] = [
     label: "کارتابل ارزیابی",
     icon: Inbox,
     to: "/evaluation/participation",
-  },
-  {
-    id: "ai-studio",
-    label: "AI Studio",
-    icon: Sparkles,
-    to: "/ai-studio",
   },
   {
     id: "profile",

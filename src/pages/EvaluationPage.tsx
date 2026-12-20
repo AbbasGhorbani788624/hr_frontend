@@ -120,19 +120,19 @@ const CYCLES_PAGE_SIZE = 10;
 function cycleStatusBadgeClass(status: EvaluationCycleStatus) {
   switch (status) {
     case "DRAFT":
-      return "bg-warning/10 text-warning";
+      return "text-warning";
     case "ACTIVE":
-      return "bg-success/10 text-success";
+      return "text-success";
     case "COMPLETED":
-      return "bg-background text-text-secondary ring-1 ring-border";
+      return "text-text-secondary";
     default:
-      return "bg-background text-text-secondary";
+      return "text-text-secondary";
   }
 }
 
 const relationshipLabels: Record<string, string> = {
-  TOP_DOWN: "از بالا به پایین",
-  BOTTOM_UP: "از پایین به بالا",
+  TOP_DOWN: "ارزیابی توسط مدیر",
+  BOTTOM_UP: "ارزیابی توسط کارکنان",
   PEER: "همکار",
   INTERNAL_CUSTOMER: "مشتری داخلی",
   EXTERNAL_CUSTOMER: "مشتری خارجی",
@@ -376,7 +376,6 @@ export function EvaluationPage() {
     "ALL" | EvaluationCycleStatus
   >("ALL");
   const [selectedCycleId, setSelectedCycleId] = useState("");
-  const [userClearedSelection, setUserClearedSelection] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [initialAssignmentSelection, setInitialAssignmentSelection] =
     useState<ParticipantSelection | null>(null);
@@ -402,7 +401,6 @@ export function EvaluationPage() {
       toast.success("دوره ایجاد شد.");
       setInitialAssignmentSelection(participants);
       setIsCreateOpen(false);
-      setUserClearedSelection(true);
       setSelectedCycleId("");
       setStatusFilter("ALL");
       queryClient.setQueryData<EvaluationCycle[]>(
@@ -425,9 +423,7 @@ export function EvaluationPage() {
     (cycle) => cycle.id === selectedCycleId,
   )
     ? selectedCycleId
-    : userClearedSelection
-      ? ""
-      : (cycles[0]?.id ?? "");
+    : "";
   const selectedCycle = cycles.find(
     (cycle) => cycle.id === visibleSelectedCycleId,
   );
@@ -435,7 +431,7 @@ export function EvaluationPage() {
   return (
     <CompanyAdminPage
       title="ارزیابی"
-      subtitle="مرکز مدیریت دوره‌ها — قالب‌ها از تب «قالب‌های ارزیابی» در دسترس است."
+      subtitle="مرکز مدیریت دورهای ارزیابی — قالب‌ها از تب «قالب‌های ارزیابی» در دسترس است."
       guide=""
     >
       {!companyId ? (
@@ -461,7 +457,6 @@ export function EvaluationPage() {
                 }
                 onBack={() => {
                   setInitialAssignmentSelection(null);
-                  setUserClearedSelection(true);
                   setSelectedCycleId("");
                 }}
               />
@@ -472,7 +467,6 @@ export function EvaluationPage() {
                 onCompleted={async () => {
                   setIsCreateOpen(false);
                   setInitialAssignmentSelection(null);
-                  setUserClearedSelection(true);
                   setSelectedCycleId("");
                   setStatusFilter("ALL");
                   await queryClient.invalidateQueries({
@@ -487,11 +481,10 @@ export function EvaluationPage() {
                 error={cyclesQuery.error}
                 statusFilter={statusFilter}
                 onStatusChange={(status) => {
-                  setUserClearedSelection(false);
+                  setSelectedCycleId("");
                   setStatusFilter(status);
                 }}
                 onSelect={(cycleId) => {
-                  setUserClearedSelection(false);
                   setSelectedCycleId(cycleId);
                 }}
                 onCreate={() => setIsCreateOpen(true)}
@@ -701,13 +694,13 @@ function CycleCreationForm({
                 <SelectionRadio
                   checked={relationship === "TOP_DOWN"}
                   onChange={() => changeRelationship("TOP_DOWN")}
-                  title="از بالا به پایین"
+                  title="ارزیابی توسط مدیر"
                   description="مدیر بر پایهٔ رابطهٔ گزارش‌دهی یا مدیر واحد پیشنهاد می‌شود؛ در نبود رابطه، ارزیاب باید دستی تعیین شود."
                 />
                 <SelectionRadio
                   checked={relationship === "BOTTOM_UP"}
                   onChange={() => changeRelationship("BOTTOM_UP")}
-                  title="از پایین به بالا"
+                  title="ارزیابی توسط کارکنان"
                   description="اعضای واحد، مدیر آن را ارزیابی می‌کنند؛ برای انتخاب فرد، گزارش‌های مستقیم او ارزیاب هستند."
                 />
                 <SelectionRadio
@@ -1232,7 +1225,7 @@ function DepartmentSelectionCard({
       ) : null}
       {relationship === "BOTTOM_UP" && !effectiveManager?.manager ? (
         <p className="mt-2 text-xs text-warning">
-          برای ارزیابی از پایین به بالا، این واحد به مدیر فعال و مشخص نیاز دارد.
+          برای ارزیابی ارزیابی توسط کارکنان، این واحد به مدیر فعال و مشخص نیاز دارد.
         </p>
       ) : null}
     </article>
@@ -1383,15 +1376,16 @@ function CycleList({
     <section className="space-y-4 p-4 sm:p-5" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-bold text-text-primary">دوره‌ها</h2>
+          <h2 className="font-bold text-text-primary">دورهای ارزیابی</h2>
         </div>
         <Button
           type="button"
           onClick={onCreate}
           className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-white hover:bg-primary/90"
         >
+                  ارزیابی جدید
+
           <Plus className="size-4" aria-hidden="true" />
-          دورهٔ جدید
         </Button>
       </div>
       <label className="block max-w-xs text-xs font-semibold text-text-secondary">
@@ -1446,11 +1440,10 @@ function CycleList({
                 <tr className="border-b border-border text-text-secondary">
                   <th className={dataTableHeadCellClassName}>نام دوره</th>
                   <th className={dataTableHeadCellClassName}>شماره</th>
-                  <th className={dataTableHeadCellClassName}>وضعیت</th>
                   <th className={dataTableHeadCellClassName}>شروع</th>
                   <th className={dataTableHeadCellClassName}>پایان</th>
                   <th className={dataTableHeadCellClassName}>تخصیص</th>
-                  <th className={dataTableHeadCellClassName}>فعال‌سازی</th>
+                  <th className={dataTableHeadCellClassName}>وضعیت</th>
                   <th className={dataTableHeadCellClassName}>عملیات</th>
                 </tr>
               </thead>
@@ -1474,13 +1467,6 @@ function CycleList({
                       {toFarsiNumber(String(cycle.cycleNumber))}
                     </td>
                     <td className={dataTableBodyCellClassName}>
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${cycleStatusBadgeClass(cycle.status)}`}
-                      >
-                        {cycleStatusLabels[cycle.status]}
-                      </span>
-                    </td>
-                    <td className={dataTableBodyCellClassName}>
                       {formatCycleDate(cycle.startDate)}
                     </td>
                     <td className={dataTableBodyCellClassName}>
@@ -1492,9 +1478,11 @@ function CycleList({
                         : "—"}
                     </td>
                     <td className={dataTableBodyCellClassName}>
-                      {cycle.activatedAt
-                        ? formatCycleDate(cycle.activatedAt, true)
-                        : "—"}
+                      <span
+                        className={`text-xs font-semibold ${cycleStatusBadgeClass(cycle.status)}`}
+                      >
+                        {cycleStatusLabels[cycle.status]}
+                      </span>
                     </td>
                     <td className={dataTableBodyCellClassName}>
                       <div className={tableActionsClassName}>
@@ -1829,10 +1817,10 @@ function CycleDetail({
                 className={fieldClassName}
               >
                 <option value="TOP_DOWN">
-                  از بالا به پایین؛ مدیر مستقیم ارزیابی می‌کند
+                  ارزیابی توسط مدیر؛ مدیر مستقیم ارزیابی می‌کند
                 </option>
                 <option value="BOTTOM_UP">
-                  از پایین به بالا؛ اعضا مدیر را ارزیابی می‌کنند
+                  ارزیابی توسط کارکنان؛ اعضا مدیر را ارزیابی می‌کنند
                 </option>
                 <option value="PEER">همکار به همکار</option>
                 <option value="INTERNAL_CUSTOMER">مشتری درون‌سازمانی</option>

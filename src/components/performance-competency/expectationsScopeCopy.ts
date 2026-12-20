@@ -14,7 +14,6 @@ type PublishCopy = {
   applyError: string;
   advancedApplyHint: string;
   profileActiveView: string;
-  profileDraftView: string;
   profilePendingView: string;
 };
 
@@ -37,7 +36,6 @@ const byScope: Record<Exclude<OrgScope, "EMPLOYEE">, PublishCopy> = {
     applyError: "ثبت ناموفق بود.",
     advancedApplyHint: "ثبت نهایی فقط همین منبع را فعال می‌کند.",
     profileActiveView: "فعال — منبع شرکت",
-    profileDraftView: "پیش‌نویس — منبع شرکت",
     profilePendingView: "در انتظار تأیید — منبع شرکت",
   },
   DEPARTMENT: {
@@ -56,7 +54,6 @@ const byScope: Record<Exclude<OrgScope, "EMPLOYEE">, PublishCopy> = {
     applyError: "ثبت ناموفق بود.",
     advancedApplyHint: "ثبت نهایی فقط همین منبع را فعال می‌کند.",
     profileActiveView: "فعال — منبع واحد",
-    profileDraftView: "پیش‌نویس — منبع واحد",
     profilePendingView: "در انتظار تأیید — منبع واحد",
   },
   POSITION: {
@@ -75,7 +72,6 @@ const byScope: Record<Exclude<OrgScope, "EMPLOYEE">, PublishCopy> = {
     applyError: "ثبت ناموفق بود.",
     advancedApplyHint: "ثبت نهایی فقط همین منبع را فعال می‌کند.",
     profileActiveView: "فعال — منبع پست",
-    profileDraftView: "پیش‌نویس — منبع پست",
     profilePendingView: "در انتظار تأیید — منبع پست",
   },
   JOB: {
@@ -94,7 +90,6 @@ const byScope: Record<Exclude<OrgScope, "EMPLOYEE">, PublishCopy> = {
     applyError: "ثبت ناموفق بود.",
     advancedApplyHint: "ثبت نهایی فقط همین منبع را فعال می‌کند.",
     profileActiveView: "فعال — منبع شغل",
-    profileDraftView: "پیش‌نویس — منبع شغل",
     profilePendingView: "در انتظار تأیید — منبع شغل",
   },
 };
@@ -113,6 +108,5 @@ export function profileViewLabelForScope(
   const c = expectationsPublishCopy(scope);
   if (status === "ACTIVE") return c.profileActiveView;
   if (status === "PENDING_APPROVAL") return c.profilePendingView;
-  if (status === "DRAFT") return c.profileDraftView;
   return status;
 }

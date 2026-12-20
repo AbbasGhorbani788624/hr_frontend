@@ -52,13 +52,13 @@ const relationshipOptions: {
 }[] = [
   {
     value: "TOP_DOWN",
-    title: "از بالا به پایین",
+    title: "ارزیابی توسط مدیر",
     description: "مدیر بر پایهٔ رابطهٔ گزارش‌دهی سازمانی پیشنهاد می‌شود.",
     icon: ArrowDown,
   },
   {
     value: "BOTTOM_UP",
-    title: "از پایین به بالا",
+    title: "ارزیابی توسط کارکنان",
     description: "گزارش‌دهندگان مستقیم، مدیران انتخاب‌شده را ارزیابی می‌کنند.",
     icon: ArrowUp,
   },

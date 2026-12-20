@@ -56,6 +56,7 @@ import { AssignmentPhasePlaceholder } from "../components/evaluation/AssignmentP
 import { EvaluationAssignmentPhaseTabs } from "../components/evaluation/EvaluationAssignmentPhaseTabs";
 import { EvaluationAssignmentRoleBanner } from "../components/evaluation/EvaluationAssignmentRoleBanner";
 import { EvaluationAssignmentStatusBanner } from "../components/evaluation/EvaluationAssignmentStatusBanner";
+import { EvaluationAiChatFullscreenHost } from "../components/ai/EvaluationAiChatFullscreenHost";
 import {
   defaultTabForPhase,
   isPhaseAtLeast,
@@ -212,8 +213,8 @@ function phaseLabel(phase: string | null | undefined) {
 
 function relationshipLabel(value: string | null) {
   const labels: Record<string, string> = {
-    TOP_DOWN: "از بالا به پایین",
-    BOTTOM_UP: "از پایین به بالا",
+    TOP_DOWN: "ارزیابی توسط مدیر",
+    BOTTOM_UP: "ارزیابی توسط کارکنان",
     PEER: "همکار",
     INTERNAL_CUSTOMER: "مشتری داخلی",
     EXTERNAL_CUSTOMER: "مشتری خارجی",
@@ -426,6 +427,9 @@ export function EvaluationAssignmentPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: goalsKey }),
         queryClient.invalidateQueries({ queryKey: assignmentKey }),
+        queryClient.invalidateQueries({
+          queryKey: ["profile", "person", "performance"],
+        }),
       ]);
     },
     onError: (error) =>
@@ -1198,7 +1202,7 @@ export function EvaluationAssignmentPage() {
           {!isPhaseAtLeast(assignment.currentPhase, "FINAL") ? (
             <AssignmentPhasePlaceholder
               title="فاز پایان دوره هنوز شروع نشده"
-              description="پس از ورود به فاز پایان دوره: از بالا به پایین با گفتگو و فرم هوشمند؛ سایر روش‌ها با فرم قالب دوره و تحلیل AI."
+              description="پس از ورود به فاز پایان دوره: ارزیابی توسط مدیر با گفتگو و فرم هوشمند؛ سایر روش‌ها با فرم قالب دوره و تحلیل AI."
             />
           ) : (
             <>
@@ -1268,6 +1272,7 @@ export function EvaluationAssignmentPage() {
                   posterName={isEvaluator ? evaluatorDisplayName : null}
                   finalForm={finalFormQuery.data}
                   finalFormLoading={finalFormQuery.isLoading}
+                  resultInvalidateQueryKey={resultKey}
                 />
               ) : (
                 <FinalFormSection
@@ -1320,26 +1325,38 @@ export function EvaluationAssignmentPage() {
                   isSubmitting={submitFinalFormMutation.isPending}
                 />
               )}
-              <AnalysisResultSection
-                canAnalyze={isEvaluator}
-                isEvaluatee={isEvaluatee}
-                analysis={analysisQuery.data}
-                analysisLoading={analysisQuery.isLoading}
-                analysisError={analysisQuery.error}
-                result={resultQuery.data}
-                resultLoading={resultQuery.isLoading}
-                resultError={resultQuery.error}
-                onRun={() => runAnalysisMutation.mutate(false)}
-                onRetry={(forceRetry) => runAnalysisMutation.mutate(forceRetry)}
-                isRunning={runAnalysisMutation.isPending}
-                onPublish={() => setIsPublishConfirmationOpen(true)}
-                isPublishing={publishResultMutation.isPending}
-                isPublishConfirmationOpen={isPublishConfirmationOpen}
-                onPublishConfirmationClose={() =>
-                  setIsPublishConfirmationOpen(false)
-                }
-                onPublishConfirmed={() => publishResultMutation.mutate()}
-              />
+              {useTopDownEndChat ? (
+                <TopDownEvaluationResultSection
+                  isEvaluatee={isEvaluatee}
+                  isEvaluator={isEvaluator}
+                  formSubmitted={finalFormQuery.data?.status === "SUBMITTED"}
+                  result={resultQuery.data}
+                  resultLoading={resultQuery.isLoading}
+                />
+              ) : (
+                <AnalysisResultSection
+                  canAnalyze={isEvaluator}
+                  isEvaluatee={isEvaluatee}
+                  analysis={analysisQuery.data}
+                  analysisLoading={analysisQuery.isLoading}
+                  analysisError={analysisQuery.error}
+                  result={resultQuery.data}
+                  resultLoading={resultQuery.isLoading}
+                  resultError={resultQuery.error}
+                  onRun={() => runAnalysisMutation.mutate(false)}
+                  onRetry={(forceRetry) =>
+                    runAnalysisMutation.mutate(forceRetry)
+                  }
+                  isRunning={runAnalysisMutation.isPending}
+                  onPublish={() => setIsPublishConfirmationOpen(true)}
+                  isPublishing={publishResultMutation.isPending}
+                  isPublishConfirmationOpen={isPublishConfirmationOpen}
+                  onPublishConfirmationClose={() =>
+                    setIsPublishConfirmationOpen(false)
+                  }
+                  onPublishConfirmed={() => publishResultMutation.mutate()}
+                />
+              )}
             </>
           )}
         </div>
@@ -1411,7 +1428,8 @@ function GoalDraftEditor({
             بازبینی و ویرایش اهداف
           </h2>
           <p className="mt-1 text-xs text-text-secondary">
-            عنوان، معیار موفقیت و مقیاس پنج‌سطحی هر هدف را بررسی کنید.
+            عنوان، معیار موفقیت و برچسب/توضیح هر سطح مقیاس را می‌توانید
+            ویرایش کنید.
           </p>
         </div>
         <Button
@@ -1526,25 +1544,61 @@ function GoalDraftEditor({
                 <legend className="px-1 text-xs font-semibold text-text-secondary">
                   مقیاس پنج‌سطحی
                 </legend>
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {goal.ratingScale.levels.map((level) => (
                     <div
                       key={level.score}
-                      className="grid gap-2 rounded-lg border border-border bg-surface p-3 sm:grid-cols-[4rem_1fr_2fr]"
+                      className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-center"
                     >
-                      <span className="self-center text-sm font-bold text-primary">
+                      <span className="shrink-0 text-sm font-bold text-primary whitespace-nowrap">
                         سطح {toFarsiNumber(String(level.score))}
                       </span>
-                      <div className="text-xs text-text-secondary">
-                        <p className="font-semibold text-text-primary">
-                          {level.label}
-                        </p>
-                      </div>
-                      <div className="text-xs text-text-secondary">
-                        <p className="mt-1 text-sm leading-6 text-text-primary">
-                          {level.description}
-                        </p>
-                      </div>
+                      <Input
+                        value={level.label}
+                        maxLength={120}
+                        disabled={isBusy}
+                        aria-label={`برچسب سطح ${level.score}`}
+                        onChange={(event) => {
+                          const label = event.currentTarget.value;
+                          changeDrafts((current) =>
+                            updateGoal(current, goal.clientKey, (item) => ({
+                              ...item,
+                              ratingScale: {
+                                ...item.ratingScale,
+                                levels: item.ratingScale.levels.map((row) =>
+                                  row.score === level.score
+                                    ? { ...row, label }
+                                    : row,
+                                ),
+                              },
+                            })),
+                          );
+                        }}
+                        className={`${fieldClassName} sm:max-w-[11rem]`}
+                      />
+                      <Input
+                        value={level.description}
+                        maxLength={2000}
+                        disabled={isBusy}
+                        aria-label={`توضیح سطح ${level.score}`}
+                        onChange={(event) => {
+                          const description = event.currentTarget.value;
+                          changeDrafts((current) =>
+                            updateGoal(current, goal.clientKey, (item) => ({
+                              ...item,
+                              ratingScale: {
+                                ...item.ratingScale,
+                                levels: item.ratingScale.levels.map((row) =>
+                                  row.score === level.score
+                                    ? { ...row, description }
+                                    : row,
+                                ),
+                              },
+                            })),
+                          );
+                        }}
+                        className={`${fieldClassName} min-w-0 flex-1`}
+                      />
                     </div>
                   ))}
                 </div>
@@ -1711,6 +1765,91 @@ function AgreementStepper({
         );
       })}
     </ol>
+  );
+}
+
+function TopDownEvaluationResultSection({
+  isEvaluatee,
+  isEvaluator,
+  formSubmitted,
+  result,
+  resultLoading,
+}: {
+  isEvaluatee: boolean;
+  isEvaluator: boolean;
+  formSubmitted: boolean;
+  result: EvaluationResult | null | undefined;
+  resultLoading: boolean;
+}) {
+  const visiblePublished =
+    result?.status === "PUBLISHED" ? result.publishedSnapshot : null;
+
+  if (isEvaluator && !formSubmitted && !visiblePublished) {
+    return (
+      <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
+        <h2 className="font-bold text-text-primary">نتیجه برای ارزیابی‌شونده</h2>
+        <p className="mt-2 text-xs leading-6 text-text-secondary">
+          پس از تکمیل و ارسال فرم در گفتگو، تحلیل هوش مصنوعی در همان نخ نمایش
+          داده می‌شود و همان محتوا به‌صورت خودکار در کارتابل ارزیابی‌شونده
+          منتشر می‌شود؛ نیازی به «اجرای تحلیل» یا «انتشار نتیجه» جداگانه نیست.
+        </p>
+      </section>
+    );
+  }
+
+  if (isEvaluatee && !visiblePublished) {
+    return (
+      <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
+        <h2 className="font-bold text-text-primary">نتیجهٔ ارزیابی من</h2>
+        {resultLoading ? (
+          <p className="mt-4 text-sm text-text-secondary" role="status">
+            در حال دریافت نتیجه...
+          </p>
+        ) : (
+          <div className="mt-4 rounded-xl border border-dashed border-border p-6 text-center">
+            <p className="text-sm font-semibold text-text-primary">
+              {formSubmitted
+                ? "تحلیل نهایی در حال آماده‌سازی است"
+                : "نتیجه هنوز آماده نشده است"}
+            </p>
+            <p className="mt-2 text-xs leading-5 text-text-secondary">
+              پس از ارسال فرم توسط ارزیاب، نتیجهٔ رسمی اینجا نمایش داده می‌شود.
+            </p>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  if (!visiblePublished) {
+    if (resultLoading) {
+      return (
+        <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
+          <GoalLoading label="در حال آماده‌سازی تحلیل نهایی..." />
+        </section>
+      );
+    }
+    return null;
+  }
+
+  return (
+    <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-bold text-text-primary">
+          {isEvaluatee ? "نتیجهٔ ارزیابی من" : "نتیجه منتشرشده برای ارزیابی‌شونده"}
+        </h2>
+        <span className="inline-flex h-9 items-center rounded-lg bg-success/10 px-3 text-xs font-bold text-success">
+          منتشرشده
+        </span>
+      </div>
+      {isEvaluator ? (
+        <p className="mt-2 text-xs leading-6 text-text-secondary">
+          همان تحلیلی که پس از ارسال فرم در گفتگو دیدید، برای ارزیابی‌شونده در
+          کارتابلش نمایش داده می‌شود.
+        </p>
+      ) : null}
+      <PublishedEvaluationResult snapshot={visiblePublished} />
+    </section>
   );
 }
 
@@ -2095,13 +2234,17 @@ function DuringPhaseSection({
         ) : null}
       </div>
 
-      <div className="mt-5 flex max-h-[min(70vh,640px)] min-h-[min(70vh,640px)] flex-col overflow-hidden rounded-xl border border-border/70 bg-background/40">
+      <div className="mt-5">
         {!duringPhaseOpen && !canPostAi ? (
-          <p className="shrink-0 border-b border-border/60 bg-danger/5 px-4 py-2 text-xs leading-5 text-danger">
+          <p className="mb-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-xs leading-5 text-danger">
             فاز حین دوره بسته است؛ ارسال پیام جدید ممکن نیست.
           </p>
         ) : null}
-        <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
+        <EvaluationAiChatFullscreenHost
+          title="دستیار هوشمند"
+          workspaceTitle="گفتگو با دستیار — فاز حین دوره"
+          description="ارزیاب و ارزیابی‌شونده در یک نخ مشترک با دستیار گفتگو می‌کنند."
+        >
           <EvaluationAssignmentSharedAiChat
             companyId={companyId}
             assignmentId={assignmentId}
@@ -2110,9 +2253,9 @@ function DuringPhaseSection({
             posterName={posterName}
             composerDisabledReason={composerDisabledReason}
             className="min-h-0 flex-1"
-            layoutVariant="immersive"
+            layoutVariant="fullscreen"
           />
-        </div>
+        </EvaluationAiChatFullscreenHost>
       </div>
     </section>
   );

@@ -120,14 +120,14 @@ export function EvaluationCycleReadinessPanel({
       </h3>
       <p className="mt-1 text-xs leading-5 text-text-secondary">
         {relationship === "TOP_DOWN"
-          ? "برای «از بالا به پایین» فرم جدا لازم نیست؛ تخصیص‌ها را کامل کنید و دوره را فعال کنید."
+          ? "برای «ارزیابی توسط مدیر» فرم جدا لازم نیست؛ تخصیص‌ها را کامل کنید و دوره را فعال کنید."
           : "برای روش‌های دیگر، فرم ارزیابی را انتخاب کنید و تخصیص‌ها را کامل کنید، سپس دوره را فعال کنید."}
       </p>
       <ul className="mt-4 space-y-2">
         {relationship === "TOP_DOWN" ? (
           <ReadinessItem
             ready
-            label="برای «از بالا به پایین» انتخاب فرم لازم نیست"
+            label="برای «ارزیابی توسط مدیر» انتخاب فرم لازم نیست"
           />
         ) : null}
         <ReadinessItem

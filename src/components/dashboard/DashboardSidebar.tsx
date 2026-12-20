@@ -70,7 +70,7 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
           </Button>
         </div>
         <nav
-          className={`min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto ${isOpen ? "p-3" : "px-3 py-3"} scrollbar-hide`}
+          className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto ${isOpen ? "space-y-1 p-3" : "space-y-1 px-3 py-3"} scrollbar-hide`}
           aria-label="ناوبری اصلی"
         >
           {customRolePermissionsPending ? (

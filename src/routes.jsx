@@ -16,7 +16,6 @@ import { LoginPage } from "./pages/LoginPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { EmployeeCreatePage } from "./pages/EmployeeCreatePage";
 import { UsersPage } from "./pages/UsersPage";
-import { AiStudioPage } from "./pages/AiStudioPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { DashboardLayout } from "./components/dashboard/DashboardLayout";
 import { DashboardPageShell } from "./components/dashboard/DashboardPageShell";
@@ -87,6 +86,11 @@ const EvaluationParticipationPage = lazy(() =>
     default: module.EvaluationParticipationPage,
   })),
 );
+const EvaluationParticipationCyclePage = lazy(() =>
+  import("./pages/EvaluationParticipationCyclePage").then((module) => ({
+    default: module.EvaluationParticipationCyclePage,
+  })),
+);
 const EvaluationAssignmentPage = lazy(() =>
   import("./pages/EvaluationAssignmentPage").then((module) => ({
     default: module.EvaluationAssignmentPage,
@@ -105,11 +109,6 @@ const EvaluationSelfAssessmentEvaluatorChatPage = lazy(() =>
 const EvaluationExternalPage = lazy(() =>
   import("./pages/EvaluationExternalPage").then((module) => ({
     default: module.EvaluationExternalPage,
-  })),
-);
-const CompanyCustomRolesPage = lazy(() =>
-  import("./pages/CompanyCustomRolesPage").then((module) => ({
-    default: module.CompanyCustomRolesPage,
   })),
 );
 const EmployeeDetailPage = lazy(() =>
@@ -382,16 +381,6 @@ function ExpectationsRoute() {
   );
 }
 
-function CompanyCustomRolesRoute() {
-  return (
-    <RequireCompanyAdmin>
-      <DashboardPageShell loadingMessage="در حال بارگذاری نقش‌ها…">
-        <CompanyCustomRolesPage />
-      </DashboardPageShell>
-    </RequireCompanyAdmin>
-  );
-}
-
 function EvaluationRoute() {
   const { hasAnyRole, isLoading, user } = useAuth();
   if (isLoading) {
@@ -437,6 +426,16 @@ function EvaluationParticipationRoute() {
   );
 }
 
+function EvaluationParticipationCycleRoute() {
+  return (
+    <RequireAuth preserveDashboardShell>
+      <DashboardPageShell loadingMessage="در حال بارگذاری دورهٔ ارزیابی…">
+        <EvaluationParticipationCyclePage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
 function EvaluationAssignmentRoute() {
   return (
     <RequireAuth preserveDashboardShell>
@@ -474,16 +473,6 @@ function EmployeeDetailRoute() {
         <EmployeeDetailPage />
       </DashboardPageShell>
     </RequireCompanyAdmin>
-  );
-}
-
-function AiStudioRoute() {
-  return (
-    <RequireAuth preserveDashboardShell>
-      <DashboardPageShell loadingMessage="در حال بارگذاری AI Studio…">
-        <AiStudioPage />
-      </DashboardPageShell>
-    </RequireAuth>
   );
 }
 
@@ -604,20 +593,16 @@ const router = createBrowserRouter([
     element: <ExpectationsRoute />,
   },
   {
-    path: "/settings/roles",
-    element: <Navigate to="/settings/custom-roles" replace />,
-  },
-  {
-    path: "/settings/custom-roles",
-    element: <CompanyCustomRolesRoute />,
-  },
-  {
     path: "/evaluation",
     element: <EvaluationRoute />,
   },
   {
     path: "/evaluation/templates",
     element: <EvaluationTemplatesRoute />,
+  },
+  {
+    path: "/evaluation/participation/cycles/:cycleId",
+    element: <EvaluationParticipationCycleRoute />,
   },
   {
     path: "/evaluation/participation",
@@ -638,10 +623,6 @@ const router = createBrowserRouter([
   {
     path: "/evaluation/external/:assignmentId",
     element: <EvaluationExternalPage />,
-  },
-  {
-    path: "/ai-studio",
-    element: <AiStudioRoute />,
   },
   {
     path: "/people/:employeeId",

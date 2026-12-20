@@ -6,8 +6,9 @@ import type { AssignmentAiPosterRole } from "../../evaluation/evaluationAssignme
 import { formatEvaluationAiMessageTime } from "../../evaluation/evaluationAiChatFormat";
 import {
   displayEvaluationAiMessageContent,
-  EVALUATION_ASSIGNMENT_AI_PROVIDER_ERROR_DISPLAY,
+  isEvaluationAssignmentAiProviderErrorContent,
 } from "../../evaluation/evaluationAiProviderError";
+import { formatProviderErrorContextLine } from "../../evaluation/evaluationAiProviderErrorDisplay";
 import {
   canRetryEvaluationAiAssistantMessage,
   canRetryEvaluationAiForHuman,
@@ -61,8 +62,10 @@ function EvaluationAiChatMessageBubbleComponent({
     message.senderRole,
   );
   const isProviderError =
-    isAi &&
-    displayContent === EVALUATION_ASSIGNMENT_AI_PROVIDER_ERROR_DISPLAY;
+    isAi && isEvaluationAssignmentAiProviderErrorContent(message.content);
+  const providerErrorContextLine = isProviderError
+    ? formatProviderErrorContextLine(message, allMessages)
+    : null;
   const generative =
     isAi && !isPending ? resolveEvaluationGenerativeUiResponse(message) : null;
   const hasGenerativeBlocks = Boolean(generative && generative.blocks.length > 0);
@@ -70,13 +73,23 @@ function EvaluationAiChatMessageBubbleComponent({
     !isAi || isPending || isProviderError;
   const showRetryOnAssistant =
     isProviderError &&
-    canRetryEvaluationAiAssistantMessage(message, allMessages, isChatBusy) &&
+    canRetryEvaluationAiAssistantMessage(
+      message,
+      allMessages,
+      isChatBusy,
+      posterRole,
+    ) &&
     Boolean(onRetryHumanMessage && message.humanMessageId);
   const showRetryOnHuman =
     !isAi &&
-  !isPending &&
+    !isPending &&
     Boolean(onRetryHumanMessage) &&
-    canRetryEvaluationAiForHuman(message.id, allMessages, Boolean(isChatBusy));
+    canRetryEvaluationAiForHuman(
+      message.id,
+      allMessages,
+      Boolean(isChatBusy),
+      posterRole,
+    );
   const showRetry = showRetryOnAssistant || showRetryOnHuman;
   const retryHumanTargetId = showRetryOnAssistant
     ? message.humanMessageId
@@ -127,14 +140,21 @@ function EvaluationAiChatMessageBubbleComponent({
         </div>
       </header>
       {showPlainText && displayContent ? (
-        <p
-          role={isProviderError ? "alert" : undefined}
-          className={`mt-3 whitespace-pre-wrap text-sm leading-7 ${
-            isProviderError ? "font-semibold text-danger" : "text-text-primary"
-          }`}
-        >
-          {displayContent}
-        </p>
+        <div className="mt-3 space-y-2">
+          {providerErrorContextLine ? (
+            <p className="text-xs font-medium text-text-secondary">
+              {providerErrorContextLine}
+            </p>
+          ) : null}
+          <p
+            role={isProviderError ? "alert" : undefined}
+            className={`whitespace-pre-wrap text-sm leading-7 ${
+              isProviderError ? "font-semibold text-danger" : "text-text-primary"
+            }`}
+          >
+            {displayContent}
+          </p>
+        </div>
       ) : null}
       {showRetry && retryHumanTargetId ? (
         <div className="mt-3 flex justify-end">
