@@ -26,6 +26,7 @@ export type EvaluationParticipantScopePanelProps = {
   onExternalContactChange: (value: { displayName: string; email: string }) => void;
   bottomUpAllEvaluateUnitManager?: boolean;
   onBottomUpAllEvaluateUnitManagerChange?: (value: boolean) => void;
+  excludeEvaluateeEmployeeIds?: readonly string[];
 };
 
 export function EvaluationParticipantScopePanel({
@@ -44,6 +45,7 @@ export function EvaluationParticipantScopePanel({
   onExternalContactChange,
   bottomUpAllEvaluateUnitManager = false,
   onBottomUpAllEvaluateUnitManagerChange,
+  excludeEvaluateeEmployeeIds = [],
 }: EvaluationParticipantScopePanelProps) {
   const salesDepartmentId = departments.find((d) => d.isSalesUnit)?.id;
 
@@ -61,7 +63,7 @@ export function EvaluationParticipantScopePanel({
   const relationshipHint = useMemo(() => {
     switch (relationship) {
       case "TOP_DOWN":
-        return "چند واحد یا همه را انتخاب کنید؛ نحوهٔ تخصیص ارزیاب را در بخش جدول تنظیم کنید (مافوق مستقیم یا مدیر واحد).";
+        return "چند واحد یا همه را انتخاب کنید؛ نحوهٔ تخصیص ارزیاب را در بخش جدول تنظیم کنید (مافوق مستقیم یا مدیر واحد). مدیرعامل در ارزیابی بالا به پایین به‌عنوان ارزیابی‌شونده شرکت نمی‌کند.";
       case "BOTTOM_UP":
         return "اگر فقط مدیر واحد را انتخاب کنید: پیش‌فرض زیردست مستقیم او ارزیاب است؛ با گزینهٔ زیر همهٔ اعضای همان واحد می‌توانند او را ارزیابی کنند.";
       case "INTERNAL_CUSTOMER":
@@ -157,6 +159,9 @@ export function EvaluationParticipantScopePanel({
         onEmployeeIdsChange={onEmployeeIdsChange}
         relationship={relationship}
         personRoleLabel="ارزیابی‌شونده"
+        excludeEmployeeIds={
+          relationship === "TOP_DOWN" ? excludeEvaluateeEmployeeIds : []
+        }
       />
     </div>
   );

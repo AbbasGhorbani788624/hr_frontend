@@ -452,3 +452,9 @@ textarea {
   color: var(--app-text-primary);
   border-color: color-mix(in srgb, var(--app-primary) 35%, var(--app-border));
 }
+
+
+input::placeholder {
+  direction: rtl;
+  text-align: right;
+}

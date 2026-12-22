@@ -783,18 +783,15 @@ export function EvaluationCycleComposer({
                 <Textarea
                   value={values.purpose}
                   maxLength={CYCLE_PURPOSE_MAX_LENGTH}
-                  onChange={(e) =>
-                    setValues((c) => ({
-                      ...c,
-                      purpose: e.currentTarget?.value ?? "",
-                    }))
-                  }
+                  onChange={(e) => {
+                    const purpose = e.currentTarget.value;
+                    setValues((c) => ({ ...c, purpose }));
+                  }}
                   className={textareaFieldClassName}
                 />
                 <span className="mt-1 block text-[11px] font-normal text-text-secondary">
                   {toFarsiNumber(String(values.purpose.trim().length))} /{" "}
-                  {toFarsiNumber(String(CYCLE_PURPOSE_MAX_LENGTH))} کاراکتر — نیاز
-                  به پر کردن تاریخ‌ها ندارد.
+                  {toFarsiNumber(String(CYCLE_PURPOSE_MAX_LENGTH))} کاراکتر
                 </span>
               </label>
             </div>
@@ -937,6 +934,11 @@ export function EvaluationCycleComposer({
                 setExternalContact(value);
                 setRows([]);
               }}
+              excludeEvaluateeEmployeeIds={
+                relationship === "TOP_DOWN"
+                  ? companyAdmins.map((admin) => admin.id)
+                  : []
+              }
               bottomUpAllEvaluateUnitManager={bottomUpAllEvaluateUnitManager}
               onBottomUpAllEvaluateUnitManagerChange={(value) => {
                 setBottomUpAllEvaluateUnitManager(value);

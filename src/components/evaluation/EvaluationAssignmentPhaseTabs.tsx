@@ -8,12 +8,18 @@ type EvaluationAssignmentPhaseTabsProps = {
   active: AssignmentWorkspaceTab;
   currentPhase: "INITIAL" | "DURING" | "FINAL" | null;
   onSelect: (tab: AssignmentWorkspaceTab) => void;
+  /** When assignment is closed, all phase tabs are available for read-only history. */
+  enableAllPhases?: boolean;
 };
 
 function tabEnabled(
   tab: AssignmentWorkspaceTab,
   currentPhase: "INITIAL" | "DURING" | "FINAL" | null,
+  enableAllPhases: boolean,
 ): boolean {
+  if (enableAllPhases) {
+    return true;
+  }
   if (!currentPhase) {
     return tab === "INITIAL";
   }
@@ -26,6 +32,7 @@ export function EvaluationAssignmentPhaseTabs({
   active,
   currentPhase,
   onSelect,
+  enableAllPhases = false,
 }: EvaluationAssignmentPhaseTabsProps) {
   const tabs: AssignmentWorkspaceTab[] = ["INITIAL", "DURING", "END"];
 
@@ -36,7 +43,7 @@ export function EvaluationAssignmentPhaseTabs({
       aria-label="فازهای تخصیص ارزیابی"
     >
       {tabs.map((tab) => {
-        const enabled = tabEnabled(tab, currentPhase);
+        const enabled = tabEnabled(tab, currentPhase, enableAllPhases);
         const isActive = active === tab;
         return (
           <Button

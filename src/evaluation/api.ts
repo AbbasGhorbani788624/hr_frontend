@@ -1701,16 +1701,3 @@ export async function publishEvaluationResult(
   return data.data;
 }
 
-export async function processEvaluationPhaseSchedule(
-  companyId: string,
-  input: { asOf?: string } = {},
-) {
-  const { data } = await api.post<
-    ApiEnvelope<{
-      initialToDuringCount: number;
-      duringToFinalCount: number;
-      finalCompletedCount: number;
-    }>
-  >(`${companyPath(companyId)}/evaluation/process-phase-schedule`, input);
-  return data.data;
-}

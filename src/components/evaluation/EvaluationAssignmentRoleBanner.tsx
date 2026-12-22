@@ -6,6 +6,7 @@ type EvaluationAssignmentRoleBannerProps = {
   isCompanyAdmin: boolean;
   evaluateeName: string;
   evaluatorName: string;
+  cycleId?: string | null;
 };
 
 export function EvaluationAssignmentRoleBanner({
@@ -14,6 +15,7 @@ export function EvaluationAssignmentRoleBanner({
   isCompanyAdmin,
   evaluateeName,
   evaluatorName,
+  cycleId,
 }: EvaluationAssignmentRoleBannerProps) {
   let roleLabel: string;
   let detail: string;
@@ -43,7 +45,11 @@ export function EvaluationAssignmentRoleBanner({
         <p className="mt-1 text-xs leading-5 text-text-secondary">{detail}</p>
       </div>
       <Link
-        to="/evaluation/participation"
+        to={
+          cycleId
+            ? `/evaluation/participation/cycles/${encodeURIComponent(cycleId)}`
+            : "/evaluation/participation"
+        }
         className="shrink-0 text-xs font-semibold text-primary hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
         بازگشت به کارتابل

@@ -1,25 +1,31 @@
 import {
-  BarChart3,
+  ChartNoAxesColumnIncreasing,
   Eye,
   EyeOff,
+  Headphones,
   LoaderCircle,
   LockKeyhole,
-  Moon,
-  Network,
-  Sun,
+  LogIn,
+  Settings,
   UserRound,
-  UsersRound,
+  Users,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "../components/ui/Button";
-import { Input } from "../components/ui/Input";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getApiErrorMessage } from "../lib/api";
+import "./login/login-page.css";
 
 type LoginPageProps = {
   onLogin: (identifier: string, password: string) => Promise<void>;
   authError: string | null;
   clearAuthError: () => void;
 };
+
+const features = [
+  { icon: Users, label: "سازمان‌دهی منابع انسانی" },
+  { icon: Settings, label: "مدیریت ساختار سازمانی" },
+  { icon: ChartNoAxesColumnIncreasing, label: "گزارش‌های تحلیلی" },
+  { icon: Headphones, label: "پشتیبانی و راهنما" },
+] as const;
 
 export function LoginPage({
   onLogin,
@@ -28,34 +34,28 @@ export function LoginPage({
 }: LoginPageProps) {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(
-    () => window.localStorage.getItem("theme") === "dark",
-  );
-  const [errorMessage, setErrorMessage] = useState("");
-  const [helpMessage, setHelpMessage] = useState("");
+  const [validationError, setValidationError] = useState("");
+  const identifierInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDarkMode);
-    window.localStorage.setItem("theme", isDarkMode ? "dark" : "light");
-  }, [isDarkMode]);
+    identifierInputRef.current?.focus();
+  }, []);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setErrorMessage("");
-    setHelpMessage("");
+    setValidationError("");
     clearAuthError();
 
     const normalizedIdentifier = identifier.trim();
     if (normalizedIdentifier.length < 3 || normalizedIdentifier.length > 30) {
-      setErrorMessage("نام کاربری یا ایمیل باید بین ۳ تا ۳۰ نویسه باشد.");
+      setValidationError("نام کاربری یا ایمیل باید بین ۳ تا ۳۰ نویسه باشد.");
       return;
     }
 
     if (password.length < 5 || password.length > 20) {
-      setErrorMessage("رمز عبور باید بین ۵ تا ۲۰ نویسه باشد.");
+      setValidationError("رمز عبور باید بین ۵ تا ۲۰ نویسه باشد.");
       return;
     }
 
@@ -64,7 +64,7 @@ export function LoginPage({
     try {
       await onLogin(normalizedIdentifier, password);
     } catch (error) {
-      setErrorMessage(
+      setValidationError(
         getApiErrorMessage(
           error,
           "ورود انجام نشد. لطفاً اطلاعات خود را بررسی و دوباره تلاش کنید.",
@@ -75,227 +75,137 @@ export function LoginPage({
     }
   };
 
+  const displayError = validationError || authError;
+
   return (
-    <main
-      className="grid min-h-dvh overflow-x-hidden bg-background lg:grid-cols-2"
-      dir="ltr"
-    >
-      <section
-        className="relative hidden min-h-dvh flex-col overflow-hidden bg-primary px-8 py-4 text-white sm:px-10 lg:flex xl:px-14"
-        dir="rtl"
-        aria-label="معرفی سامانه"
-      >
-        <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-white/15">
-            <UsersRound className="size-6" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-lg font-bold leading-tight">Ratorai HR</p>
-            <p className="mt-1 text-xs text-white/75">
-              Human Resource Management System
-            </p>
+    <main className="rator-login" dir="ltr" lang="fa">
+      <section className="rator-login__hero" aria-label="معرفی سامانه">
+        <div className="rator-login__hero-art" aria-hidden="true" />
+        <div className="rator-login__hero-overlay" dir="rtl">
+          <header className="rator-login__brand">
+            <span className="rator-login__brand-icon">
+              <Users className="size-7" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="rator-login__brand-title">Ratorai HR</p>
+              <p className="rator-login__brand-sub">
+                Human Resources Management System
+              </p>
+            </div>
+          </header>
+
+      
+          <div className="rator-login__features">
+            {features.map(({ icon: Icon, label }) => (
+              <div key={label} className="rator-login__feature">
+                <Icon aria-hidden="true" />
+                <span>{label}</span>
+              </div>
+            ))}
           </div>
-        </div>
-
-        <div className="my-auto py-8">
-          <div className="mx-auto mb-8 flex max-h-64 w-full max-w-lg items-center justify-center overflow-hidden rounded-3xl bg-white p-3 sm:p-5">
-            <img
-              src="/images/Wooden%20HR%20Team%20Management%20Blocks.png"
-              alt="ساختار تیم و مدیریت منابع انسانی"
-              className="max-h-56 w-full object-contain"
-            />
-          </div>
-
-          <p className="mb-3 text-sm font-medium text-white/75">
-            نیروی انسانی، مهم‌ترین سرمایهٔ هر سازمان
-          </p>
-          <h1 className="max-w-xl text-2xl font-bold leading-relaxed sm:text-3xl xl:text-4xl">
-            مدیریت سرمایه‌های انسانی، آغاز رشد سازمان شماست
-          </h1>
-
-          <ul className="mt-8 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-            <li className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm">
-              <UsersRound
-                className="size-5 shrink-0 text-white/90"
-                aria-hidden="true"
-              />
-              <span>مدیریت یکپارچه منابع انسانی</span>
-            </li>
-            <li className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm">
-              <BarChart3
-                className="size-5 shrink-0 text-white/90"
-                aria-hidden="true"
-              />
-              <span>ارزیابی و توسعه عملکرد</span>
-            </li>
-            <li className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm">
-              <Network
-                className="size-5 shrink-0 text-white/90"
-                aria-hidden="true"
-              />
-              <span>برنامه‌ریزی هوشمند منابع انسانی</span>
-            </li>
-          </ul>
         </div>
       </section>
 
-      <section
-        className="flex min-h-dvh items-center justify-center px-4 py-8 sm:px-8 lg:px-10 xl:px-16"
-        dir="rtl"
-      >
-        <div className="w-full max-w-md">
-          <div className="mb-6 flex items-center justify-center gap-3 lg:hidden">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-primary-light text-primary">
-              <UsersRound className="size-6" aria-hidden="true" />
-            </span>
-            <span className="text-xl font-bold text-text-primary">
-              Ratorai HR
-            </span>
+      <section className="rator-login__auth" dir="rtl" aria-label="ورود به سامانه">
+        <article className="rator-login__panel">
+          <div className="rator-login__panel-badge">
+            <Users className="size-6" aria-hidden="true" />
           </div>
 
-          <div className="rounded-3xl border border-border bg-surface p-6 shadow-sm sm:p-9">
-            <div className="mb-8 flex items-start justify-between gap-3">
-              <div>
-                <p className="text-sm font-semibold text-primary">
-                  به Ratorai HR خوش آمدید
-                </p>
-                <h2 className="mt-2 text-2xl font-bold leading-relaxed text-text-primary">
-                  ورود به سامانه مدیریت منابع انسانی
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-text-secondary">
-                  برای ادامه، نام کاربری و رمز عبور خود را وارد کنید.
-                </p>
-              </div>
-              <Button
-                type="button"
-                onClick={() => setIsDarkMode((isDark) => !isDark)}
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border text-text-secondary transition-colors hover:bg-primary-light hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
-                aria-label={
-                  isDarkMode ? "فعال کردن حالت روشن" : "فعال کردن حالت تاریک"
-                }
-                aria-pressed={isDarkMode}
-              >
-                {isDarkMode ? (
-                  <Sun className="size-5" aria-hidden="true" />
-                ) : (
-                  <Moon className="size-5" aria-hidden="true" />
-                )}
-              </Button>
+          <h1 className="rator-login__panel-title">
+            ورود به سامانه مدیریت منابع انسانی
+          </h1>
+          <p className="rator-login__panel-brand">
+            <span aria-hidden="true">راتورای </span>
+            <span className="text-[#08baff]">HR</span>
+          </p>
+          <p className="rator-login__panel-desc">
+            برای ادامه، نام کاربری و رمز عبور خود را وارد کنید.
+          </p>
+
+          <form className="rator-login__form" onSubmit={handleSubmit} noValidate>
+            <label className="sr-only" htmlFor="login-identifier">
+              نام کاربری
+            </label>
+            <div className="rator-login__field">
+              <UserRound className="rator-login__field-icon" aria-hidden="true" />
+              <input
+                ref={identifierInputRef}
+                id="login-identifier"
+                dir={"ltr"}
+          style={{
+            direction: "ltr",
+            textAlign: "left",
+            unicodeBidi: "isolate",
+          }}
+                className="rator-login__input"
+                name="identifier"
+                type="text"
+                autoComplete="username"
+                autoFocus
+                placeholder="نام کاربری "
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+                disabled={isSubmitting}
+              />
             </div>
 
-            <form className="space-y-5" onSubmit={handleSubmit} noValidate>
-              <div>
-                <label
-                  htmlFor="identifier"
-                  className="mb-2 block text-sm font-medium text-text-primary"
-                >
-                  نام کاربری یا ایمیل
-                </label>
-                <div className="relative">
-                  <Input
-                    id="identifier"
-                    name="identifier"
-                    type="text"
-                    autoComplete="username"
-                    dir="rtl"
-                    required
-                    minLength={3}
-                    maxLength={100}
-                    value={identifier}
-                    onChange={(event) => setIdentifier(event.target.value)}
-                    placeholder="نام کاربری یا ایمیل خود را وارد کنید"
-                    className="h-12 w-full rounded-xl border border-border bg-background pr-3 pl-3 text-sm text-text-primary outline-none transition-colors placeholder:text-text-secondary/70 focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                  <UserRound
-                    className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-text-secondary"
-                    aria-hidden="true"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="password"
-                  className="mb-2 block text-sm font-medium text-text-primary"
-                >
-                  رمز عبور
-                </label>
-                <div className="relative">
-                  <LockKeyhole
-                    className="pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2 text-text-secondary"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id="password"
-                    name="password"
-                    type={isPasswordVisible ? "text" : "password"}
-                    autoComplete="current-password"
-                    required
-                    minLength={5}
-                    maxLength={20}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="رمز عبور خود را وارد کنید"
-                    className="h-12 w-full rounded-xl border border-border bg-background px-10 text-sm text-text-primary outline-none transition-colors placeholder:text-text-secondary/70 focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                  <Button
-                    type="button"
-                    onClick={() =>
-                      setIsPasswordVisible((isVisible) => !isVisible)
-                    }
-                    className="absolute left-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-text-secondary hover:bg-primary-light hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    aria-label={
-                      isPasswordVisible
-                        ? "مخفی کردن رمز عبور"
-                        : "نمایش رمز عبور"
-                    }
-                  >
-                    {isPasswordVisible ? (
-                      <EyeOff className="size-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="size-4" aria-hidden="true" />
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              {(errorMessage || authError) && (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm leading-6 text-danger"
-                >
-                  {errorMessage || authError}
-                </p>
-              )}
-              {helpMessage && (
-                <p
-                  role="status"
-                  className="rounded-xl border border-border bg-background px-4 py-3 text-sm leading-6 text-text-secondary"
-                >
-                  {helpMessage}
-                </p>
-              )}
-
-              <Button
-                type="submit"
+            <label className="sr-only" htmlFor="login-password">
+              رمز عبور
+            </label>
+            <div className="rator-login__field">
+              <LockKeyhole
+                className="rator-login__field-icon"
+                aria-hidden="true"
+              />
+              <input
+                id="login-password"
+                className="rator-login__input"
+                name="password"
+                type={isPasswordVisible ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="رمز عبور"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
                 disabled={isSubmitting}
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2 focus:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-65"
+              />
+              <button
+                type="button"
+                className="rator-login__toggle"
+                onClick={() => setIsPasswordVisible((value) => !value)}
+                aria-label={
+                  isPasswordVisible ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"
+                }
+                disabled={isSubmitting}
               >
-                {isSubmitting && (
-                  <LoaderCircle
-                    className="size-5 animate-spin"
-                    aria-hidden="true"
-                  />
+                {isPasswordVisible ? (
+                  <EyeOff className="size-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-4" aria-hidden="true" />
                 )}
-                {isSubmitting ? "در حال ورود..." : "ورود به سامانه"}
-              </Button>
-            </form>
+              </button>
+            </div>
 
-            <p className="mt-7 text-center text-xs leading-5 text-text-secondary">
-              ورود امن به سامانه مدیریت منابع انسانی Ratorai
-            </p>
-          </div>
-        </div>
+            {displayError ? (
+              <p className="rator-login__alert" role="alert">
+                {displayError}
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              className="rator-login__submit"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <LogIn className="size-5" aria-hidden="true" />
+              )}
+              <span>{isSubmitting ? "در حال ورود..." : "ورود به سامانه"}</span>
+            </button>
+          </form>
+        </article>
       </section>
     </main>
   );

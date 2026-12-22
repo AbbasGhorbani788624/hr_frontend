@@ -1,7 +1,6 @@
 import { LoaderCircle } from "lucide-react";
 import { getEvaluationErrorMessage as getApiErrorMessage } from "../../evaluation/evaluationErrorCopy";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
-import { Button } from "../ui/Button";
 
 type EvaluationHealth = {
   status: string;
@@ -12,14 +11,12 @@ type EvaluationOperationalPanelProps = {
   healthLoading: boolean;
   healthError: unknown;
   health: EvaluationHealth | undefined;
-  onOpenSchedule: () => void;
 };
 
 export function EvaluationOperationalPanel({
   healthLoading,
   healthError,
   health,
-  onOpenSchedule,
 }: EvaluationOperationalPanelProps) {
   return (
     <section
@@ -33,10 +30,8 @@ export function EvaluationOperationalPanel({
         عملیات و زمان‌بندی فازها
       </h2>
       <p className="mt-2 text-xs leading-6 text-text-secondary">
-        انتقال فازهای INITIAL، DURING و FINAL معمولاً با job زمان‌بندی‌شدهٔ
-        بیرونی (cron) انجام می‌شود. بدون آن، مهلت‌های گذشته ممکن است خودکار
-        جلو نروند. دکمهٔ زیر فقط اجرای دستی همان منطق برای دوره‌های فعال شرکت
-        است — برای محیط واقعی، scheduler را هم پیکربندی کنید.
+        انتقال فازهای INITIAL، DURING و FINAL به‌صورت خودکار توسط Worker
+        زمان‌بندی ارزیابی انجام می‌شود. اجرای دستی از پنل ادمین وجود ندارد.
       </p>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         {healthLoading ? (
@@ -63,13 +58,6 @@ export function EvaluationOperationalPanel({
             {toFarsiNumber(String(health.implementationPhase))}
           </span>
         ) : null}
-        <Button
-          type="button"
-          onClick={onOpenSchedule}
-          className="h-9 rounded-lg border border-warning/30 px-3 text-xs font-semibold text-warning hover:bg-warning/5"
-        >
-          اجرای دستی زمان‌بندی فازها
-        </Button>
       </div>
     </section>
   );

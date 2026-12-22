@@ -88,6 +88,7 @@ export function EvaluationSelfAssessmentEvaluatorChatPage() {
           isCompanyAdmin={false}
           evaluateeName={assignment.evaluatee?.name ?? "—"}
           evaluatorName={assignment.evaluatorEmployee?.name ?? "—"}
+          cycleId={assignment.cycleId}
         />
       ) : null}
 

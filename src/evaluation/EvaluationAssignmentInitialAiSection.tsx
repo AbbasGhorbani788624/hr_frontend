@@ -48,6 +48,8 @@ type Props = {
   posterRole: "EVALUATEE" | "EVALUATOR" | null;
   posterName: string | null;
   composerDisabledReason?: string;
+  /** Closed assignment: show agreed-goal chat/self-assessment history (read-only). */
+  allowClosedHistory?: boolean;
 };
 
 export function EvaluationAssignmentInitialAiSection({
@@ -62,6 +64,7 @@ export function EvaluationAssignmentInitialAiSection({
   posterRole,
   posterName,
   composerDisabledReason,
+  allowClosedHistory = false,
 }: Props) {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -224,7 +227,7 @@ export function EvaluationAssignmentInitialAiSection({
     return null;
   }
 
-  if (!initialPhaseOpen && !goalsAgreed) {
+  if (!initialPhaseOpen && !goalsAgreed && !allowClosedHistory) {
     return null;
   }
 
@@ -240,8 +243,9 @@ export function EvaluationAssignmentInitialAiSection({
   if (!goalsAgreed) {
     return (
       <section className="mt-6 rounded-2xl border border-warning/30 bg-warning/5 p-4 text-sm leading-6 text-text-secondary">
-        پیش از شروع خودارزیابی یا گفت‌وگو با دستیار، هر دو طرف باید اهداف
-        عملکردی را تأیید کنند تا اهداف قفل شوند.
+        {allowClosedHistory
+          ? "این ارزیابی بدون توافق نهایی اهداف بسته شده است؛ خودارزیابی یا گفتگوی دستیار برای این تخصیص شروع نشده یا کامل نشده است."
+          : "پیش از شروع خودارزیابی یا گفت‌وگو با دستیار، هر دو طرف باید اهداف عملکردی را تأیید کنند تا اهداف قفل شوند."}
       </section>
     );
   }
@@ -427,7 +431,7 @@ export function EvaluationAssignmentInitialAiSection({
               isEvaluatee &&
               !isEvaluator &&
               canPostAi &&
-              assessment?.displayStatus === "NOT_STARTED"
+              !hasPersistedForm
                 ? {
                     enabled: true,
                     directAction: true,

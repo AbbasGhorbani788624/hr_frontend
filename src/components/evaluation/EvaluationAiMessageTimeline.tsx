@@ -222,7 +222,22 @@ export function EvaluationAiMessageTimeline({
             }}
           />
         ))}
-        {!isLoading && merged.length > 0 && showFormBuilderCta && onFormBuilderCta ? (
+        {optimisticMessages.some((m) => m.senderRole !== "AI") && isAwaitingAi ? (
+          <div
+            className="rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-4 text-sm text-text-secondary"
+            aria-busy="true"
+          >
+            <LoaderCircle
+              className="mb-2 size-4 animate-spin text-primary"
+              aria-hidden="true"
+            />
+            دستیار در حال آماده‌سازی پاسخ است…
+          </div>
+        ) : null}
+        {!isLoading &&
+        merged.length > 0 &&
+        showFormBuilderCta &&
+        onFormBuilderCta ? (
           <div className="mt-4 flex justify-center px-1 pb-2">
             <button
               type="button"
@@ -240,18 +255,6 @@ export function EvaluationAiMessageTimeline({
               )}
               {formBuilderCtaLabel}
             </button>
-          </div>
-        ) : null}
-        {optimisticMessages.some((m) => m.senderRole !== "AI") && isAwaitingAi ? (
-          <div
-            className="rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-4 text-sm text-text-secondary"
-            aria-busy="true"
-          >
-            <LoaderCircle
-              className="mb-2 size-4 animate-spin text-primary"
-              aria-hidden="true"
-            />
-            دستیار در حال آماده‌سازی پاسخ است…
           </div>
         ) : null}
       </div>

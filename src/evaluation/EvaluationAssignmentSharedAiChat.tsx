@@ -316,8 +316,7 @@ export function EvaluationAssignmentSharedAiChat({
         variant={composerVariant}
         showFormBuilderButton={Boolean(
           formBuilder?.enabled &&
-            (effectiveCanPost || Boolean(formBuilder.directAction)) &&
-            (timelineMessages.length > 0 || formBuilder.directAction),
+            (effectiveCanPost || Boolean(formBuilder.directAction)),
         )}
         formBuilderOpen={formBuilderOpen}
         onToggleFormBuilder={triggerFormBuilder}

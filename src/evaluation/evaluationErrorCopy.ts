@@ -24,6 +24,10 @@ const evaluationErrorCopy: Record<string, string> = {
   INVALID_STRUCTURAL_EVALUATOR:
     "ارزیاب انتخاب‌شده در محدودهٔ ساختاری مجاز نیست",
   SELF_EVALUATION: "ارزیاب و ارزیابی‌شونده نمی‌توانند یک نفر باشند",
+  COMPANY_ADMIN_NOT_TOP_DOWN_EVALUATEE:
+    "مدیرعامل در ارزیابی بالا به پایین به‌عنوان ارزیابی‌شونده شرکت نمی‌کند",
+  NO_ELIGIBLE_EVALUATEES:
+    "مدیرعامل در ارزیابی بالا به پایین ارزیابی‌شونده نیست و فرد دیگری در انتخاب نیست",
 };
 
 export function getEvaluationErrorMessage(error: unknown, fallback: string) {

@@ -60,6 +60,8 @@ export type EvaluationOrgUnitScopeTreeProps = {
   personRoleLabel?: string;
   /** با تیک واحد، همهٔ اعضای همان واحد هم انتخاب می‌شوند */
   selectMembersWithDepartment?: boolean;
+  /** افراد حذف‌شده از انتخاب ارزیابی‌شونده (مثلاً مدیرعامل در TOP_DOWN) */
+  excludeEmployeeIds?: readonly string[];
 };
 
 export function EvaluationOrgUnitScopeTree({
@@ -76,7 +78,19 @@ export function EvaluationOrgUnitScopeTree({
   showSelectAllDepartments = true,
   personRoleLabel = "ارزیابی‌شونده",
   selectMembersWithDepartment = true,
+  excludeEmployeeIds = [],
 }: EvaluationOrgUnitScopeTreeProps) {
+  const excludedEmployeeIdSet = useMemo(
+    () => new Set(excludeEmployeeIds),
+    [excludeEmployeeIds],
+  );
+  const withoutExcluded = useCallback(
+    (ids: string[]) =>
+      excludedEmployeeIdSet.size === 0
+        ? ids
+        : ids.filter((id) => !excludedEmployeeIdSet.has(id)),
+    [excludedEmployeeIdSet],
+  );
   const deptMemberBindingsRef = useRef<Map<string, string[]>>(new Map());
   const [bindingVersion, setBindingVersion] = useState(0);
   const [selectingAllDepartments, setSelectingAllDepartments] = useState(false);
@@ -110,12 +124,16 @@ export function EvaluationOrgUnitScopeTree({
           (id) => !binding.includes(id),
         );
         const remainingFromDept = binding.filter((id) => id !== employeeId);
-        onEmployeeIdsChange([
-          ...new Set([...withoutDeptBinding, ...remainingFromDept]),
-        ]);
+        onEmployeeIdsChange(
+          withoutExcluded([
+            ...new Set([...withoutDeptBinding, ...remainingFromDept]),
+          ]),
+        );
         return;
       }
-      onEmployeeIdsChange(toggleId(employeeIds, employeeId));
+      onEmployeeIdsChange(
+        withoutExcluded(toggleId(employeeIds, employeeId)),
+      );
     },
     [
       departmentIds,
@@ -123,6 +141,7 @@ export function EvaluationOrgUnitScopeTree({
       onDepartmentIdsChange,
       onEmployeeIdsChange,
       singleEmployee,
+      withoutExcluded,
     ],
   );
 
@@ -133,9 +152,8 @@ export function EvaluationOrgUnitScopeTree({
         return;
       }
       if (selected) {
-        const memberIds = await fetchAllActiveEmployeeIdsInDepartment(
-          companyId,
-          departmentId,
+        const memberIds = withoutExcluded(
+          await fetchAllActiveEmployeeIdsInDepartment(companyId, departmentId),
         );
         deptMemberBindingsRef.current.set(departmentId, memberIds);
         setBindingVersion((v) => v + 1);
@@ -162,6 +180,7 @@ export function EvaluationOrgUnitScopeTree({
       onEmployeeIdsChange,
       recomputeEmployeeIdsFromBindings,
       selectMembersWithDepartment,
+      withoutExcluded,
     ],
   );
 
@@ -193,9 +212,11 @@ export function EvaluationOrgUnitScopeTree({
       const memberResults = await Promise.all(
         allVisibleDepartmentIds.map(async (departmentId) => ({
           departmentId,
-          memberIds: await fetchAllActiveEmployeeIdsInDepartment(
-            companyId,
-            departmentId,
+          memberIds: withoutExcluded(
+            await fetchAllActiveEmployeeIdsInDepartment(
+              companyId,
+              departmentId,
+            ),
           ),
         })),
       );
@@ -209,7 +230,7 @@ export function EvaluationOrgUnitScopeTree({
       }
       setBindingVersion((v) => v + 1);
       onDepartmentIdsChange([...allVisibleDepartmentIds]);
-      onEmployeeIdsChange([...mergedEmployeeIds]);
+      onEmployeeIdsChange(withoutExcluded([...mergedEmployeeIds]));
     } finally {
       setSelectingAllDepartments(false);
     }
@@ -296,6 +317,7 @@ export function EvaluationOrgUnitScopeTree({
             singleEmployee={singleEmployee}
             personRoleLabel={personRoleLabel}
             selectMembersWithDepartment={selectMembersWithDepartment}
+            excludeEmployeeIds={excludeEmployeeIds}
           />
         ))}
       </div>
@@ -318,6 +340,7 @@ function DepartmentScopeTreeRow({
   singleEmployee,
   personRoleLabel,
   selectMembersWithDepartment,
+  excludeEmployeeIds,
 }: {
   companyId: string;
   department: DepartmentNode;
@@ -333,6 +356,7 @@ function DepartmentScopeTreeRow({
   singleEmployee: boolean;
   personRoleLabel: string;
   selectMembersWithDepartment: boolean;
+  excludeEmployeeIds: readonly string[];
 }) {
   const [expanded, setExpanded] = useState(false);
   const [memberPage, setMemberPage] = useState(1);
@@ -352,14 +376,20 @@ function DepartmentScopeTreeRow({
   });
 
   const pagination = membersQuery.data?.pagination;
+  const excluded = useMemo(
+    () => new Set(excludeEmployeeIds),
+    [excludeEmployeeIds],
+  );
   const sortedMembers = useMemo(
     () =>
       sortEmployeesByManagerHierarchy(
         (membersQuery.data?.data ?? []).filter(
-          (employee) => employee.employmentStatus === "ACTIVE",
+          (employee) =>
+            employee.employmentStatus === "ACTIVE" &&
+            !excluded.has(employee.id),
         ),
       ),
-    [membersQuery.data?.data],
+    [membersQuery.data?.data, excluded],
   );
   const totalMemberPages = Math.max(
     1,
@@ -372,6 +402,9 @@ function DepartmentScopeTreeRow({
   );
 
   const toggleEmployee = (employeeId: string) => {
+    if (excluded.has(employeeId)) {
+      return;
+    }
     onToggleMember(department.id, employeeId);
   };
 
@@ -511,6 +544,7 @@ function DepartmentScopeTreeRow({
               singleEmployee={singleEmployee}
               personRoleLabel={personRoleLabel}
               selectMembersWithDepartment={selectMembersWithDepartment}
+              excludeEmployeeIds={excludeEmployeeIds}
             />
           ))}
         </div>
