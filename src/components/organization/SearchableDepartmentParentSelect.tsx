@@ -41,11 +41,13 @@ function computePanelGeometry(trigger: HTMLElement, panelHeight: number): PanelG
 type Props = {
   companyId: string;
   value: string;
-  onChange: (departmentId: string) => void;
+  onChange: (departmentId: string, departmentName?: string) => void;
   excludeIds?: Set<string>;
   selectedLabel?: string;
   disabled?: boolean;
   className?: string;
+  /** متن گزینهٔ خالی در لیست و روی دکمه وقتی چیزی انتخاب نشده */
+  emptyLabel?: string;
 };
 
 export function SearchableDepartmentParentSelect({
@@ -56,6 +58,7 @@ export function SearchableDepartmentParentSelect({
   selectedLabel,
   disabled,
   className,
+  emptyLabel = "ریشه (بدون والد)",
 }: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -168,7 +171,10 @@ export function SearchableDepartmentParentSelect({
 
   const triggerLabel = value
     ? selectedLabel || "واحد انتخاب‌شده"
-    : "ریشه (بدون والد)";
+    : emptyLabel;
+
+  const triggerClassName =
+    "flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 text-right text-sm text-text-primary disabled:opacity-50";
 
   const panel = open
     ? createPortal(
@@ -209,12 +215,12 @@ export function SearchableDepartmentParentSelect({
                     : "hover:bg-background"
                 }`}
                 onClick={() => {
-                  onChange("");
+                  onChange("", undefined);
                   setOpen(false);
                   setSearch("");
                 }}
               >
-                ریشه (بدون والد)
+                {emptyLabel}
               </button>
             </li>
             {options.map((dept) => (
@@ -227,7 +233,7 @@ export function SearchableDepartmentParentSelect({
                       : "hover:bg-background"
                   }`}
                   onClick={() => {
-                    onChange(dept.id);
+                    onChange(dept.id, dept.name);
                     setOpen(false);
                     setSearch("");
                   }}
@@ -269,11 +275,10 @@ export function SearchableDepartmentParentSelect({
           setOpen((current) => !current);
         }}
         className={
-          className ??
-          "mt-2 flex h-10 w-full items-center justify-between rounded-xl border border-border bg-background px-3 text-sm text-text-primary disabled:opacity-50"
+          className ? `${triggerClassName} ${className}` : `mt-2 ${triggerClassName}`
         }
       >
-        <span className="truncate">{triggerLabel}</span>
+        <span className="min-w-0 flex-1 truncate text-right">{triggerLabel}</span>
         <ChevronDown className="size-4 shrink-0 text-text-secondary" aria-hidden />
       </button>
       {panel}

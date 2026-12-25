@@ -2,6 +2,50 @@ import type { PerformanceGoalFormValues } from "./goalFormConstants";
 
 export type GoalFormErrors = Partial<Record<keyof PerformanceGoalFormValues | "form", string>>;
 
+export function validateOrganizationalSimpleGoalForm(
+  values: PerformanceGoalFormValues,
+): GoalFormErrors {
+  const errors: GoalFormErrors = {};
+  if (values.scope !== "COMPANY" && !values.ownerId.trim()) {
+    errors.ownerId = "انتخاب مالک هدف الزامی است.";
+  }
+  if (!values.title.trim()) errors.title = "عنوان هدف الزامی است.";
+  if (!values.description.trim()) errors.description = "شرح هدف الزامی است.";
+  return errors;
+}
+
+/** الگوی کدهای خودکار شرکت: PREFIX-00001 (حروف بزرگ انگلیسی و عدد) */
+export const COMPANY_SEQUENTIAL_CODE_PATTERN = /^[A-Z]+-\d+$/;
+
+export function isCompanySequentialCode(value: string | null | undefined) {
+  const trimmed = value?.trim();
+  return Boolean(trimmed && COMPANY_SEQUENTIAL_CODE_PATTERN.test(trimmed));
+}
+
+export function buildSimpleGoalApiPayload(values: PerformanceGoalFormValues) {
+  return {
+    title: values.title.trim(),
+    description: values.description.trim(),
+    source: "MANAGER" as const,
+    initialStatus: "ACTIVE" as const,
+  };
+}
+
+export function goalDefinitionCode(goal: {
+  measurementMethod?: string | null;
+  kpi?: string | null;
+}) {
+  const fromMethod = goal.measurementMethod?.trim();
+  if (fromMethod && isCompanySequentialCode(fromMethod)) {
+    return fromMethod;
+  }
+  const fromKpi = goal.kpi?.trim();
+  if (fromKpi && isCompanySequentialCode(fromKpi)) {
+    return fromKpi;
+  }
+  return fromMethod || fromKpi || "";
+}
+
 export function validatePerformanceGoalForm(
   values: PerformanceGoalFormValues,
 ): GoalFormErrors {

@@ -52,6 +52,13 @@ export const performanceGoalScopes: OrgScope[] = [
   "JOB",
 ];
 
+/** سطوحی که در هاب انتظارات فقط عنوان و شرح هدف دارند (بدون AI). */
+export const organizationalSimpleGoalScopes: OrgScope[] = performanceGoalScopes;
+
+export function isOrganizationalSimpleGoalScope(scope: OrgScope): boolean {
+  return organizationalSimpleGoalScopes.includes(scope);
+}
+
 export const measurementTypeOptions: { value: GoalMeasurementType; label: string }[] =
   [
     { value: "NUMERIC", label: "عددی" },

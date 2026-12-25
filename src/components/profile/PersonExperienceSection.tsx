@@ -19,11 +19,13 @@ import {
   personExperienceSchema,
   type PersonExperience,
 } from "./personCollectionsSchema";
+import type { PersonProfileCollectionsResponse } from "./personProfileQuery";
 import {
-  personProfileCollectionsQueryKey,
-  personProfileCollectionsQueryOptions,
-  type PersonProfileCollectionsResponse,
-} from "./personProfileQuery";
+  personCollectionsPatchPath,
+  personCollectionsQueryKey,
+  personCollectionsQueryOptions,
+  type PersonCollectionsScope,
+} from "./personCollectionsScope";
 
 type ExperienceValues = {
   id: string | null;
@@ -120,14 +122,19 @@ function toPayload(item: ExperienceValues): PersonExperience {
   };
 }
 
-export function PersonExperienceSection() {
+export function PersonExperienceSection({
+  scope = { kind: "self" },
+}: {
+  scope?: PersonCollectionsScope;
+}) {
   const queryClient = useQueryClient();
   const [itemsDraft, setItemsDraft] = useState<ExperienceValues[] | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const profileQuery = useQuery(personProfileCollectionsQueryOptions());
+  const profileQuery = useQuery(personCollectionsQueryOptions(scope));
+  const collectionsKey = personCollectionsQueryKey(scope);
   const items =
     itemsDraft ??
     profileQuery.data?.data.experiences.map(toValues) ??
@@ -196,10 +203,18 @@ export function PersonExperienceSection() {
       }
 
       const { data } = await api.patch<PersonProfileCollectionsResponse>(
-        "/me/profile/person/competencies",
+        personCollectionsPatchPath(scope),
         { experiences: items.map(toPayload) },
       );
-      queryClient.setQueryData(personProfileCollectionsQueryKey, data);
+      queryClient.setQueryData(collectionsKey, (current) => {
+        if (!current) {
+          return data;
+        }
+        return {
+          ...data,
+          data: { ...current.data, ...data.data },
+        };
+      });
       setItemsDraft(data.data.experiences.map(toValues));
       setEditingIndex(null);
       toast.success("سوابق کاری ذخیره شدند.");

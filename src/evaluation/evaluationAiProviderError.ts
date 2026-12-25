@@ -1,3 +1,8 @@
+import {
+  formatAssignmentAiFormResponseForDisplay,
+  isAssignmentAiFormResponseContent,
+} from "./evaluationAssignmentAiComposerGate";
+
 /** Must match backend `evaluation-assignment-ai-provider-error-copy.js`. */
 export const EVALUATION_ASSIGNMENT_AI_PROVIDER_ERROR_USER_MESSAGE =
   "دریافت پاسخ از هوش مصنوعی با خطا مواجه شد. پیام شما ذخیره شده است؛ لطفاً بعداً دوباره تلاش کنید.";
@@ -21,6 +26,9 @@ export function displayEvaluationAiMessageContent(
     isEvaluationAssignmentAiProviderErrorContent(content)
   ) {
     return EVALUATION_ASSIGNMENT_AI_PROVIDER_ERROR_DISPLAY;
+  }
+  if (senderRole !== "AI" && isAssignmentAiFormResponseContent(content)) {
+    return formatAssignmentAiFormResponseForDisplay(content);
   }
   return String(content ?? "");
 }

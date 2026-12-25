@@ -55,6 +55,7 @@ function FieldGroup({
 function TextField({
   id,
   label,
+  hint,
   value,
   error,
   type = "text",
@@ -66,6 +67,7 @@ function TextField({
 }: {
   id: string;
   label: string;
+  hint?: string;
   value: string;
   error?: string;
   type?: string;
@@ -85,6 +87,9 @@ function TextField({
       >
         {label}
       </label>
+      {hint ? (
+        <p className="mb-2 text-xs leading-5 text-text-secondary">{hint}</p>
+      ) : null}
       {type === "date" ? (
         <PersianDatePicker
           id={id}
@@ -294,6 +299,15 @@ export function EmployeeFormFields({
           autoComplete="tel"
           onChange={(value) => onPersonChange("phone", value)}
         />
+        <div className="md:col-span-2">
+          <TextAreaField
+            id="person.description"
+            label="توضیحات شخصی"
+            value={values.person.description}
+            error={errors["person.description"]}
+            onChange={(value) => onPersonChange("description", value)}
+          />
+        </div>
       </FieldGroup>
 
       <FieldGroup
@@ -352,6 +366,7 @@ export function EmployeeFormFields({
         <TextField
           id="employee.employeeCode"
           label="کد پرسنلی"
+          hint="اگر خالی بماند، سیستم کد را خودکار می‌سازد."
           value={values.employee.employeeCode}
           error={errors["employee.employeeCode"]}
           maxLength={100}
@@ -436,13 +451,6 @@ export function EmployeeFormFields({
           maxLength={11}
           inputMode="numeric"
           onChange={(value) => onEmployeeChange("workPhone", value)}
-        />
-        <TextAreaField
-          id="employee.description"
-          label="توضیحات"
-          value={values.employee.description}
-          error={errors["employee.description"]}
-          onChange={(value) => onEmployeeChange("description", value)}
         />
       </FieldGroup>
     </div>

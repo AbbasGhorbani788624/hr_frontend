@@ -10,7 +10,6 @@ import {
 } from "./personProfileQuery";
 import { Button } from "../ui/Button";
 import { CompanyProfileFields } from "./CompanyProfileFields";
-import { ProfileEntityContentOverview } from "./ProfileEntityContentOverview";
 import {
   companyProfileSchema,
   type CompanyProfile,
@@ -84,11 +83,6 @@ export function CompanyProfileForm() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const [activeTab, setActiveTab] = useState<
-    "basic" | "performance" | "competencies"
-  >("basic");
-  const companyId = profileQuery.data?.data.id ?? "";
-
   useEffect(() => {
     if (profileQuery.data?.data) {
       setValues(toFormValues(profileQuery.data.data));
@@ -176,79 +170,43 @@ export function CompanyProfileForm() {
       className="space-y-5"
       aria-label="پروفایل شرکتی"
     >
-      <div className="flex flex-wrap gap-2 rounded-2xl border border-border bg-surface p-2" role="tablist" aria-label="بخش‌های پروفایل شرکت">
-        {([
-          ["basic", "اطلاعات پایه"],
-          ["performance", "عملکرد"],
-          ["competencies", "شایستگی"],
-        ] as const).map(([tab, label]) => (
-          <Button
-            key={tab}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab}
-            onClick={() => setActiveTab(tab)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold ${
-              activeTab === tab
-                ? "bg-primary text-white"
-                : "text-text-secondary hover:bg-primary-light/60"
-            }`}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-
-      {activeTab === "basic" ? (
-        <div role="tabpanel" className="space-y-5">
-          <div>
-            <h2 className="text-lg font-bold text-text-primary">اطلاعات شرکت</h2>
-            <p className="mt-1 text-sm leading-6 text-text-secondary">
-              اطلاعات پایه و راهبردهای شرکت را ثبت یا ویرایش کنید.
-            </p>
-          </div>
-          <form className="space-y-5" onSubmit={handleSubmit} noValidate>
-            <CompanyProfileFields
-              values={values}
-              errors={fieldErrors}
-              onValueChange={updateValue}
-            />
-            {saveError && (
-              <p
-                className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm leading-6 text-danger"
-                role="alert"
-              >
-                {saveError}
-              </p>
-            )}
-            <div className="flex justify-end">
-              <Button
-                type="submit"
-                disabled={isSaving}
-                className="flex h-11 min-w-40 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isSaving ? (
-                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Save className="size-4" aria-hidden="true" />
-                )}
-                {isSaving ? "در حال ذخیره..." : "ذخیره تغییرات"}
-              </Button>
-            </div>
-          </form>
+      <div className="space-y-5">
+        <div>
+          <h2 className="text-lg font-bold text-text-primary">اطلاعات شرکت</h2>
+          <p className="mt-1 text-sm leading-6 text-text-secondary">
+            اطلاعات پایه و راهبردهای شرکت را ثبت یا ویرایش کنید.
+          </p>
         </div>
-      ) : companyId ? (
-        <ProfileEntityContentOverview
-          companyId={companyId}
-          scope="COMPANY"
-          entityId={companyId}
-          kind={activeTab}
-        />
-      ) : (
-        <p className="text-sm text-text-secondary" role="alert">
-          شرکت فعال برای نمایش اطلاعات پیدا نشد.
-        </p>
-      )}
+        <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+          <CompanyProfileFields
+            values={values}
+            errors={fieldErrors}
+            onValueChange={updateValue}
+          />
+          {saveError ? (
+            <p
+              className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm leading-6 text-danger"
+              role="alert"
+            >
+              {saveError}
+            </p>
+          ) : null}
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              disabled={isSaving}
+              className="flex h-11 min-w-40 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isSaving ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Save className="size-4" aria-hidden="true" />
+              )}
+              {isSaving ? "در حال ذخیره..." : "ذخیره تغییرات"}
+            </Button>
+          </div>
+        </form>
+      </div>
     </section>
   );
 }

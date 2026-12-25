@@ -6,6 +6,7 @@ import { getEvaluationErrorMessage } from "./evaluationErrorCopy";
 import { EvaluationOrgUnitScopeTree } from "./EvaluationOrgUnitScopeTree";
 import { getDepartmentSubtreeIds } from "./orgDepartmentTree";
 import { shouldShowBottomUpAllEvaluateUnitManagerOption } from "./topDownScopeEmployees";
+import type { TopDownDepartmentScope } from "./topDownDepartmentScope";
 
 const fieldClassName =
   "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
@@ -27,6 +28,11 @@ export type EvaluationParticipantScopePanelProps = {
   bottomUpAllEvaluateUnitManager?: boolean;
   onBottomUpAllEvaluateUnitManagerChange?: (value: boolean) => void;
   excludeEvaluateeEmployeeIds?: readonly string[];
+  topDownDepartmentScopes?: TopDownDepartmentScope[];
+  onTopDownDepartmentIncludeDescendantsChange?: (
+    departmentId: string,
+    includeDescendants: boolean,
+  ) => void;
 };
 
 export function EvaluationParticipantScopePanel({
@@ -46,6 +52,8 @@ export function EvaluationParticipantScopePanel({
   bottomUpAllEvaluateUnitManager = false,
   onBottomUpAllEvaluateUnitManagerChange,
   excludeEvaluateeEmployeeIds = [],
+  topDownDepartmentScopes = [],
+  onTopDownDepartmentIncludeDescendantsChange,
 }: EvaluationParticipantScopePanelProps) {
   const salesDepartmentId = departments.find((d) => d.isSalesUnit)?.id;
 
@@ -59,23 +67,6 @@ export function EvaluationParticipantScopePanel({
       ),
     [relationship, departmentIds, employeeIds, departments],
   );
-
-  const relationshipHint = useMemo(() => {
-    switch (relationship) {
-      case "TOP_DOWN":
-        return "چند واحد یا همه را انتخاب کنید؛ نحوهٔ تخصیص ارزیاب را در بخش جدول تنظیم کنید (مافوق مستقیم یا مدیر واحد). مدیرعامل در ارزیابی بالا به پایین به‌عنوان ارزیابی‌شونده شرکت نمی‌کند.";
-      case "BOTTOM_UP":
-        return "اگر فقط مدیر واحد را انتخاب کنید: پیش‌فرض زیردست مستقیم او ارزیاب است؛ با گزینهٔ زیر همهٔ اعضای همان واحد می‌توانند او را ارزیابی کنند.";
-      case "INTERNAL_CUSTOMER":
-        return "ارزیابی‌شوندگان را از هر واحد انتخاب کنید؛ ارزیاب باید از واحد دیگر باشد (در جدول تخصیص).";
-      case "PEER":
-        return "افراد یا واحدها را انتخاب کنید؛ ارزیاب همکار در جدول تخصیص مشخص می‌شود.";
-      case "EXTERNAL_CUSTOMER":
-        return "ارزیابی‌شوندگان را از واحدهای سازمان انتخاب کنید؛ در جدول تخصیص، ارزیاب هر ردیف باید از واحد فروش باشد.";
-      default:
-        return "";
-    }
-  }, [relationship]);
 
   if (departmentsLoading) {
     return (
@@ -98,15 +89,14 @@ export function EvaluationParticipantScopePanel({
   if (relationship === "EXTERNAL_CUSTOMER") {
     return (
       <div className="space-y-3">
-        <p className="text-xs leading-6 text-text-secondary">{relationshipHint}</p>
         {!salesDepartmentId ? (
           <p className="rounded-xl border border-warning/30 bg-warning/5 p-3 text-xs text-warning">
-            واحد فروش در شرکت تعریف نشده است؛ بدون آن نمی‌توان ارزیاب (کارمند
-            فروش) تعیین کرد. در{" "}
+                واحد فروش در شرکت تعریف نشده است؛ بدون آن نمی‌توان ارزیاب (کارمند
+                  فروش) تعیین کرد. در{" "}
             <Link to="/structure" className="font-semibold underline">
               ساختار سازمان
             </Link>
-            ، هنگام ایجاد یا ویرایش واحد، گزینهٔ «واحد فروش سازمان» را فعال کنید.
+            ، هنگام ایجاد یا ویرایش واحد، گزینهٔ «نماینده مشتری» را فعال کنید.
           </p>
         ) : null}
         <EvaluationOrgUnitScopeTree
@@ -125,7 +115,6 @@ export function EvaluationParticipantScopePanel({
 
   return (
     <div className="space-y-3">
-      <p className="text-xs leading-6 text-text-secondary">{relationshipHint}</p>
       {relationship === "BOTTOM_UP" &&
       showBottomUpAllEvaluateUnitManagerOption &&
       onBottomUpAllEvaluateUnitManagerChange ? (
@@ -162,6 +151,14 @@ export function EvaluationParticipantScopePanel({
         excludeEmployeeIds={
           relationship === "TOP_DOWN" ? excludeEvaluateeEmployeeIds : []
         }
+        topDownDepartmentScopes={
+          relationship === "TOP_DOWN" ? topDownDepartmentScopes : []
+        }
+        onTopDownDepartmentIncludeDescendantsChange={
+          relationship === "TOP_DOWN"
+            ? onTopDownDepartmentIncludeDescendantsChange
+            : undefined
+        }
       />
     </div>
   );
@@ -173,7 +170,18 @@ export function isScopeReady(
   employeeIds: string[],
   salesDepartmentId?: string,
   seedEvaluatorEmployeeId?: string,
+  topDownAssignmentMode?: "HIERARCHY" | "UNIT_DELEGATED",
+  topDownDelegatedEvaluatorEmployeeId?: string,
 ) {
+  if (
+    relationship === "TOP_DOWN" &&
+    topDownAssignmentMode === "UNIT_DELEGATED"
+  ) {
+    return (
+      Boolean(topDownDelegatedEvaluatorEmployeeId?.trim()) &&
+      departmentIds.length > 0
+    );
+  }
   const hasTargets =
     departmentIds.length > 0 || employeeIds.length > 0;
   if (relationship === "EXTERNAL_CUSTOMER") {

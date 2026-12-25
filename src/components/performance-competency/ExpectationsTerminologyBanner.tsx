@@ -17,7 +17,7 @@ export function ExpectationsTerminologyBanner() {
         className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-primary hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
         <Sparkles className="size-3.5" aria-hidden="true" />
-        اهداف و توافق در دورهٔ ارزیابی (کارتابل)
+        اهداف و توافق در دوره مدیریت عملکرد (کارتابل)
       </Link>
     </aside>
   );

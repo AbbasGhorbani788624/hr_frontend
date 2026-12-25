@@ -25,6 +25,7 @@ import {
   findDepartmentSubtree,
   type DepartmentNode,
 } from "./orgDepartmentTree";
+import type { TopDownDepartmentScope } from "./topDownDepartmentScope";
 import { PaginationControls } from "../components/ui/PaginationControls";
 
 const EMPLOYEE_PAGE_SIZE = 100;
@@ -62,6 +63,11 @@ export type EvaluationOrgUnitScopeTreeProps = {
   selectMembersWithDepartment?: boolean;
   /** افراد حذف‌شده از انتخاب ارزیابی‌شونده (مثلاً مدیرعامل در TOP_DOWN) */
   excludeEmployeeIds?: readonly string[];
+  topDownDepartmentScopes?: TopDownDepartmentScope[];
+  onTopDownDepartmentIncludeDescendantsChange?: (
+    departmentId: string,
+    includeDescendants: boolean,
+  ) => void;
 };
 
 export function EvaluationOrgUnitScopeTree({
@@ -79,6 +85,8 @@ export function EvaluationOrgUnitScopeTree({
   personRoleLabel = "ارزیابی‌شونده",
   selectMembersWithDepartment = true,
   excludeEmployeeIds = [],
+  topDownDepartmentScopes = [],
+  onTopDownDepartmentIncludeDescendantsChange,
 }: EvaluationOrgUnitScopeTreeProps) {
   const excludedEmployeeIdSet = useMemo(
     () => new Set(excludeEmployeeIds),
@@ -318,6 +326,10 @@ export function EvaluationOrgUnitScopeTree({
             personRoleLabel={personRoleLabel}
             selectMembersWithDepartment={selectMembersWithDepartment}
             excludeEmployeeIds={excludeEmployeeIds}
+            topDownDepartmentScopes={topDownDepartmentScopes}
+            onTopDownDepartmentIncludeDescendantsChange={
+              onTopDownDepartmentIncludeDescendantsChange
+            }
           />
         ))}
       </div>
@@ -341,6 +353,8 @@ function DepartmentScopeTreeRow({
   personRoleLabel,
   selectMembersWithDepartment,
   excludeEmployeeIds,
+  topDownDepartmentScopes,
+  onTopDownDepartmentIncludeDescendantsChange,
 }: {
   companyId: string;
   department: DepartmentNode;
@@ -357,6 +371,11 @@ function DepartmentScopeTreeRow({
   personRoleLabel: string;
   selectMembersWithDepartment: boolean;
   excludeEmployeeIds: readonly string[];
+  topDownDepartmentScopes: TopDownDepartmentScope[];
+  onTopDownDepartmentIncludeDescendantsChange?: (
+    departmentId: string,
+    includeDescendants: boolean,
+  ) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [memberPage, setMemberPage] = useState(1);
@@ -475,6 +494,30 @@ function DepartmentScopeTreeRow({
         </button>
       </div>
 
+      {relationship === "TOP_DOWN" &&
+      unitSelected &&
+      department.children.length > 0 &&
+      onTopDownDepartmentIncludeDescendantsChange ? (
+        <label className="mr-8 mt-1 flex cursor-pointer items-center gap-2 text-[11px] text-text-secondary">
+          <input
+            type="checkbox"
+            className="size-3.5 shrink-0 rounded border-border"
+            checked={
+              topDownDepartmentScopes.find(
+                (scope) => scope.departmentId === department.id,
+              )?.includeDescendants ?? false
+            }
+            onChange={(e) =>
+              onTopDownDepartmentIncludeDescendantsChange(
+                department.id,
+                e.currentTarget.checked,
+              )
+            }
+          />
+          شامل زیرواحدها
+        </label>
+      ) : null}
+
       {(expanded || unitSelected) && selectMembersWithDepartment ? (
         <div className="mr-1 mt-2 space-y-1 rounded-lg border border-dashed border-primary/20 bg-background/60 p-2">
           {membersQuery.isLoading ? (
@@ -545,6 +588,10 @@ function DepartmentScopeTreeRow({
               personRoleLabel={personRoleLabel}
               selectMembersWithDepartment={selectMembersWithDepartment}
               excludeEmployeeIds={excludeEmployeeIds}
+              topDownDepartmentScopes={topDownDepartmentScopes}
+              onTopDownDepartmentIncludeDescendantsChange={
+                onTopDownDepartmentIncludeDescendantsChange
+              }
             />
           ))}
         </div>

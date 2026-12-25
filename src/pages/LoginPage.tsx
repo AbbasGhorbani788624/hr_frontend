@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getApiErrorMessage } from "../lib/api";
+import { Select } from "../components/ui/Select";
 import "./login/login-page.css";
 
 type LoginPageProps = {
@@ -27,13 +28,22 @@ const features = [
   { icon: Headphones, label: "پشتیبانی و راهنما" },
 ] as const;
 
+/** حساب‌های دمو — فقط در حالت توسعه (Vite dev) */
+const DEV_QUICK_USERS = [
+  { username: "ratoor.admin", label: "مدیر شرکت (admin)" },
+  { username: "ratoor.hrmgr", label: "مدیر منابع انسانی" },
+  { username: "ratoor.hrlead", label: "سرپرست منابع انسانی" },
+] as const;
+
+const showDevQuickLogin = import.meta.env.DEV;
+
 export function LoginPage({
   onLogin,
   authError,
   clearAuthError,
 }: LoginPageProps) {
   const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState("abbas7@");
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [validationError, setValidationError] = useState("");
@@ -76,6 +86,13 @@ export function LoginPage({
   };
 
   const displayError = validationError || authError;
+
+  const applyQuickUsername = (username: string) => {
+    setIdentifier(username);
+    setValidationError("");
+    clearAuthError();
+    identifierInputRef.current?.focus();
+  };
 
   return (
     <main className="rator-login" dir="ltr" lang="fa">
@@ -124,6 +141,41 @@ export function LoginPage({
           </p>
 
           <form className="rator-login__form" onSubmit={handleSubmit} noValidate>
+            {showDevQuickLogin ? (
+              <div className="rator-login__dev-quick">
+                <label className="rator-login__dev-quick-label" htmlFor="dev-quick-user">
+                  ورود سریع (توسعه)
+                </label>
+                <Select
+                  id="dev-quick-user"
+                  className="rator-login__dev-quick-select"
+                  dir="ltr"
+                  value={
+                    DEV_QUICK_USERS.some((u) => u.username === identifier)
+                      ? identifier
+                      : ""
+                  }
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (value) {
+                      applyQuickUsername(value);
+                    }
+                  }}
+                  disabled={isSubmitting}
+                >
+                  <option value="">— انتخاب نام کاربری دمو —</option>
+                  {DEV_QUICK_USERS.map((user) => (
+                    <option key={user.username} value={user.username}>
+                      {user.label} ({user.username})
+                    </option>
+                  ))}
+                </Select>
+                <p className="rator-login__dev-quick-hint">
+                  با انتخاب، نام کاربری پر می‌شود؛ سپس «ورود به سامانه» را بزنید.
+                </p>
+              </div>
+            ) : null}
+
             <label className="sr-only" htmlFor="login-identifier">
               نام کاربری
             </label>

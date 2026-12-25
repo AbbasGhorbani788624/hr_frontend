@@ -3,19 +3,15 @@ import { Link, useParams } from "react-router";
 import { useMemo } from "react";
 import { EvaluationParticipationCycleRoleAccordion } from "../components/evaluation/participation/EvaluationParticipationCycleRoleAccordion";
 import { PageHeader } from "../components/layout/PageHeader";
-import type { EvaluationCycle } from "../evaluation/api";
+import { EvaluationCycleInfoPanel } from "../components/evaluation/EvaluationCycleInfoPanel";
 import { getEvaluationErrorMessage } from "../evaluation/evaluationErrorCopy";
 import {
-  evaluationCycleStatusBadgeClass,
-  evaluationCycleStatusLabel,
   findParticipationCycleGroup,
   formatCycleParticipationSummaryLines,
   formatPersianDate,
   groupParticipationAssignmentsByCycle,
 } from "../evaluation/evaluationParticipationDisplay";
 import { useEvaluationParticipationWorkbench } from "../evaluation/hooks/useEvaluationParticipationWorkbench";
-import { toFarsiNumber } from "../utils/TofarsiNumber";
-
 export function EvaluationParticipationCyclePage() {
   const { cycleId: cycleIdParam } = useParams<{ cycleId: string }>();
   const cycleId = cycleIdParam?.trim() ?? "";
@@ -54,12 +50,12 @@ export function EvaluationParticipationCyclePage() {
         className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm font-semibold text-primary hover:border-primary/40"
       >
         <ArrowRight className="size-4" aria-hidden="true" />
-        بازگشت به فهرست دوره‌ها
+        بازگشت به فهرست دوره‌های مدیریت عملکرد
       </Link>
 
       <PageHeader
-        eyebrow="ارزیابی"
-        title="جزئیات دوره"
+        eyebrow="مدیریت عملکرد"
+        title="جزئیات دوره مدیریت عملکرد"
         description="نقش خود را انتخاب کنید و هر تخصیص را باز کنید تا وضعیت مراحل و ورود به workspace را ببینید."
       />
 
@@ -98,7 +94,14 @@ export function EvaluationParticipationCyclePage() {
       ) : (
         <>
           <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-            <CycleDetailHeader cycle={cycleGroup.cycle} />
+            {cycleGroup.cycle ? (
+              <EvaluationCycleInfoPanel
+                cycle={cycleGroup.cycle}
+                formatDate={formatPersianDate}
+              />
+            ) : (
+              <h1 className="text-xl font-bold text-text-primary">دوره مدیریت عملکرد</h1>
+            )}
             <p className="mt-3 text-sm text-text-secondary">
               {formatCycleParticipationSummaryLines(cycleGroup.statusCounts).join(
                 " · ",
@@ -113,28 +116,5 @@ export function EvaluationParticipationCyclePage() {
         </>
       )}
     </main>
-  );
-}
-
-function CycleDetailHeader({ cycle }: { cycle: EvaluationCycle | null }) {
-  if (!cycle) {
-    return <h1 className="text-xl font-bold text-text-primary">دورهٔ ارزیابی</h1>;
-  }
-
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="text-xl font-bold text-text-primary">{cycle.name}</h1>
-        <p className="mt-1 text-sm text-text-secondary">
-          دوره {toFarsiNumber(String(cycle.cycleNumber))} ·{" "}
-          {formatPersianDate(cycle.startDate)} — {formatPersianDate(cycle.endDate)}
-        </p>
-      </div>
-      <span
-        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${evaluationCycleStatusBadgeClass(cycle.status)}`}
-      >
-        {evaluationCycleStatusLabel(cycle.status)}
-      </span>
-    </div>
   );
 }

@@ -3,8 +3,12 @@ import type { OrgScope } from "./types";
 export type GoalCreationMode = "manual" | "ai";
 
 export function goalCreationMode(scope: OrgScope): GoalCreationMode | null {
-  if (scope === "POSITION" || scope === "JOB") return "ai";
-  if (scope === "COMPANY" || scope === "DEPARTMENT") {
+  if (
+    scope === "COMPANY" ||
+    scope === "DEPARTMENT" ||
+    scope === "POSITION" ||
+    scope === "JOB"
+  ) {
     return "manual";
   }
   return null;
@@ -17,7 +21,7 @@ export const expectationsPageGuide =
   "گام ۱: مالک را در پنل ثابت بالا انتخاب کنید. گام ۲: با تب «اهداف عملکردی» یا «شایستگی‌ها» محتوا را برای همان مالک تعریف یا با AI پیشنهاد بگیرید.";
 
 export const goalsTabGuide =
-  "اهداف شرکت و واحد: افزودن دستی با فرم. اهداف پست و شغل: پیشنهاد با هوش مصنوعی، سپس ویرایش و ذخیرهٔ پیش‌نویس.";
+  "برای شرکت، واحد، پست و شغل هر هدف را دستی اضافه کنید؛ فقط عنوان و شرح هدف لازم است.";
 
 export const competencyTabGuide =
   "شایستگی‌های مدیر را برای هر مالک با فرم اضافه کنید. خروجی AI در پروفایل جدا نمایش داده می‌شود (فقط مشاهده). برای کارمند: گام ۱ سطح «کارمند»، گام ۲ انتخاب فهرست، سپس ویرایش برای هر نفر.";
@@ -45,11 +49,8 @@ export function goalModeLabel(mode: GoalCreationMode): string {
 
 export function goalModeHint(scope: OrgScope): string {
   const mode = goalCreationMode(scope);
-  if (mode === "ai") {
-    return "پس از انتخاب پست یا شغل، دستور بدهید، پیشنهادها را بررسی کنید و به‌عنوان پیش‌نویس ذخیره کنید.";
-  }
   if (mode === "manual") {
-    return "با دکمهٔ «افزودن هدف عملکردی» هر هدف را در فرم کامل ثبت کنید.";
+    return "با دکمهٔ «افزودن هدف عملکردی» عنوان و شرح هر هدف را ثبت کنید.";
   }
   return "";
 }

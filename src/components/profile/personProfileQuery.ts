@@ -55,7 +55,9 @@ export type PersonBasicProfileResponse = {
     nationalCode: string | null;
     birthDate: string | null;
     phone: string | null;
+    email: string | null;
     description: string | null;
+    resumeFile?: { url: string; key?: string } | null;
     resume: string | null;
     employeeCode: string | null;
     employmentType: string | null;

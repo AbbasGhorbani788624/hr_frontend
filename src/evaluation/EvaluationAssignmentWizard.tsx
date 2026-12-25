@@ -220,9 +220,12 @@ export function EvaluationAssignmentWizard({
         relationship === "TOP_DOWN"
           ? await loadEmployeesInTopDownScope(
               companyId,
-              departmentIds,
+              departmentIds.map((departmentId) => ({
+                departmentId,
+                includeDescendants: false,
+              })),
+              departments,
               employeeIds,
-              false,
             )
           : new Map<string, EvaluationEmployee>();
       setRows(

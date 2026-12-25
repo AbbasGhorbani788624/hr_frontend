@@ -38,7 +38,7 @@ function withEvaluationParticipationCycleCrumbs(
     },
     {
       to: pathname,
-      label: "جزئیات دوره",
+      label: "جزئیات دوره مدیریت عملکرد",
       isCurrent: true,
     },
   ];

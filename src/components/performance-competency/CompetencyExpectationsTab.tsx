@@ -18,9 +18,7 @@ import { useEnrichedCompetencyLines } from "./useEnrichedCompetencyLines";
 import type { EmployeeScopeOption } from "./EmployeeScopeSelector";
 import { ExpectationsEmployeeSelectPanel } from "./ExpectationsEmployeeSelectPanel";
 import { ExpectationsOwnerReadyGate } from "./ExpectationsOwnerReadyGate";
-import { CompetencyContextBanner } from "./CompetencyContextBanner";
 import { CompetencyAiExpectationsList } from "./CompetencyAiExpectationsList";
-import { useOrgEntityOptions } from "./useOrgEntityOptions";
 
 type CompetencyExpectationsTabProps = {
   companyId: string;
@@ -31,6 +29,7 @@ type CompetencyExpectationsTabProps = {
   selectedEmployees?: EmployeeScopeOption[];
   onEmployeeSelectionChange?: (employees: EmployeeScopeOption[]) => void;
   onBatchOwnersCompleted?: (employeeIds: string[]) => void;
+  embedded?: boolean;
 };
 
 export function CompetencyExpectationsTab({
@@ -42,6 +41,7 @@ export function CompetencyExpectationsTab({
   selectedEmployees = [],
   onEmployeeSelectionChange = () => {},
   onBatchOwnersCompleted = () => {},
+  embedded = false,
 }: CompetencyExpectationsTabProps) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -135,22 +135,6 @@ export function CompetencyExpectationsTab({
       )
     : null;
 
-  const { options: ownerOptions } = useOrgEntityOptions(
-    companyId,
-    scope,
-    companyName,
-    false,
-  );
-  const ownerTitle = (() => {
-    if (scope === "COMPANY") return companyName;
-    if (scope === "EMPLOYEE") {
-      return (
-        selectedEmployees.find((e) => e.id === entityId)?.name ?? entityId
-      );
-    }
-    return ownerOptions.find((o) => o.id === entityId)?.label ?? entityId;
-  })();
-
   const showEmployeePanel = scope === "EMPLOYEE";
   const employeeActivePending = scope === "EMPLOYEE" && !entityId;
 
@@ -207,11 +191,11 @@ export function CompetencyExpectationsTab({
 
   const listStepTitle =
     scope === "EMPLOYEE"
-      ? "گام ۳ · شایستگی‌های مدیر برای کارمند فعال"
-      : "گام ۲ · شایستگی‌های مدیر";
+      ? "شایستگی‌های مدیر — کارمند فعال"
+      : "شایستگی‌های تعریف‌شده";
 
   return (
-    <div className="space-y-5">
+    <div className={embedded ? "space-y-3" : "space-y-5"}>
       {!ownerReady && scope !== "EMPLOYEE" ? (
         <ExpectationsOwnerReadyGate scope={scope} panelMode="competency" />
       ) : null}
@@ -235,11 +219,7 @@ export function CompetencyExpectationsTab({
       ) : null}
 
       {ownerReady ? (
-        <CompetencyContextBanner scope={scope} ownerTitle={ownerTitle} />
-      ) : null}
-
-      {ownerReady ? (
-        <div className="space-y-5 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+        <div className={embedded ? "space-y-4" : "space-y-5 rounded-2xl border border-border bg-surface p-4 sm:p-5"}>
           <CompetencyExpectationsList
             search={search}
             statusFilter={statusFilter}
@@ -265,7 +245,7 @@ export function CompetencyExpectationsTab({
             onRemove={(id) => setDeleteTarget(id)}
           />
 
-          <div className="border-t border-border pt-5">
+          <div className={`border-t border-border ${embedded ? "pt-4" : "pt-5"}`}>
             <CompetencyAiExpectationsList
               loading={aiLinesQuery.isLoading || aiEnrichLoading}
               errorMessage={aiListError}

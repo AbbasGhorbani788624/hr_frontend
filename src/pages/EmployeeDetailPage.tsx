@@ -6,6 +6,7 @@ import { useCompany } from "../company/CompanyContext";
 import { CompanyAdminPage } from "../components/company/CompanyAdminPage";
 import { AdminEmployeeAssignmentsPanel } from "../components/employees/AdminEmployeeAssignmentsPanel";
 import { AdminEmployeeProfilePanel } from "../components/employees/AdminEmployeeProfilePanel";
+import { AdminEmployeePersonCollectionsPanel } from "../components/employees/AdminEmployeePersonCollectionsPanel";
 import { ProfileOrgContextSection } from "../components/profile/ProfileOrgContextSection";
 import { ProfileAssignmentContextBanner } from "../components/profile/ProfileAssignmentContextBanner";
 import { api } from "../lib/api";
@@ -48,8 +49,8 @@ export function EmployeeDetailPage() {
       title={
         employeeName ? `پروفایل: ${employeeName}` : "پروفایل کارمند"
       }
-      subtitle="انتساب پست و شغل، جایگاه در ساختار، و تجمیع انتظارات."
-      guide="اگر تجمیع ناقص است، معمولاً انتساب کارمند است نه تعریف انتظار در شرکت."
+      subtitle=""
+      guide=""
       headerActions={
         <Link
           to="/people"
@@ -61,6 +62,11 @@ export function EmployeeDetailPage() {
       }
     >
       <AdminEmployeeProfilePanel
+        companyId={companyId}
+        employeeId={employeeId}
+      />
+
+      <AdminEmployeePersonCollectionsPanel
         companyId={companyId}
         employeeId={employeeId}
       />

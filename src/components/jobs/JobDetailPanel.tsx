@@ -3,7 +3,6 @@ import { LoaderCircle, Pencil } from "lucide-react";
 import type { JobRecord } from "./JobForm";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
-import { toFarsiNumber } from "../../utils/TofarsiNumber";
 
 export function JobDetailPanel({
   companyId,
@@ -77,9 +76,21 @@ export function JobDetailPanel({
         </div>
 
         <dl className="mt-4 grid gap-3 text-sm md:grid-cols-2">
+          <div>
+            <dt className="text-text-secondary">کد شغل</dt>
+            <dd className="font-medium text-text-primary">
+              {job.code ? (
+                <bdi dir="ltr" className="font-mono text-sm">
+                  {job.code}
+                </bdi>
+              ) : (
+                "—"
+              )}
+            </dd>
+          </div>
           {job.jobFamily ? (
             <div>
-              <dt className="text-text-secondary">نوع شغل</dt>
+              <dt className="text-text-secondary">دسته شغلی</dt>
               <dd className="font-medium text-text-primary">{job.jobFamily.name}</dd>
             </div>
           ) : null}
@@ -87,20 +98,6 @@ export function JobDetailPanel({
             <div>
               <dt className="text-text-secondary">سطح</dt>
               <dd className="font-medium text-text-primary">{job.jobLevel.name}</dd>
-            </div>
-          ) : null}
-          {job.employmentCategory ? (
-            <div>
-              <dt className="text-text-secondary">دسته استخدامی</dt>
-              <dd className="font-medium text-text-primary">{job.employmentCategory}</dd>
-            </div>
-          ) : null}
-          {job.minimumExperience != null ? (
-            <div>
-              <dt className="text-text-secondary">حداقل سابقه</dt>
-              <dd className="font-medium text-text-primary">
-                {toFarsiNumber(job.minimumExperience)} سال
-              </dd>
             </div>
           ) : null}
         </dl>
@@ -119,6 +116,15 @@ export function JobDetailPanel({
             <h4 className="text-sm font-semibold text-text-primary">شرح تکمیلی</h4>
             <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-text-secondary">
               {job.supplementaryDescription}
+            </p>
+          </div>
+        ) : null}
+
+        {job.qualificationConditions ? (
+          <div className="mt-4">
+            <h4 className="text-sm font-semibold text-text-primary">شرایط احراز</h4>
+            <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-text-secondary">
+              {job.qualificationConditions}
             </p>
           </div>
         ) : null}

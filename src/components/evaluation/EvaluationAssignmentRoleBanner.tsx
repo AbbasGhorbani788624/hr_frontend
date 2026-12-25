@@ -7,6 +7,11 @@ type EvaluationAssignmentRoleBannerProps = {
   evaluateeName: string;
   evaluatorName: string;
   cycleId?: string | null;
+  /** پیش‌فرض: کارتابل مشارکت همان دوره */
+  backTo?: string;
+  backLabel?: string;
+  /** برای بازگشت به /evaluation و باز کردن همان دوره (تب تخصیص‌ها) */
+  backState?: { selectCycleId: string };
 };
 
 export function EvaluationAssignmentRoleBanner({
@@ -16,6 +21,9 @@ export function EvaluationAssignmentRoleBanner({
   evaluateeName,
   evaluatorName,
   cycleId,
+  backTo,
+  backLabel,
+  backState,
 }: EvaluationAssignmentRoleBannerProps) {
   let roleLabel: string;
   let detail: string;
@@ -27,13 +35,19 @@ export function EvaluationAssignmentRoleBanner({
     roleLabel = "نقش شما: ارزیابی‌شونده";
     detail = `ارزیاب: ${evaluatorName}`;
   } else if (isCompanyAdmin) {
-    roleLabel = "نقش شما: مدیر شرکت (ناظر)";
+    roleLabel = "نقش شما: مدیر شرکت";
     detail =
-      "اقدام‌های ارزیاب/ارزیابی‌شونده فقط برای شرکت‌کنندگان این تخصیص فعال است؛ bootstrap فرم نهایی در صورت نیاز در تب «نهایی».";
+      "در فاز آغاز می‌توانید اهداف را بازبینی و تأیید کنید؛ تأیید ارزیابی‌شونده پس از تأیید شما و ارزیاب انجام می‌شود.";
   } else {
     roleLabel = "دسترسی محدود";
     detail = "شما در این تخصیص نقش ارزیاب یا ارزیابی‌شونده ندارید.";
   }
+
+  const participationBackTo = cycleId
+    ? `/evaluation/participation/cycles/${encodeURIComponent(cycleId)}`
+    : "/evaluation/participation";
+  const linkTo = backTo ?? participationBackTo;
+  const linkLabel = backLabel ?? "بازگشت به کارتابل";
 
   return (
     <div
@@ -45,14 +59,11 @@ export function EvaluationAssignmentRoleBanner({
         <p className="mt-1 text-xs leading-5 text-text-secondary">{detail}</p>
       </div>
       <Link
-        to={
-          cycleId
-            ? `/evaluation/participation/cycles/${encodeURIComponent(cycleId)}`
-            : "/evaluation/participation"
-        }
+        to={linkTo}
+        state={backState}
         className="shrink-0 text-xs font-semibold text-primary hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
-        بازگشت به کارتابل
+        {linkLabel}
       </Link>
     </div>
   );

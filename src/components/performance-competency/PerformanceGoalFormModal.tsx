@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
+import { ExpectationsSidePanel } from "./ExpectationsSidePanel";
 import { PersianDatePicker } from "../ui/PersianDatePicker";
 import { Input } from "../ui/Input";
 import { PersianNumberInput } from "../ui/PersianNumberInput";
@@ -33,6 +34,9 @@ import {
 } from "./goalFormConstants";
 import {
   buildGoalApiPayload,
+  buildSimpleGoalApiPayload,
+  goalDefinitionCode,
+  validateOrganizationalSimpleGoalForm,
   validatePerformanceGoalForm,
   type GoalFormErrors,
 } from "./goalFormValidation";
@@ -53,6 +57,9 @@ type PerformanceGoalFormModalProps = {
   prefillValues?: PerformanceGoalFormValues | null;
   persistMode?: "api" | "callback";
   onPersist?: (values: PerformanceGoalFormValues) => void;
+  /** هاب انتظارات: فقط عنوان و شرح، بدون KPI و AI. */
+  simpleOrganizationalMode?: boolean;
+  presentation?: "modal" | "sidePanel";
 };
 
 class PartialEmployeeGoalSaveError extends Error {
@@ -151,6 +158,8 @@ export function PerformanceGoalFormModal({
   prefillValues = null,
   persistMode = "api",
   onPersist,
+  simpleOrganizationalMode = false,
+  presentation = "modal",
 }: PerformanceGoalFormModalProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<PerformanceGoalFormValues>(() =>
@@ -254,7 +263,9 @@ export function PerformanceGoalFormModal({
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const validation = validatePerformanceGoalForm(values);
+      const validation = simpleOrganizationalMode
+        ? validateOrganizationalSimpleGoalForm(values)
+        : validatePerformanceGoalForm(values);
       setErrors(validation);
       if (Object.keys(validation).length > 0) {
         throw new Error("validation");
@@ -265,7 +276,9 @@ export function PerformanceGoalFormModal({
         return { profileIds: [], completedEmployeeIds: [] };
       }
 
-      const payload = buildGoalApiPayload(values);
+      const payload = simpleOrganizationalMode
+        ? buildSimpleGoalApiPayload(values)
+        : buildGoalApiPayload(values);
 
       if (isEdit && editGoalId) {
         await api.patch(
@@ -273,6 +286,7 @@ export function PerformanceGoalFormModal({
           payload,
         );
         if (
+          !simpleOrganizationalMode &&
           values.initialStatus === "ACTIVE" &&
           goalQuery.data?.status !== "ACTIVE"
         ) {
@@ -301,7 +315,9 @@ export function PerformanceGoalFormModal({
           );
           await api.post(
             `/companies/${encodeURIComponent(companyId)}/entity-profiles/${encodeURIComponent(profileId)}/goal-definitions`,
-            { ...payload, initialStatus: "ACTIVE" },
+            simpleOrganizationalMode
+              ? payload
+              : { ...payload, initialStatus: "ACTIVE" },
           );
           await publishGoalsProfileIfNeeded(companyId, profileId, needsApply);
           profileIds.push(profileId);
@@ -380,45 +396,45 @@ export function PerformanceGoalFormModal({
 
   const showForm = !(goalQuery.isLoading && isEdit);
 
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={isEdit ? "ویرایش هدف عملکردی" : "ایجاد هدف عملکردی"}
-      size="lg"
-      closeDisabled={saveMutation.isPending}
-      footer={
-        showForm ? (
-          <>
-            <Button
-              type="button"
-              onClick={onClose}
-              disabled={saveMutation.isPending}
-              className="h-10 rounded-xl border border-border px-4 text-sm"
-            >
-              انصراف
-            </Button>
-            <Button
-              type="submit"
-              form={GOAL_FORM_ID}
-              disabled={saveMutation.isPending}
-              className="inline-flex h-10 min-w-28 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm text-white"
-            >
-              {saveMutation.isPending ? (
-                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-              ) : null}
-              {isEdit ? "ذخیره تغییرات" : "ایجاد هدف"}
-              {!isEdit && isEmployeeBatch
-                ? ` برای ${initialOwnerIds.length} کارمند`
-                : ""}
-            </Button>
-          </>
-        ) : undefined
-      }
-    >
-      {goalQuery.isLoading && isEdit ? (
-        <LoaderCircle className="mx-auto size-6 animate-spin text-primary" />
-      ) : (
+  const panelTitle =
+    isEdit
+      ? "ویرایش هدف عملکردی"
+      : simpleOrganizationalMode
+        ? "افزودن هدف عملکردی"
+        : "ایجاد هدف عملکردی";
+
+  const footerContent =
+    showForm ? (
+      <>
+        <Button
+          type="button"
+          onClick={onClose}
+          disabled={saveMutation.isPending}
+          className="h-9 rounded-lg border border-border px-4 text-sm"
+        >
+          انصراف
+        </Button>
+        <Button
+          type="submit"
+          form={GOAL_FORM_ID}
+          disabled={saveMutation.isPending}
+          className="inline-flex h-9 min-w-28 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm text-white"
+        >
+          {saveMutation.isPending ? (
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          ) : null}
+          {isEdit ? "ذخیره تغییرات" : "ایجاد هدف"}
+          {!isEdit && isEmployeeBatch
+            ? ` برای ${initialOwnerIds.length} کارمند`
+            : ""}
+        </Button>
+      </>
+    ) : undefined;
+
+  const body =
+    goalQuery.isLoading && isEdit ? (
+      <LoaderCircle className="mx-auto size-6 animate-spin text-primary" />
+    ) : (
         <form
           id={GOAL_FORM_ID}
           className="space-y-5 text-sm"
@@ -428,7 +444,10 @@ export function PerformanceGoalFormModal({
             void saveMutation.mutate();
           }}
         >
-          <FormSection title="۱. اطلاعات اصلی">
+          <FormSection
+            title={simpleOrganizationalMode ? "هدف عملکردی" : "۱. اطلاعات اصلی"}
+          >
+            {!simpleOrganizationalMode ? (
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1">
                 <span>
@@ -498,10 +517,11 @@ export function PerformanceGoalFormModal({
                 <FieldError message={errors.ownerId} />
               </label>
             </div>
+            ) : null}
 
             <label className="block space-y-1">
               <span>
-                عنوان هدف <span className="text-danger">*</span>
+                عنوان <span className="text-danger">*</span>
               </span>
               <Input
                 className={fieldClass}
@@ -514,26 +534,37 @@ export function PerformanceGoalFormModal({
               <FieldError message={errors.title} />
             </label>
 
+          
+
             <label className="block space-y-1">
               <span>
-                شرح هدف <span className="text-danger">*</span>
+                توضیحات <span className="text-danger">*</span>
               </span>
               <Textarea
                 value={values.description}
-                rows={3}
+                rows={simpleOrganizationalMode ? 4 : 3}
                 onChange={(e) =>
                   setValues((p) => ({ ...p, description: e.target.value }))
                 }
-                placeholder="نتیجه مورد انتظار از تحقق این هدف را توضیح دهید."
+                placeholder={
+                  simpleOrganizationalMode
+                    ? "شرح هدف و نتیجهٔ مورد انتظار."
+                    : "نتیجه مورد انتظار از تحقق این هدف را توضیح دهید."
+                }
                 className={textareaClass}
               />
-              <FieldHint>
-                شرح باید بر نتیجه مورد انتظار تمرکز داشته باشد، نه لیست وظایف روزمره.
-              </FieldHint>
+              {!simpleOrganizationalMode ? (
+                <FieldHint>
+                  شرح باید بر نتیجه مورد انتظار تمرکز داشته باشد، نه لیست وظایف
+                  روزمره.
+                </FieldHint>
+              ) : null}
               <FieldError message={errors.description} />
             </label>
           </FormSection>
 
+          {!simpleOrganizationalMode ? (
+          <>
           <FormSection title="۲. شاخص و روش اندازه‌گیری">
             <label className="block space-y-1">
               <span>
@@ -871,6 +902,8 @@ export function PerformanceGoalFormModal({
               />
             </FormField>
           </FormSection>
+          </>
+          ) : null}
 
           {submitError ? (
             <p className="text-sm text-danger" role="alert">
@@ -878,7 +911,32 @@ export function PerformanceGoalFormModal({
             </p>
           ) : null}
         </form>
-      )}
+    );
+
+  if (presentation === "sidePanel") {
+    return (
+      <ExpectationsSidePanel
+        isOpen={isOpen}
+        onClose={onClose}
+        title={panelTitle}
+        closeDisabled={saveMutation.isPending}
+        footer={footerContent}
+      >
+        {body}
+      </ExpectationsSidePanel>
+    );
+  }
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={panelTitle}
+      size="lg"
+      closeDisabled={saveMutation.isPending}
+      footer={footerContent}
+    >
+      {body}
     </Modal>
   );
 }

@@ -1,4 +1,3 @@
-import { Select } from "../components/ui/Select";
 import { useState, type FormEvent } from "react";
 import {
   KeyRound,
@@ -20,10 +19,11 @@ import { Button } from "../components/ui/Button";
 import { PaginationControls } from "../components/ui/PaginationControls";
 import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
+import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
 import {
-  DebouncedSearchField,
-  useDebouncedSearch,
-} from "../hooks/useDebouncedSearch";
+  PeopleListFilterBar,
+  type EmploymentStatusFilter,
+} from "../components/people/PeopleListFilterBar";
 import {
   assignmentTimingLabel,
   directManagerReasonLabel,
@@ -99,6 +99,7 @@ export function UsersPage() {
     draft: searchDraft,
     setDraft: setSearchDraft,
     query: search,
+    clear: clearSearch,
   } = useDebouncedSearch({
     onQueryChange: () => setPage(1),
   });
@@ -107,37 +108,14 @@ export function UsersPage() {
   const [credentialValue, setCredentialValue] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [operationError, setOperationError] = useState("");
+  const [employmentStatus, setEmploymentStatus] =
+    useState<EmploymentStatusFilter>("");
   const [filterDepartmentId, setFilterDepartmentId] = useState("");
+  const [filterDepartmentLabel, setFilterDepartmentLabel] = useState("");
   const [filterPositionId, setFilterPositionId] = useState("");
+  const [filterPositionLabel, setFilterPositionLabel] = useState("");
   const [filterJobId, setFilterJobId] = useState("");
-
-  const filterOptionsQuery = useQuery({
-    queryKey: ["company", companyId, "employee-list-filters"],
-    enabled: Boolean(companyId),
-    queryFn: async () => {
-      const [depts, positions, jobs] = await Promise.all([
-        api.get<{
-          success: true;
-          data: { items: { id: string; name: string }[] };
-        }>(`/companies/${encodeURIComponent(companyId)}/departments`, {
-          params: { page: 1, pageSize: 100, status: "ACTIVE" },
-        }),
-        api.get<{ success: true; data: { id: string; title: string }[] }>(
-          "/company/positions",
-          { params: { page: 1, limit: 100, status: "ACTIVE" } },
-        ),
-        api.get<{ success: true; data: { id: string; title: string }[] }>(
-          "/company/jobs",
-          { params: { page: 1, limit: 100, status: "ACTIVE" } },
-        ),
-      ]);
-      return {
-        departments: depts.data.data?.items ?? [],
-        positions: positions.data.data ?? [],
-        jobs: jobs.data.data ?? [],
-      };
-    },
-  });
+  const [filterJobLabel, setFilterJobLabel] = useState("");
 
   const employeesQuery = useQuery({
     queryKey: [
@@ -146,6 +124,7 @@ export function UsersPage() {
       "employees",
       page,
       search,
+      employmentStatus,
       filterDepartmentId,
       filterPositionId,
       filterJobId,
@@ -159,8 +138,11 @@ export function UsersPage() {
             params: {
               page,
               limit: pageSize,
-              search,
+              search: search || undefined,
               includeOrgContext: true,
+              ...(employmentStatus
+                ? { employmentStatus }
+                : {}),
               workDepartmentId: filterDepartmentId || undefined,
               positionId: filterPositionId || undefined,
               jobId: filterJobId || undefined,
@@ -169,6 +151,25 @@ export function UsersPage() {
         )
       ).data,
   });
+
+  const clearAllFilters = () => {
+    clearSearch();
+    setEmploymentStatus("");
+    setFilterDepartmentId("");
+    setFilterDepartmentLabel("");
+    setFilterPositionId("");
+    setFilterPositionLabel("");
+    setFilterJobId("");
+    setFilterJobLabel("");
+    setPage(1);
+  };
+
+  const hasListFilters =
+    Boolean(search.trim()) ||
+    Boolean(employmentStatus) ||
+    Boolean(filterDepartmentId) ||
+    Boolean(filterPositionId) ||
+    Boolean(filterJobId);
 
   const openCredentials = (employee: CompanyEmployee, mode: CredentialMode) => {
     setCredentialTarget({ employee, mode });
@@ -240,7 +241,7 @@ export function UsersPage() {
     <CompanyAdminPage
       title="کارکنان"
       subtitle="فهرست کارکنان، انتساب پست و شغل، و مشاهدهٔ پروفایل سازمانی."
-      guide="برای تکمیل راه‌اندازی tenant، کارکنان را به ساختار وصل کنید؛ وضعیت «سلامت سازمانی» در هر کارت نمایش داده می‌شود."
+      guide=""
       headerActions={
         companyId ? (
           <Link
@@ -253,71 +254,41 @@ export function UsersPage() {
         ) : null
       }
     >
-      <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="font-bold text-text-primary">اعضای {companyName}</h2>
-            <p className="mt-1 text-xs text-text-secondary">
-              جست‌وجو در نام، نام کاربری، ایمیل، تلفن و کد پرسنلی
-            </p>
-          </div>
-          <DebouncedSearchField
-            label="جست‌وجوی کارمند"
-            value={searchDraft}
-            onChange={setSearchDraft}
-            placeholder="نام، نام کاربری یا ایمیل..."
-            maxLength={100}
-            wrapperClassName="min-w-56 flex-1 sm:w-72"
-          />
-        </div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-3">
-          <Select
-            value={filterDepartmentId}
-            onChange={(e) => {
-              setFilterDepartmentId(e.target.value);
-              setPage(1);
-            }}
-            className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
-          >
-            <option value="">همه واحدهای کاری</option>
-            {(filterOptionsQuery.data?.departments ?? []).map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            value={filterPositionId}
-            onChange={(e) => {
-              setFilterPositionId(e.target.value);
-              setPage(1);
-            }}
-            className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
-          >
-            <option value="">همه پست‌ها</option>
-            {(filterOptionsQuery.data?.positions ?? []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </Select>
-          <Select
-            value={filterJobId}
-            onChange={(e) => {
-              setFilterJobId(e.target.value);
-              setPage(1);
-            }}
-            className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
-          >
-            <option value="">همه مشاغل</option>
-            {(filterOptionsQuery.data?.jobs ?? []).map((j) => (
-              <option key={j.id} value={j.id}>
-                {j.title}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
+      <PeopleListFilterBar
+        companyName={companyName}
+        searchDraft={searchDraft}
+        onSearchDraftChange={setSearchDraft}
+        employmentStatus={employmentStatus}
+        onEmploymentStatusChange={(value) => {
+          setEmploymentStatus(value);
+          setPage(1);
+        }}
+        workDepartmentId={filterDepartmentId}
+        onWorkDepartmentIdChange={(id) => {
+          setFilterDepartmentId(id);
+          setPage(1);
+        }}
+        workDepartmentLabel={filterDepartmentLabel}
+        onWorkDepartmentLabelChange={setFilterDepartmentLabel}
+        positionId={filterPositionId}
+        onPositionIdChange={(id) => {
+          setFilterPositionId(id);
+          setPage(1);
+        }}
+        positionLabel={filterPositionLabel}
+        onPositionLabelChange={setFilterPositionLabel}
+        jobId={filterJobId}
+        onJobIdChange={(id) => {
+          setFilterJobId(id);
+          setPage(1);
+        }}
+        jobLabel={filterJobLabel}
+        onJobLabelChange={setFilterJobLabel}
+        onClearAll={clearAllFilters}
+        listCount={employeesQuery.data?.data.length}
+        totalCount={pagination?.total}
+        isRefreshing={employeesQuery.isFetching && !employeesQuery.isLoading}
+      />
 
       {operationError && (
         <p
@@ -353,11 +324,31 @@ export function UsersPage() {
             aria-hidden="true"
           />
           <p className="mt-3 font-semibold text-text-primary">
-            کارمندی با این شرایط پیدا نشد.
+            {hasListFilters
+              ? "کارمندی با این جستجو و فیلترها پیدا نشد"
+              : "هنوز کارمندی ثبت نشده است"}
           </p>
           <p className="mt-1 text-sm text-text-secondary">
-            عبارت جست‌وجو را تغییر دهید یا کارمند جدید اضافه کنید.
+            {hasListFilters
+              ? "عبارت جستجو را تغییر دهید یا فیلترها را پاک کنید."
+              : "برای شروع، کارمند جدید اضافه کنید."}
           </p>
+          {hasListFilters ? (
+            <Button
+              type="button"
+              onClick={clearAllFilters}
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-semibold"
+            >
+              پاک کردن فیلترها
+            </Button>
+          ) : companyId ? (
+            <Link
+              to={`/people/new?companyId=${encodeURIComponent(companyId)}`}
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white"
+            >
+              افزودن کارمند
+            </Link>
+          ) : null}
         </div>
       ) : (
         <>
@@ -410,15 +401,23 @@ export function UsersPage() {
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-xs text-text-secondary">
-                            تلفن / کد پرسنلی
-                          </dt>
+                          <dt className="text-xs text-text-secondary">کد پرسنلی</dt>
                           <dd className="mt-0.5 font-medium text-text-primary">
-                            {toFarsiNumber(
-                              employee.person.phone ??
-                                employee.employeeCode ??
-                                "ثبت نشده",
+                            {employee.employeeCode ? (
+                              <bdi dir="ltr" className="font-mono text-sm">
+                                {employee.employeeCode}
+                              </bdi>
+                            ) : (
+                              <span className="text-text-secondary">ثبت نشده</span>
                             )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-text-secondary">تلفن</dt>
+                          <dd className="mt-0.5 font-medium text-text-primary">
+                            {employee.person.phone
+                              ? toFarsiNumber(employee.person.phone)
+                              : "—"}
                           </dd>
                         </div>
                         <div>
@@ -517,8 +516,9 @@ export function UsersPage() {
           </ul>
 
           <footer className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-            <p className="text-sm text-text-secondary">
-              {toFarsiNumber(pagination?.total ?? 0)} کارمند
+            <p className="text-sm text-text-secondary" role="status">
+              صفحه {toFarsiNumber(pagination?.page ?? page)} از{" "}
+              {toFarsiNumber(totalPages)}
             </p>
             <PaginationControls
               page={pagination?.page ?? page}

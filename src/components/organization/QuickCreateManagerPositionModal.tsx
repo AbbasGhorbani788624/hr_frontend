@@ -1,4 +1,3 @@
-import { Select } from "../ui/Select";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
@@ -6,19 +5,9 @@ import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { Input } from "../ui/Input";
-import {
-  managementLevels,
-  type ManagementLevel,
-} from "../positions/positionSchema";
 
 const fieldClass =
   "mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary";
-
-const managementLevelLabels: Record<ManagementLevel, string> = {
-  TOP: "ارشد",
-  MIDDLE: "میانی",
-  FIRST_LINE: "خط اول",
-};
 
 export type QuickCreatedPosition = {
   id: string;
@@ -43,8 +32,6 @@ export function QuickCreateManagerPositionModal({
   onCreated: (position: QuickCreatedPosition) => void;
 }) {
   const [title, setTitle] = useState("");
-  const [managementLevel, setManagementLevel] =
-    useState<ManagementLevel>("FIRST_LINE");
   const [error, setError] = useState("");
 
   const createMutation = useMutation({
@@ -59,7 +46,7 @@ export function QuickCreateManagerPositionModal({
       }>("/company/positions", {
         title: trimmed,
         positionType: "MANAGERIAL",
-        managementLevel,
+        managementLevel: null,
         capacity: 1,
         isManagerial: true,
         status: "ACTIVE",
@@ -75,32 +62,21 @@ export function QuickCreateManagerPositionModal({
         linkDepartmentOnUnitSave: unitNotCreatedYet,
       });
       setTitle("");
-      setManagementLevel("FIRST_LINE");
       setError("");
     },
-    onError: (err) =>
-      setError(getApiErrorMessage(err, "ایجاد پست ناموفق بود.")),
+    onError: (e) => setError(getApiErrorMessage(e, "ایجاد پست ناموفق بود.")),
   });
-
-  const handleClose = () => {
-    if (createMutation.isPending) return;
-    setError("");
-    onClose();
-  };
 
   return (
     <Modal
       isOpen={isOpen}
-      title="ایجاد پست مدیر"
-      description="پست جدید فقط در کاتالوگ پست‌ها ثبت می‌شود؛ هیچ کارمندی به‌صورت خودکار به آن منتسب نمی‌شود."
-      onClose={handleClose}
-      closeDisabled={createMutation.isPending}
-      size="sm"
+      title="پست مدیر جدید"
+      onClose={() => !createMutation.isPending && onClose()}
       footer={
         <>
           <Button
             type="button"
-            onClick={handleClose}
+            onClick={onClose}
             disabled={createMutation.isPending}
             className="h-10 rounded-xl border border-border px-4 text-sm"
           >
@@ -110,7 +86,7 @@ export function QuickCreateManagerPositionModal({
             type="button"
             disabled={createMutation.isPending || !title.trim()}
             onClick={() => void createMutation.mutate()}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-white"
+            className="h-10 rounded-xl bg-primary px-4 text-sm text-white"
           >
             {createMutation.isPending ? (
               <LoaderCircle className="size-4 animate-spin" />
@@ -130,22 +106,6 @@ export function QuickCreateManagerPositionModal({
             placeholder="مثلاً مدیر منابع انسانی"
             autoFocus
           />
-        </label>
-        <label className="block text-sm font-medium text-text-primary">
-          سطح مدیریتی
-          <Select
-            value={managementLevel}
-            onChange={(e) =>
-              setManagementLevel(e.target.value as ManagementLevel)
-            }
-            className={fieldClass}
-          >
-            {managementLevels.map((level) => (
-              <option key={level} value={level}>
-                {managementLevelLabels[level]}
-              </option>
-            ))}
-          </Select>
         </label>
         {unitNotCreatedYet ? (
           <p className="text-xs leading-5 text-text-secondary">

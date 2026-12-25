@@ -6,12 +6,11 @@ import { LoaderCircle, Save, X } from "lucide-react";
 import { getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
-import { PersianNumberInput } from "../ui/PersianNumberInput";
+import { PersianDatePicker } from "../ui/PersianDatePicker";
+import { formatPersianDate } from "../profile/profileTableUtils";
 import {
-  managementLevels,
   positionSchema,
   positionTypes,
-  type ManagementLevel,
   type PositionFormValues,
   type PositionPayload,
   type PositionRecord,
@@ -25,8 +24,6 @@ const positionFormFields: (keyof PositionFormValues)[] = [
   "purpose",
   "description",
   "positionType",
-  "managementLevel",
-  "capacity",
   "status",
 ];
 
@@ -52,22 +49,15 @@ const positionTypeLabels: Record<PositionType, string> = {
   TRAINEE: "کارآموزی",
 };
 
-const managementLevelLabels: Record<ManagementLevel, string> = {
-  TOP: "ارشد",
-  MIDDLE: "میانی",
-  FIRST_LINE: "خط اول",
-};
-
 const emptyValues: PositionFormValues = {
   title: "",
   purpose: "",
   description: "",
   positionType: "",
-  managementLevel: "",
-  capacity: "1",
   status: "ACTIVE",
   departmentId: "",
   parentPositionId: "",
+  hierarchyEffectiveFrom: new Date().toISOString().slice(0, 10),
 };
 
 function toFormValues(position?: PositionRecord): PositionFormValues {
@@ -82,13 +72,10 @@ function toFormValues(position?: PositionRecord): PositionFormValues {
     positionType: position.isManagerial
       ? "MANAGERIAL"
       : position.positionType ?? "",
-    managementLevel: position.isManagerial
-      ? position.managementLevel ?? ""
-      : "",
-    capacity: String(position.capacity),
     status: position.status,
     departmentId: position.departmentId ?? "",
     parentPositionId: "",
+    hierarchyEffectiveFrom: new Date().toISOString().slice(0, 10),
   };
 }
 
@@ -100,14 +87,13 @@ function toPayload(values: PositionFormValues): PositionPayload {
     purpose: purpose || null,
     description: description || null,
     positionType: values.positionType || null,
-    managementLevel: values.positionType === "MANAGERIAL"
-      ? values.managementLevel || null
-      : null,
-    capacity: Number(values.capacity),
+    managementLevel: null,
+    capacity: 1,
     isManagerial: values.positionType === "MANAGERIAL",
     status: values.status,
     departmentId: values.departmentId.trim() || null,
     parentPositionId: values.parentPositionId.trim() || null,
+    hierarchyEffectiveFrom: values.hierarchyEffectiveFrom || undefined,
   };
 }
 
@@ -120,6 +106,7 @@ export function PositionForm({
   showDepartmentField = false,
   showHierarchyField = false,
   excludedParentPositionIds = new Set<string>(),
+  hierarchyHistory = [],
   onCancel,
   onSubmit,
 }: {
@@ -134,6 +121,13 @@ export function PositionForm({
   excludedParentPositionIds?: Set<string>;
   onCancel: () => void;
   onSubmit: (payload: PositionPayload) => Promise<void>;
+  hierarchyHistory?: {
+    id: string;
+    parentPosition?: { title: string } | null;
+    startDate: string;
+    endDate: string | null;
+    status: string;
+  }[];
 }) {
   const [values, setValues] = useState(() => ({
     ...toFormValues(position),
@@ -195,8 +189,7 @@ export function PositionForm({
             {position ? "ویرایش پست سازمانی" : "ایجاد پست سازمانی"}
           </h2>
           <p className="mt-1 text-sm leading-6 text-text-secondary">
-            اطلاعات اصلی پست را تکمیل کنید. ظرفیت، حداکثر تعداد انتساب‌های فعال
-            این پست است.
+            اطلاعات اصلی پست را تکمیل کنید. هر پست فقط یک انتساب فعال دارد.
           </p>
         </div>
       ) : null}
@@ -224,6 +217,38 @@ export function PositionForm({
             پستی را انتخاب کنید که این جایگاه مستقیماً به آن گزارش می‌دهد. برای
             بالاترین جایگاه مدیریتی شرکت، گزینهٔ بدون بالادست را انتخاب کنید.
           </p>
+          <label className="mb-2 mt-4 block text-sm font-medium text-text-primary">
+            تاریخ مؤثر رابطه با بالادست
+          </label>
+          <PersianDatePicker
+            required
+            value={values.hierarchyEffectiveFrom}
+            onChange={(value) => updateValue("hierarchyEffectiveFrom", value)}
+            className={inputClassName}
+          />
+          <p className="mt-1 text-xs leading-5 text-text-secondary">
+            از این تاریخ بالادست جدید اعمال می‌شود؛ رابطهٔ قبلی یک روز قبل پایان
+            می‌یابد.
+          </p>
+          {hierarchyHistory.length > 0 ? (
+            <div className="mt-4 rounded-xl border border-border bg-background p-3 text-xs">
+              <p className="mb-2 font-semibold text-text-primary">
+                تاریخچه روابط مدیریتی
+              </p>
+              <ul className="space-y-1.5 text-text-secondary">
+                {hierarchyHistory.map((row) => (
+                  <li key={row.id}>
+                    {row.parentPosition?.title ?? "بدون بالادست"} — از{" "}
+                    {formatPersianDate(row.startDate)}
+                    {row.endDate
+                      ? ` تا ${formatPersianDate(row.endDate)}`
+                      : " · ادامه‌دار"}
+                    {row.status === "INACTIVE" ? " (پایان‌یافته)" : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -294,13 +319,13 @@ export function PositionForm({
 
         <div>
           <label
-            htmlFor="position-type"
+            htmlFor="position-level"
             className="mb-2 block text-sm font-medium text-text-primary"
           >
-            نوع پست
+            سطح پست
           </label>
           <Select
-            id="position-type"
+            id="position-level"
             value={values.positionType}
             disabled={isSaving}
             onChange={(event) => {
@@ -308,12 +333,8 @@ export function PositionForm({
               const positionType = positionTypes.find((type) => type === value);
               if (positionType) {
                 updateValue("positionType", positionType);
-                if (positionType !== "MANAGERIAL") {
-                  updateValue("managementLevel", "");
-                }
               } else {
                 updateValue("positionType", "");
-                updateValue("managementLevel", "");
               }
             }}
             className={inputClassName}
@@ -325,30 +346,6 @@ export function PositionForm({
               </option>
             ))}
           </Select>
-        </div>
-
-        <div>
-          <label
-            htmlFor="position-capacity"
-            className="mb-2 block text-sm font-medium text-text-primary"
-          >
-            ظرفیت *
-          </label>
-          <PersianNumberInput
-            id="position-capacity"
-            value={values.capacity}
-            disabled={isSaving}
-            onValueChange={(value) => updateValue("capacity", value)}
-            aria-invalid={Boolean(fieldErrors.capacity)}
-            className={`${inputClassName} ${
-              fieldErrors.capacity ? "border-danger" : ""
-            }`}
-          />
-          {fieldErrors.capacity && (
-            <p className="mt-1 text-xs text-danger" role="alert">
-              {fieldErrors.capacity}
-            </p>
-          )}
         </div>
 
         <div>
@@ -374,49 +371,6 @@ export function PositionForm({
             <option value="INACTIVE">غیرفعال</option>
           </Select>
         </div>
-
-        {values.positionType === "MANAGERIAL" && (
-          <div>
-            <label
-              htmlFor="position-management-level"
-              className="mb-2 block text-sm font-medium text-text-primary"
-            >
-              سطح مدیریتی *
-            </label>
-            <Select
-              id="position-management-level"
-              value={values.managementLevel}
-              disabled={isSaving}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                const managementLevel = managementLevels.find(
-                  (level) => level === value,
-                );
-                if (managementLevel) {
-                  updateValue("managementLevel", managementLevel);
-                } else {
-                  updateValue("managementLevel", "");
-                }
-              }}
-              aria-invalid={Boolean(fieldErrors.managementLevel)}
-              className={`${inputClassName} ${
-                fieldErrors.managementLevel ? "border-danger" : ""
-              }`}
-            >
-              <option value="">انتخاب سطح</option>
-              {managementLevels.map((level) => (
-                <option key={level} value={level}>
-                  {managementLevelLabels[level]}
-                </option>
-              ))}
-            </Select>
-            {fieldErrors.managementLevel && (
-              <p className="mt-1 text-xs text-danger" role="alert">
-                {fieldErrors.managementLevel}
-              </p>
-            )}
-          </div>
-        )}
 
         <div className="md:col-span-2">
           <label

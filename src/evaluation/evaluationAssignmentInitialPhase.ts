@@ -3,7 +3,7 @@ import type {
   EvaluationGoalsAgreementStatus,
 } from "./api";
 
-/** هر دو طرف تأیید کرده‌اند و اهداف عملکردی قفل شده‌اند. */
+/** ارزیاب، مدیر شرکت و ارزیابی‌شونده تأیید کرده‌اند و اهداف قفل شده‌اند. */
 export function arePerformanceGoalsAgreed(
   agreement: EvaluationGoalsAgreementStatus | null | undefined,
 ): boolean {
@@ -12,7 +12,8 @@ export function arePerformanceGoalsAgreed(
   }
   if (
     !agreement.evaluateeGoalsApprovedAt ||
-    !agreement.evaluatorGoalsApprovedAt
+    !agreement.evaluatorGoalsApprovedAt ||
+    !agreement.companyAdminGoalsApprovedAt
   ) {
     return false;
   }

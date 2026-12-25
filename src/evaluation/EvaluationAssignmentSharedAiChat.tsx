@@ -9,7 +9,9 @@ import {
   getEvaluationAssignmentAiConversation,
   postEvaluationAssignmentAiMessage,
   type EvaluationAssignmentAiMessage,
+  type EvaluationGoal,
 } from "./api";
+import { EvaluationGoalContextMessageComposer } from "../components/evaluation/EvaluationGoalContextMessageComposer";
 import {
   buildSelfAssessmentFormRequestMessage,
   evaluationAiConversationKey,
@@ -55,6 +57,10 @@ type Props = {
     onGenerate: (prompt?: string) => void;
     isGenerating: boolean;
   };
+  /** آغاز دوره / حین دوره: چت فقط با انتخاب هدف و معیار */
+  goalAnchoredChat?: {
+    goals: EvaluationGoal[];
+  };
 };
 
 export function EvaluationAssignmentSharedAiChat({
@@ -70,11 +76,14 @@ export function EvaluationAssignmentSharedAiChat({
   betweenTimelineAndComposer,
   extraInvalidateQueryKeys = [],
   formBuilder,
+  goalAnchoredChat,
 }: Props) {
   const queryClient = useQueryClient();
   const [formBuilderOpen, setFormBuilderOpen] = useState(false);
   const [formBuilderPrompt, setFormBuilderPrompt] = useState("");
   const [awaitingAi, setAwaitingAi] = useState(false);
+  const [awaitingSelfAssessmentAnalysis, setAwaitingSelfAssessmentAnalysis] =
+    useState(false);
   const [providerErrorHumanMessageId, setProviderErrorHumanMessageId] =
     useState<string | null>(null);
   const [optimistic, setOptimistic] = useState<EvaluationAssignmentAiMessage[]>(
@@ -106,6 +115,11 @@ export function EvaluationAssignmentSharedAiChat({
   const sendMutation = useMutation({
     mutationFn: (body: {
       content: string;
+      goalChatContext?: {
+        goalId: string;
+        criterionKind: "SUCCESS" | "LEVEL";
+        levelScore?: number;
+      };
       retryHumanMessageId?: string;
       replyToAiMessageId?: string;
     }) => postEvaluationAssignmentAiMessage(companyId, assignmentId, body),
@@ -119,7 +133,13 @@ export function EvaluationAssignmentSharedAiChat({
       if (isSelfAssessmentFormRequestMessage(body.content)) {
         setProviderErrorHumanMessageId(null);
         setAwaitingAi(true);
+        setAwaitingSelfAssessmentAnalysis(false);
         return;
+      }
+      if (body.replyToAiMessageId) {
+        setAwaitingSelfAssessmentAnalysis(true);
+      } else {
+        setAwaitingSelfAssessmentAnalysis(false);
       }
       const tempHuman: EvaluationAssignmentAiMessage = {
         id: `optimistic-${Date.now()}`,
@@ -127,7 +147,9 @@ export function EvaluationAssignmentSharedAiChat({
         senderRole: posterRole,
         senderUserId: null,
         senderName: posterName ?? null,
-        content: body.content,
+        content: body.replyToAiMessageId
+          ? "پاسخ‌های خودارزیابی ارسال شد."
+          : body.content,
         createdAt: new Date().toISOString(),
       };
       setOptimistic([tempHuman]);
@@ -137,6 +159,7 @@ export function EvaluationAssignmentSharedAiChat({
     onSuccess: async (data) => {
       setOptimistic([]);
       setAwaitingAi(false);
+      setAwaitingSelfAssessmentAnalysis(false);
       if (data.providerError) {
         setProviderErrorHumanMessageId(data.humanMessage.id);
       } else {
@@ -160,6 +183,7 @@ export function EvaluationAssignmentSharedAiChat({
     onError: (error) => {
       setOptimistic([]);
       setAwaitingAi(false);
+      setAwaitingSelfAssessmentAnalysis(false);
       toast.error(getApiErrorMessage(error, "ارسال پیام انجام نشد."));
     },
   });
@@ -281,6 +305,11 @@ export function EvaluationAssignmentSharedAiChat({
         isFetchingMore={messagesQuery.isFetchingNextPage}
         hasMorePages={Boolean(messagesQuery.hasNextPage)}
         isAwaitingAi={awaitingAi}
+        awaitingStatusLabel={
+          awaitingSelfAssessmentAnalysis
+            ? "در حال تحلیل خودارزیابی با هوش مصنوعی…"
+            : undefined
+        }
         onLoadMore={loadMore}
         autoSyncPages={autoSyncAllPages}
         variant={timelineVariant}
@@ -308,38 +337,49 @@ export function EvaluationAssignmentSharedAiChat({
           {betweenTimelineAndComposer}
         </div>
       ) : null}
-      <EvaluationAiMessageComposer
-        canPost={effectiveCanPost && Boolean(posterRole)}
-        isSending={isChatBusy}
-        onSend={handleSend}
-        disabledReason={effectiveDisabledReason}
-        variant={composerVariant}
-        showFormBuilderButton={Boolean(
-          formBuilder?.enabled &&
-            (effectiveCanPost || Boolean(formBuilder.directAction)),
-        )}
-        formBuilderOpen={formBuilderOpen}
-        onToggleFormBuilder={triggerFormBuilder}
-        formBuilderButtonLabel={
-          formBuilder?.buttonLabel ?? EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL
-        }
-        formBuilderPanel={
-          formBuilder?.enabled && !formBuilder.directAction ? (
-            <AiChatFormBuilderPanel
-              open={formBuilderOpen}
-              onClose={() => setFormBuilderOpen(false)}
-              prompt={formBuilderPrompt}
-              onPromptChange={setFormBuilderPrompt}
-              onGenerate={handleFormBuilderGenerate}
-              isGenerating={formBuilder.isGenerating}
-              title={formBuilder.title}
-              description={formBuilder.description}
-              placeholder={formBuilder.placeholder}
-              generateLabel={formBuilder.generateLabel}
-            />
-          ) : null
-        }
-      />
+      {goalAnchoredChat && effectiveCanPost && Boolean(posterRole) ? (
+        <EvaluationGoalContextMessageComposer
+          goals={goalAnchoredChat.goals}
+          isSending={isChatBusy}
+          disabledReason={effectiveDisabledReason}
+          variant={composerVariant}
+          onSend={(input) => sendMutation.mutate(input)}
+        />
+      ) : (
+        <EvaluationAiMessageComposer
+          canPost={effectiveCanPost && Boolean(posterRole)}
+          isSending={isChatBusy}
+          onSend={handleSend}
+          disabledReason={effectiveDisabledReason}
+          variant={composerVariant}
+          showFormBuilderButton={Boolean(
+            formBuilder?.enabled &&
+              (effectiveCanPost || Boolean(formBuilder.directAction)),
+          )}
+          formBuilderOpen={formBuilderOpen}
+          onToggleFormBuilder={triggerFormBuilder}
+          formBuilderButtonLabel={
+            formBuilder?.buttonLabel ??
+            EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL
+          }
+          formBuilderPanel={
+            formBuilder?.enabled && !formBuilder.directAction ? (
+              <AiChatFormBuilderPanel
+                open={formBuilderOpen}
+                onClose={() => setFormBuilderOpen(false)}
+                prompt={formBuilderPrompt}
+                onPromptChange={setFormBuilderPrompt}
+                onGenerate={handleFormBuilderGenerate}
+                isGenerating={formBuilder.isGenerating}
+                title={formBuilder.title}
+                description={formBuilder.description}
+                placeholder={formBuilder.placeholder}
+                generateLabel={formBuilder.generateLabel}
+              />
+            ) : null
+          }
+        />
+      )}
     </div>
   );
 }

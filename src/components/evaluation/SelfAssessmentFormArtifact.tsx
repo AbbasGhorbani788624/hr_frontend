@@ -77,13 +77,15 @@ export function SelfAssessmentFormArtifact({
           <h2 className="text-sm font-bold text-text-primary">
             {assessment.formSchema?.title ?? "فرم خودارزیابی"}
           </h2>
-          <p className="mt-1 text-xs text-text-secondary">
-            {questions.length} سؤال · وضعیت:{" "}
-            {selfAssessmentStatusLabel(assessment.displayStatus)}
-            {assessment.updatedAt
-              ? ` · به‌روزرسانی ${formatEvaluationAiMessageTime(assessment.updatedAt)}`
-              : ""}
-          </p>
+          {assessment.displayStatus === "SUBMITTED" ||
+          assessment.displayStatus === "ANALYZED" ? (
+            <p className="mt-1 text-xs text-text-secondary">
+              {selfAssessmentStatusLabel(assessment.displayStatus)}
+              {assessment.submittedAt
+                ? ` · ${formatEvaluationAiMessageTime(assessment.submittedAt)}`
+                : ""}
+            </p>
+          ) : null}
           {isEvaluator ? (
             <p className="mt-2 text-xs leading-5 text-text-secondary">
               فقط مشاهده — تکمیل و ارسال فقط توسط ارزیابی‌شونده انجام می‌شود.

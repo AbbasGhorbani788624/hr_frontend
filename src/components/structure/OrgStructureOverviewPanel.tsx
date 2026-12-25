@@ -1,5 +1,6 @@
 import { Button } from "../ui/Button";
 import { useMemo, useState } from "react";
+import { PersianDatePicker } from "../ui/PersianDatePicker";
 import { useQuery } from "@tanstack/react-query";
 import type { Edge } from "@xyflow/react";
 import { LoaderCircle } from "lucide-react";
@@ -51,23 +52,35 @@ export function OrgStructureOverviewPanel({
   companyName: string;
 }) {
   const [tab, setTab] = useState<"map" | "units" | "positions">("map");
+  const [asOfDate, setAsOfDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
 
   const query = useQuery({
-    queryKey: ["company", companyId, "org-structure-overview"],
+    queryKey: ["company", companyId, "org-structure-overview", asOfDate],
     enabled: Boolean(companyId),
     queryFn: async () =>
       (
         await api.get<{
           success: true;
           data: {
+            asOfDate: string;
             departments: Dept[];
             positions: OverviewPosition[];
             positionRelations: PositionRelation[];
             jobs: { id: string; title: string }[];
-            positionJobLinks: { positionId: string; jobId: string }[];
+            positionJobLinks: {
+              positionId: string;
+              jobId: string;
+              validFrom: string | null;
+              validTo: string | null;
+              employeeCount: number;
+            }[];
             stats: Record<string, number>;
           };
-        }>(`/companies/${encodeURIComponent(companyId)}/org-structure/overview`)
+        }>(`/companies/${encodeURIComponent(companyId)}/org-structure/overview`, {
+          params: { asOfDate },
+        })
       ).data.data,
   });
 
@@ -124,6 +137,14 @@ export function OrgStructureOverviewPanel({
 
   return (
     <div className="space-y-4">
+      <label className="flex flex-wrap items-center gap-3 text-sm font-medium text-text-primary">
+        تاریخ مرجع نمای ساختار
+        <PersianDatePicker
+          value={asOfDate}
+          onChange={setAsOfDate}
+          className="h-10 w-44 rounded-xl border border-border bg-background px-3 text-sm"
+        />
+      </label>
       {stats ? (
         <div className="grid gap-2 text-xs sm:grid-cols-3">
           <Stat label="واحد فعال" value={stats.departmentCount} />
@@ -131,7 +152,10 @@ export function OrgStructureOverviewPanel({
           <Stat label="پست بدون اشغال" value={stats.vacantPositions} />
           <Stat label="واحد بدون پست مدیر" value={stats.departmentsWithoutManagerPosition} />
           <Stat label="صندلی مدیر خالی" value={stats.departmentsWithVacantManagerSeat} />
-          <Stat label="پست بدون لینک شغل" value={stats.positionsWithoutJobLink} />
+          <Stat
+            label="پست اشغال‌شده بدون شغل منتسب"
+            value={stats.positionsWithoutJobLink}
+          />
         </div>
       ) : null}
 
@@ -181,7 +205,8 @@ export function OrgStructureOverviewPanel({
               <div>
                 <h3 className="text-sm font-bold text-text-primary">نقشه کامل سازمان</h3>
                 <p className="mt-1 text-xs text-text-secondary">
-                  واحدها، سلسله‌مراتب پست‌ها، ارتباط شغل و پست و همه کارکنان شرکت.
+                  واحدها، سلسله‌مراتب پست‌ها، ارتباط پست–شغل از انتساب کارمندان و همه
+                  کارکنان شرکت.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 text-[11px] text-text-secondary">

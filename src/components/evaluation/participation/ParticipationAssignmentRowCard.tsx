@@ -38,7 +38,7 @@ export function ParticipationAssignmentRowCard({
       : formatRemainingDuration(assignment.currentPhaseRemainingMs);
   const currentWindow = currentPhaseWindow(assignment);
 
-  let title = assignment.cycle?.name ?? "دورهٔ ارزیابی";
+  let title = assignment.cycle?.name ?? "دوره مدیریت عملکرد";
   if (counterparty === "EVALUATEE" && assignment.evaluatee?.name) {
     title = assignment.evaluatee.name;
   } else if (counterparty === "EVALUATOR") {

@@ -1,9 +1,7 @@
-import { Button } from "../ui/Button";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, LoaderCircle } from "lucide-react";
 import { getApiErrorMessage } from "../../lib/api";
-import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import {
   employeeOrgPlacementQueryOptions,
   selfOrgPlacementQueryOptions,
@@ -53,9 +51,7 @@ export function ProfileOrgPlacementSection({
   });
 
   const query = mode.type === "self" ? selfQuery : employeeQuery;
-  const [openViews, setOpenViews] = useState<Set<ViewId>>(
-    () => new Set<ViewId>(["placement", "reporting"]),
-  );
+  const [openViews, setOpenViews] = useState<Set<ViewId>>(() => new Set());
 
   const adminEmployeeLinks = mode.type === "employee";
 
@@ -92,20 +88,7 @@ export function ProfileOrgPlacementSection({
   const data = query.data;
 
   return (
-    <section className="space-y-4" dir="rtl">
-      <header className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-        <p className="text-sm font-semibold text-primary">
-          جایگاه من در سازمان
-        </p>
-        <h2 className="mt-1 text-lg font-bold text-text-primary">
-          {data.company?.name ?? "سازمان"}
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">
-          نمای گرافیکی فقط‌خواندنی بر اساس انتساب‌های فعال و روابط رسمی در تاریخ{" "}
-          {toFarsiNumber(data.asOfDate)}.
-        </p>
-      </header>
-
+    <section className="space-y-2" dir="rtl">
       <div className="space-y-2">
         {views.map((view) => (
           <CollapsiblePanel
@@ -161,28 +144,29 @@ function CollapsiblePanel({
 }) {
   return (
     <div className="rounded-2xl border border-border bg-surface shadow-sm">
-      <Button
+      <button
         type="button"
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-right sm:px-5"
+        className="flex w-full items-start justify-between gap-3 px-4 py-3 text-right sm:px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         aria-expanded={isOpen}
         onClick={() => onOpenChange(!isOpen)}
       >
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1 text-right">
           <span className="block text-sm font-bold text-text-primary">
             {title}
           </span>
           {description ? (
-            <span className="mt-0.5 block text-xs text-text-secondary">
+            <span className="mt-0.5 block text-start text-xs leading-5 text-text-secondary">
               {description}
             </span>
           ) : null}
         </span>
         <ChevronDown
-          className={`size-5 shrink-0 text-text-secondary transition-transform ${
+          className={`mt-0.5 size-5 shrink-0 text-text-secondary transition-transform ${
             isOpen ? "rotate-180" : ""
           }`}
+          aria-hidden
         />
-      </Button>
+      </button>
       {isOpen ? (
         <div className="border-t border-border px-2 py-4 sm:px-4">
           {children}

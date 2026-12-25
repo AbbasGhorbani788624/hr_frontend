@@ -13,6 +13,7 @@ const phaseLabels: Record<string, string> = {
 };
 
 const cycleStatusLabels: Record<string, string> = {
+  DRAFT: "پیش‌نویس",
   ACTIVE: "فعال",
   COMPLETED: "پایان دوره",
 };
@@ -392,10 +393,13 @@ export function formatAssignmentCloseReasonDetail(
   closeReason: string | null | undefined,
   closeReasonDetail: string | null | undefined,
 ) {
-  if (closeReason === "INITIAL_GOAL_AGREEMENT_EXPIRED") {
-    return "به‌دلیل پایان مهلت مرحله آغاز دوره، توافق و قفل اهداف عملکردی تکمیل نشد";
+  if (closeReasonDetail?.trim()) {
+    return closeReasonDetail.trim();
   }
-  return closeReasonDetail ?? null;
+  if (closeReason === "INITIAL_GOAL_AGREEMENT_EXPIRED") {
+    return "به‌دلیل پایان مهلت مرحله آغاز دوره، توافق اهداف یا خودارزیابی الزامی تکمیل نشد";
+  }
+  return null;
 }
 
 export function evaluationAssignmentStatusLabel(status: string | undefined) {

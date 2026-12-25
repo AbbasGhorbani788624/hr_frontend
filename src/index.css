@@ -458,3 +458,17 @@ input::placeholder {
   direction: rtl;
   text-align: right;
 }
+input:focus{
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+input:focus-visible{
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+input:focus-within{
+  outline: none !important;
+  box-shadow: none !important;
+}

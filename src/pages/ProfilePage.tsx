@@ -5,8 +5,9 @@ import { CompanyProfileForm } from "../components/profile/CompanyProfileForm";
 import { JobProfileSection } from "../components/profile/JobProfileSection";
 import { PersonalProfileSection } from "../components/profile/PersonalProfileSection";
 import { PositionProfileSection } from "../components/profile/PositionProfileSection";
-import { ProfileCompletionDashboard } from "../components/profile/ProfileCompletionDashboard";
-import { Button } from "../components/ui/Button";
+import { ProfileOrgContextSection } from "../components/profile/ProfileOrgContextSection";
+import { ProfileOrgPlacementSection } from "../components/profile/ProfileOrgPlacementSection";
+import { ProfileSelfResolutionBanner } from "../components/profile/ProfileSelfResolutionBanner";
 import {
   ProfileSectionTabs,
   type ProfileSection,
@@ -15,21 +16,14 @@ import {
   readProfileTab,
   writeProfileTab,
 } from "../components/profile/profileTabStorage";
-import { ProfileOrgContextSection } from "../components/profile/ProfileOrgContextSection";
-import { ProfileSelfResolutionBanner } from "../components/profile/ProfileSelfResolutionBanner";
-import { ProfileOrgPlacementSection } from "../components/profile/ProfileOrgPlacementSection";
-import { DepartmentUnitProfilePanel } from "../components/profile/DepartmentUnitProfilePanel";
-const profileSections: ProfileSection[] = [
+
+const profileSectionOrder: ProfileSection[] = [
   "personal",
   "job",
   "position",
-  "organization",
   "company",
+  "organization",
 ];
-const profileViews = ["overview", "detail"] as const;
-type ProfileView = (typeof profileViews)[number];
-type ProfileTab = "basic" | "performance" | "competencies";
-const profileTabs = ["basic", "performance", "competencies"] as const;
 
 function sectionFromSearchParam(
   value: string | null,
@@ -45,9 +39,9 @@ export function ProfilePage() {
   const { hasAnyRole } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const canManageCompany = hasAnyRole(["COMPANY_ADMIN"]);
-  const availableSections = canManageCompany
-    ? profileSections
-    : profileSections.filter((section) => section !== "company");
+  const availableSections: ProfileSection[] = canManageCompany
+    ? profileSectionOrder
+    : profileSectionOrder.filter((section) => section !== "company");
   const deepLinkSection = sectionFromSearchParam(
     searchParams.get("section"),
     availableSections,
@@ -58,11 +52,6 @@ export function ProfilePage() {
     }
     return readProfileTab("profile.section", availableSections, "personal");
   });
-  const [view, setView] = useState<ProfileView>(() =>
-    deepLinkSection
-      ? "detail"
-      : readProfileTab("profile.view", profileViews, "overview"),
-  );
 
   useEffect(() => {
     if (!searchParams.get("section")) {
@@ -77,122 +66,56 @@ export function ProfilePage() {
       { replace: true },
     );
   }, [searchParams, setSearchParams]);
-  const [activeTabs, setActiveTabs] = useState(() => ({
-    personal: readProfileTab("profile.personal.tab", profileTabs, "basic"),
-    job: readProfileTab("profile.job.tab", profileTabs, "basic"),
-    position: readProfileTab("profile.position.tab", profileTabs, "basic"),
-  }));
 
   const selectedSection = !availableSections.includes(activeSection)
     ? "personal"
     : activeSection;
+
   const changeSection = (section: ProfileSection) => {
     setActiveSection(section);
     writeProfileTab("profile.section", section);
-    setView("detail");
-    writeProfileTab("profile.view", "detail");
   };
-  const navigateToProfileTab = (section: ProfileSection, tab: ProfileTab) => {
-    setActiveSection(section);
-    writeProfileTab("profile.section", section);
-    if (section !== "company" && section !== "organization") {
-      setActiveTabs((current) => ({ ...current, [section]: tab }));
-      writeProfileTab(`profile.${section}.tab`, tab);
-    }
-    setView("detail");
-    writeProfileTab("profile.view", "detail");
-  };
-  const changeProfileTab = (
-    section: Exclude<ProfileSection, "company" | "organization">,
-    tab: ProfileTab,
-  ) => {
-    setActiveTabs((current) => ({ ...current, [section]: tab }));
-    writeProfileTab(`profile.${section}.tab`, tab);
-  };
-  const showOverview = () => {
-    setView("overview");
-    writeProfileTab("profile.view", "overview");
-  };
-
-  const orgAndExpectations = (
-    <>
-      <ProfileOrgContextSection mode={{ type: "self" }} />
-      <ProfileSelfResolutionBanner />
-    </>
-  );
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 pb-8" dir="rtl">
-      {view === "overview" ? (
-        <div className="space-y-5">
-          {orgAndExpectations}
-          <ProfileCompletionDashboard
-            canManageCompany={canManageCompany}
-            onNavigate={navigateToProfileTab}
-          />
-        </div>
-      ) : (
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-primary">نمای جزئیات</p>
-            <h1 className="mt-1 text-lg font-bold text-text-primary">
-              تکمیل پروفایل
-            </h1>
-          </div>
-          <Button
-            type="button"
-            className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold text-text-primary hover:bg-background"
-            onClick={showOverview}
-          >
-            بازگشت به نمای کلی
-          </Button>
-        </div>
-      )}
+      
 
-      {view === "detail" ? (
-        <div className="space-y-4">
-          <ProfileSectionTabs
-            activeSection={selectedSection}
-            canManageCompany={canManageCompany}
-            onChange={changeSection}
-          />
+      <ProfileSectionTabs
+        activeSection={selectedSection}
+        canManageCompany={canManageCompany}
+        onChange={changeSection}
+      />
 
-          {selectedSection === "company" ? (
-            <section id="company-profile-panel" role="tabpanel">
-              <CompanyProfileForm />
-            </section>
-          ) : null}
-          {selectedSection === "personal" ? (
-            <section id="personal-profile-panel" role="tabpanel">
-              <PersonalProfileSection
-                activeTab={activeTabs.personal}
-                onTabChange={(tab) => changeProfileTab("personal", tab)}
-              />
-            </section>
-          ) : null}
-          {selectedSection === "job" ? (
-            <section id="job-profile-panel" role="tabpanel">
-              <JobProfileSection
-                activeTab={activeTabs.job}
-                onTabChange={(tab) => changeProfileTab("job", tab)}
-              />
-            </section>
-          ) : null}
-          {selectedSection === "position" ? (
-            <section id="position-profile-panel" role="tabpanel">
-              <PositionProfileSection
-                activeTab={activeTabs.position}
-                onTabChange={(tab) => changeProfileTab("position", tab)}
-              />
-            </section>
-          ) : null}
-          {selectedSection === "organization" ? (
-            <section id="organization-profile-panel" role="tabpanel" className="space-y-5">
-              <ProfileOrgPlacementSection mode={{ type: "self" }} />
-              <DepartmentUnitProfilePanel />
-            </section>
-          ) : null}
-        </div>
+      {selectedSection === "personal" ? (
+        <section id="personal-profile-panel" role="tabpanel">
+          <PersonalProfileSection />
+        </section>
+      ) : null}
+      {selectedSection === "job" ? (
+        <section id="job-profile-panel" role="tabpanel">
+          <JobProfileSection />
+        </section>
+      ) : null}
+      {selectedSection === "position" ? (
+        <section id="position-profile-panel" role="tabpanel">
+          <PositionProfileSection />
+        </section>
+      ) : null}
+      {selectedSection === "organization" ? (
+        <section
+          id="organization-profile-panel"
+          role="tabpanel"
+          className="space-y-5"
+        >
+          <ProfileOrgContextSection mode={{ type: "self" }} />
+          <ProfileSelfResolutionBanner />
+          <ProfileOrgPlacementSection mode={{ type: "self" }} />
+        </section>
+      ) : null}
+      {selectedSection === "company" ? (
+        <section id="company-profile-panel" role="tabpanel">
+          <CompanyProfileForm />
+        </section>
       ) : null}
     </div>
   );

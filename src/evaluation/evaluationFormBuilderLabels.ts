@@ -1,6 +1,5 @@
 /** دکمهٔ CTA فرم‌ساز در چت ارزیابی — فاز آغاز (ارزیابی‌شونده) */
-export const EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL =
-  "ایجاد فرم خودارزیابی";
+export const EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL = "خودارزیابی";
 
 /** دکمهٔ CTA فرم‌ساز در چت ارزیابی — فاز پایان (ارزیاب) */
 export const EVALUATION_FINAL_FORM_BUTTON_LABEL =

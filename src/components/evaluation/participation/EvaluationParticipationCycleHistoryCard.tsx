@@ -17,7 +17,7 @@ export function EvaluationParticipationCycleHistoryCard({
   highlighted?: boolean;
 }) {
   const cycle = group.cycle;
-  const title = cycle?.name ?? "دورهٔ ارزیابی";
+  const title = cycle?.name ?? "دوره مدیریت عملکرد";
   const summaryLines = formatCycleParticipationSummaryLines(group.statusCounts);
 
   const roleLines: string[] = [];

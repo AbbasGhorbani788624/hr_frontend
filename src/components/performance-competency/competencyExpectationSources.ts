@@ -12,7 +12,7 @@ export const competencyExpectationSources: {
   {
     value: "COMPANY",
     title: "شرکت",
-    description: "شایستگی‌های مشترک در سطح کل شرکت؛ تعریف توسط مدیر.",
+    description: "شایستگی‌های کل شرکت.",
     ownerFieldLabel: "",
     ownerPlaceholder: "",
     ownerRequiredHint: "",
@@ -20,7 +20,7 @@ export const competencyExpectationSources: {
   {
     value: "DEPARTMENT",
     title: "واحد سازمانی",
-    description: "انتظارات شایستگی برای کارکنان همین واحد.",
+    description: "شایستگی‌های واحد.",
     ownerFieldLabel: "واحد سازمانی",
     ownerPlaceholder: "جستجو یا انتخاب واحد…",
     ownerRequiredHint: "برای ادامه یک واحد سازمانی انتخاب کنید.",
@@ -28,7 +28,7 @@ export const competencyExpectationSources: {
   {
     value: "POSITION",
     title: "پست سازمانی",
-    description: "شایستگی مدیر برای این پست؛ AI در بخش جدا (فقط مشاهده).",
+    description: "شایستگی پست.",
     ownerFieldLabel: "پست سازمانی",
     ownerPlaceholder: "جستجو یا انتخاب پست…",
     ownerRequiredHint: "برای ادامه یک پست سازمانی انتخاب کنید.",
@@ -36,7 +36,7 @@ export const competencyExpectationSources: {
   {
     value: "JOB",
     title: "شغل",
-    description: "شایستگی مدیر برای این شغل؛ مستقل از خروجی AI.",
+    description: "شایستگی شغل.",
     ownerFieldLabel: "شغل",
     ownerPlaceholder: "جستجو یا انتخاب شغل…",
     ownerRequiredHint: "برای ادامه یک شغل انتخاب کنید.",
@@ -44,7 +44,7 @@ export const competencyExpectationSources: {
   {
     value: "EMPLOYEE",
     title: "کارمند",
-    description: "تعریف برای یک یا چند کارمند؛ گام بعد انتخاب از فهرست.",
+    description: "شایستگی فردی کارمند.",
     ownerFieldLabel: "کارمند",
     ownerPlaceholder: "جستجو یا انتخاب کارمند…",
     ownerRequiredHint: "",
@@ -70,7 +70,7 @@ export const performanceGoalExpectationSources: {
   {
     value: "COMPANY",
     title: "شرکت",
-    description: "اهداف مشترک در سطح کل شرکت.",
+    description: "اهداف مشترک شرکت.",
     ownerFieldLabel: "",
     ownerPlaceholder: "",
     ownerRequiredHint: "",
@@ -78,7 +78,7 @@ export const performanceGoalExpectationSources: {
   {
     value: "DEPARTMENT",
     title: "واحد سازمانی",
-    description: "اهداف عملکردی برای کارکنان این واحد.",
+    description: "اهداف واحد.",
     ownerFieldLabel: "واحد سازمانی",
     ownerPlaceholder: "جستجو یا انتخاب واحد…",
     ownerRequiredHint: "برای ادامه یک واحد سازمانی انتخاب کنید.",
@@ -86,7 +86,7 @@ export const performanceGoalExpectationSources: {
   {
     value: "POSITION",
     title: "پست سازمانی",
-    description: "تعریف اهداف با هوش مصنوعی؛ پس از تولید ویرایش و ذخیرهٔ پیش‌نویس.",
+    description: "اهداف پست.",
     ownerFieldLabel: "پست سازمانی",
     ownerPlaceholder: "جستجو یا انتخاب پست…",
     ownerRequiredHint: "برای ادامه یک پست سازمانی انتخاب کنید.",
@@ -94,7 +94,7 @@ export const performanceGoalExpectationSources: {
   {
     value: "JOB",
     title: "شغل",
-    description: "اهداف مرتبط با این شغل (تعریف با AI).",
+    description: "اهداف شغل.",
     ownerFieldLabel: "شغل",
     ownerPlaceholder: "جستجو یا انتخاب شغل…",
     ownerRequiredHint: "برای ادامه یک شغل انتخاب کنید.",

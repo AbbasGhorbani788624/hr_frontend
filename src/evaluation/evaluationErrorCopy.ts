@@ -12,6 +12,13 @@ const evaluationErrorCopy: Record<string, string> = {
   GOALS_NOT_LOCKED: "همه اهداف باید قبل از این مرحله قفل شوند",
   GOALS_LOCKED: "اهداف قفل شده‌اند و قابل ویرایش نیستند",
   GOALS_PENDING_AGREEMENT: "اهداف در انتظار توافق هستند",
+  GOAL_REJECT_NOT_ALLOWED: "رد اهداف در جریان توافق پشتیبانی نمی‌شود",
+  EVALUATOR_AND_ADMIN_APPROVAL_REQUIRED:
+    "پس از تأیید ارزیاب و مدیر شرکت می‌توانید اهداف را تأیید کنید",
+  EVALUATOR_REQUIRED: "این اقدام فقط برای ارزیاب همان تخصیص مجاز است",
+  EVALUATEE_REQUIRED: "این اقدام فقط برای ارزیابی‌شونده همان تخصیص مجاز است",
+  ENABLED_RELATIONSHIPS_REQUIRED: "حداقل یک روش ارزیابی باید انتخاب شود",
+  INVALID_ENABLED_RELATIONSHIPS: "لیست روش‌های ارزیابی نامعتبر است",
   AI_SUGGESTION_REQUIRED: "ابتدا پیشنهاد هوشمند اهداف را ثبت کنید",
   FINAL_FORM_SUBMITTED: "فرم نهایی قبلاً ارسال شده است",
   FINAL_FORM_ANSWER_REQUIRED: "پاسخ تمام سؤال‌های الزامی لازم است",

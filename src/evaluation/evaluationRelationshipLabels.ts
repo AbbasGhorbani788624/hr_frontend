@@ -2,6 +2,7 @@ import type { EvaluationCycleStatus } from "./api";
 
 export const evaluationCycleStatusLabels: Record<EvaluationCycleStatus, string> =
   {
+    DRAFT: "پیش‌نویس",
     ACTIVE: "فعال",
     COMPLETED: "پایان دوره",
   };

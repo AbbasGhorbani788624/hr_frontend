@@ -6,8 +6,7 @@ export type JobFormValues = {
   title: string;
   purpose: string;
   supplementaryDescription: string;
-  employmentCategory: string;
-  minimumExperience: string;
+  qualificationConditions: string;
   parentJobId: string;
   jobFamilyId: string;
   jobLevelId: string;
@@ -18,8 +17,7 @@ export type JobPayload = {
   title: string;
   purpose: string | null;
   supplementaryDescription: string | null;
-  employmentCategory: string | null;
-  minimumExperience: number | null;
+  qualificationConditions: string | null;
   parentJobId: string | null;
   jobFamilyId: string | null;
   jobLevelId: string | null;
@@ -39,28 +37,9 @@ export const jobSchema = yup.object({
   supplementaryDescription: yup
     .string()
     .max(10000, "توضیحات تکمیلی حداکثر ۱۰٬۰۰۰ نویسه باشد."),
-  employmentCategory: yup
+  qualificationConditions: yup
     .string()
-    .trim()
-    .max(100, "دسته استخدامی حداکثر ۱۰۰ نویسه باشد."),
-  minimumExperience: yup
-    .string()
-    .test(
-      "integer-experience",
-      "حداقل سابقه باید عدد صحیح بین ‎-۹۹۹۹۹۹۹۹ و ۱۰۰ باشد.",
-      (value) => {
-        if (!value) {
-          return true;
-        }
-
-        const experience = Number(value);
-        return (
-          Number.isInteger(experience) &&
-          experience >= -99999999 &&
-          experience <= 100
-        );
-      },
-    ),
+    .max(10000, "شرایط احراز حداکثر ۱۰٬۰۰۰ نویسه باشد."),
   parentJobId: yup
     .string()
     .test(
@@ -72,7 +51,7 @@ export const jobSchema = yup.object({
     .string()
     .test(
       "job-family-id",
-      "خانواده شغل انتخاب‌شده معتبر نیست.",
+      "دسته شغلی انتخاب‌شده معتبر نیست.",
       (value) => !value || uuidPattern.test(value),
     ),
   jobLevelId: yup

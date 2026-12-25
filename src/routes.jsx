@@ -358,13 +358,7 @@ function OrganizationRoute() {
 }
 
 function StructureJobDetailRedirect() {
-  const { jobId = "" } = useParams();
-  return (
-    <Navigate
-      to={`/structure?step=jobs${jobId ? `&jobId=${encodeURIComponent(jobId)}` : ""}`}
-      replace
-    />
-  );
+  return <Navigate to="/structure?step=jobs" replace />;
 }
 
 function WorkforceRoute() {
@@ -429,7 +423,7 @@ function EvaluationParticipationRoute() {
 function EvaluationParticipationCycleRoute() {
   return (
     <RequireAuth preserveDashboardShell>
-      <DashboardPageShell loadingMessage="در حال بارگذاری دورهٔ ارزیابی…">
+      <DashboardPageShell loadingMessage="در حال بارگذاری دوره مدیریت عملکرد…">
         <EvaluationParticipationCyclePage />
       </DashboardPageShell>
     </RequireAuth>

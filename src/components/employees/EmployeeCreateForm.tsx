@@ -51,6 +51,7 @@ const emptyValues: EmployeeCreateFormValues = {
     nationalCode: "",
     birthDate: "",
     phone: "",
+    description: "",
   },
   user: {
     username: "",
@@ -122,13 +123,7 @@ function toRequestBody(values: EmployeeCreateFormValues) {
   };
 }
 
-export function EmployeeCreateForm({
-  companyId,
-  companyName,
-}: {
-  companyId: string;
-  companyName: string;
-}) {
+export function EmployeeCreateForm({ companyId }: { companyId: string }) {
   const [values, setValues] = useState(emptyValues);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [requestError, setRequestError] = useState("");
@@ -245,16 +240,6 @@ export function EmployeeCreateForm({
 
   return (
     <section className="space-y-5" dir="rtl">
-      <header className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-        <p className="text-sm font-semibold text-primary">مدیریت کاربران</p>
-        <h1 className="mt-1 text-xl font-bold text-text-primary">
-          افزودن کاربر
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">
-          برای شرکت «{companyName}» اطلاعات فردی و حساب کاربری را ثبت کنید.
-        </p>
-      </header>
-
       {requestError && (
         <p
           className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm leading-6 text-danger"

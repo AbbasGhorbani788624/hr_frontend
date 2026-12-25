@@ -14,6 +14,8 @@ type EvaluationAiChatFullscreenHostProps = {
   headerExtras?: ReactNode;
   isProcessing?: boolean;
   launcherDisabled?: boolean;
+  /** باز کردن لایهٔ تمام‌صفحه (مثلاً پس از کلیک «خودارزیابی») */
+  requestOpen?: boolean;
   children: ReactNode;
 };
 
@@ -28,10 +30,19 @@ export function EvaluationAiChatFullscreenHost({
   headerExtras,
   isProcessing,
   launcherDisabled,
+  requestOpen = false,
   children,
 }: EvaluationAiChatFullscreenHostProps) {
   const [open, setOpen] = useState(false);
   const [keepChatMounted, setKeepChatMounted] = useState(false);
+
+  useEffect(() => {
+    if (!requestOpen) {
+      return;
+    }
+    setKeepChatMounted(true);
+    setOpen(true);
+  }, [requestOpen]);
 
   const handleOpen = () => {
     setKeepChatMounted(true);

@@ -48,6 +48,8 @@ type ProfileItemsTableProps<T extends RowData> = {
   onEdit?: (item: T) => void;
   onSelect?: (item: T) => void;
   selectedRowId?: string;
+  /** بدون ستون عملیات؛ انتخاب با کلیک روی سطر */
+  rowSelection?: boolean;
 };
 
 function defaultRowId<T>(_item: T, index: number) {
@@ -145,25 +147,33 @@ export function ProfileItemsTable<T extends RowData>({
   onEdit,
   onSelect,
   selectedRowId,
+  rowSelection = false,
 }: ProfileItemsTableProps<T>) {
+  const showActionsColumn =
+    !rowSelection && Boolean(onEdit || onDelete || onSelect);
+
   const tableColumns = useMemo(() => {
     const helper = createColumnHelper<typeof profileTableFeatures, T>();
+    const dataColumns = columns.map((column) =>
+      helper.display({
+        id: column.id,
+        header: column.header,
+        cell: ({ row }) => {
+          const rendered = column.render(row.original);
+          if (typeof rendered === "string" || typeof rendered === "number") {
+            return <TruncatedCell value={toFarsiNumber(String(rendered))} />;
+          }
+          return <>{rendered}</>;
+        },
+      }),
+    );
+
+    if (!showActionsColumn) {
+      return helper.columns(dataColumns);
+    }
+
     return helper.columns([
-      ...columns.map((column) =>
-        helper.display({
-          id: column.id,
-          header: column.header,
-          cell: ({ row }) => {
-            const rendered = column.render(row.original);
-            if (typeof rendered === "string" || typeof rendered === "number") {
-              return (
-                <TruncatedCell value={toFarsiNumber(String(rendered))} />
-              );
-            }
-            return <>{rendered}</>;
-          },
-        }),
-      ),
+      ...dataColumns,
       helper.display({
         id: "actions",
         header: "عملیات",
@@ -209,6 +219,7 @@ export function ProfileItemsTable<T extends RowData>({
     onEdit,
     onSelect,
     selectedRowId,
+    showActionsColumn,
   ]);
 
   const table = useTable({
@@ -251,7 +262,31 @@ export function ProfileItemsTable<T extends RowData>({
               <tr
                 key={row.id}
                 aria-selected={row.id === selectedRowId}
-                className="border-b border-border last:border-b-0"
+                tabIndex={rowSelection && onSelect ? 0 : undefined}
+                onClick={
+                  rowSelection && onSelect && !disabled
+                    ? () => onSelect(row.original)
+                    : undefined
+                }
+                onKeyDown={
+                  rowSelection && onSelect && !disabled
+                    ? (event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          onSelect(row.original);
+                        }
+                      }
+                    : undefined
+                }
+                className={`border-b border-border last:border-b-0 ${
+                  rowSelection && onSelect
+                    ? "cursor-pointer transition-colors hover:bg-primary-light/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                    : ""
+                } ${
+                  row.id === selectedRowId
+                    ? "bg-primary-light/35"
+                    : ""
+                }`}
               >
                 {row.getAllCells().map((cell) => (
                   <td

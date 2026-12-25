@@ -346,7 +346,7 @@ export function DashboardHeader() {
                   onClick={() => setIsAccountModalOpen(false)}
                   className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-primary hover:underline"
                 >
-                  پروفایل من
+                  پروفایل
                 </Link>
               ) : null}
               {isSuperAdmin ? (

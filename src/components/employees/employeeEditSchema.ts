@@ -14,6 +14,7 @@ export type EmployeeEditFormValues = {
     nationalCode: string;
     birthDate: string;
     phone: string;
+    description: string;
   };
   employee: {
     employeeCode: string;
@@ -25,7 +26,6 @@ export type EmployeeEditFormValues = {
     contractEndDate: string;
     workEmail: string;
     workPhone: string;
-    description: string;
   };
   user: {
     email: string;
@@ -60,6 +60,7 @@ export const employeeEditSchema = yup.object({
     nationalCode: yup.string().trim().max(10),
     birthDate: optionalDate,
     phone: validIranianPhone,
+    description: yup.string().trim().max(10000),
   }),
   employee: yup.object({
     employeeCode: yup.string().trim().max(100),
@@ -75,7 +76,6 @@ export const employeeEditSchema = yup.object({
     contractEndDate: optionalDate,
     workEmail: yup.string().trim().email("ایمیل کاری معتبر نیست.").max(255),
     workPhone: validIranianPhone,
-    description: yup.string().trim().max(10000),
   }),
   user: yup.object({
     email: yup.string().trim().required("ایمیل الزامی است.").email(),

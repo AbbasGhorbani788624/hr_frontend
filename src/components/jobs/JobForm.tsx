@@ -6,7 +6,6 @@ import { LoaderCircle, Save, X } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
-import { PersianNumberInput } from "../ui/PersianNumberInput";
 import { jobSchema, type JobFormValues, type JobPayload } from "./jobSchema";
 
 type JobReference = {
@@ -31,8 +30,8 @@ export type JobRecord = JobReference & {
   jobLevelId: string | null;
   purpose?: string | null;
   supplementaryDescription?: string | null;
-  employmentCategory: string | null;
-  minimumExperience: number | null;
+  qualificationConditions?: string | null;
+  minimumExperience?: number | null;
   jobFamily: { id: string; name: string; code: string | null } | null;
   jobLevel: {
     id: string;
@@ -52,8 +51,7 @@ const emptyValues: JobFormValues = {
   title: "",
   purpose: "",
   supplementaryDescription: "",
-  employmentCategory: "",
-  minimumExperience: "",
+  qualificationConditions: "",
   parentJobId: "",
   jobFamilyId: "",
   jobLevelId: "",
@@ -74,9 +72,7 @@ function toFormValues(job?: JobRecord): JobFormValues {
     title: job.title,
     purpose: job.purpose ?? "",
     supplementaryDescription: job.supplementaryDescription ?? "",
-    employmentCategory: job.employmentCategory ?? "",
-    minimumExperience:
-      job.minimumExperience == null ? "" : String(job.minimumExperience),
+    qualificationConditions: job.qualificationConditions ?? "",
     parentJobId: job.parentJobId ?? "",
     jobFamilyId: job.jobFamilyId ?? "",
     jobLevelId: job.jobLevelId ?? "",
@@ -144,13 +140,11 @@ async function loadCompanyJobs() {
 }
 
 function toPayload(values: JobFormValues): JobPayload {
-  const experience = values.minimumExperience.trim();
   return {
     title: values.title.trim(),
     purpose: optionalText(values.purpose),
     supplementaryDescription: optionalText(values.supplementaryDescription),
-    employmentCategory: optionalText(values.employmentCategory),
-    minimumExperience: experience ? Number(experience) : null,
+    qualificationConditions: optionalText(values.qualificationConditions),
     parentJobId: values.parentJobId || null,
     jobFamilyId: values.jobFamilyId || null,
     jobLevelId: values.jobLevelId || null,
@@ -178,11 +172,11 @@ function changedFields(
   ) {
     patch.supplementaryDescription = nextPayload.supplementaryDescription;
   }
-  if (previousPayload.employmentCategory !== nextPayload.employmentCategory) {
-    patch.employmentCategory = nextPayload.employmentCategory;
-  }
-  if (previousPayload.minimumExperience !== nextPayload.minimumExperience) {
-    patch.minimumExperience = nextPayload.minimumExperience;
+  if (
+    previousPayload.qualificationConditions !==
+    nextPayload.qualificationConditions
+  ) {
+    patch.qualificationConditions = nextPayload.qualificationConditions;
   }
   if (previousPayload.parentJobId !== nextPayload.parentJobId) {
     patch.parentJobId = nextPayload.parentJobId;
@@ -271,7 +265,7 @@ export function JobForm({
         .catch((error: unknown) => {
           if (isMounted) {
             setParentLoadError(
-              getApiErrorMessage(error, "فهرست نوع شغل یا سطوح دریافت نشد."),
+              getApiErrorMessage(error, "فهرست دسته شغلی یا سطوح دریافت نشد."),
             );
           }
         })
@@ -364,7 +358,7 @@ export function JobForm({
           <p className="mt-1 text-sm leading-6 text-text-secondary">
             عنوان الزامی است.
             {showCareerHierarchy
-              ? " برای هر ترکیب «نوع شغل + سطح» یک رکورد جدا ایجاد کنید."
+              ? " برای هر ترکیب «دسته شغلی + سطح» یک رکورد جدا ایجاد کنید."
               : " روابط خانواده و سطح شغلی از این فرم تغییر نمی‌کنند."}
           </p>
         </div>
@@ -375,7 +369,7 @@ export function JobForm({
           className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm leading-6 text-text-secondary"
           role="status"
         >
-          فهرست {showCareerHierarchy ? "نوع شغل یا سطوح" : "شغل‌های والد"} دریافت
+          فهرست {showCareerHierarchy ? "دسته شغلی یا سطوح" : "شغل‌های والد"} دریافت
           نشد؛ ایجاد یا ویرایش شغل بدون آن فیلدها ممکن است. {parentLoadError}
         </p>
       )}
@@ -410,7 +404,7 @@ export function JobForm({
           <>
             <div>
               <label className="mb-2 block text-sm font-medium text-text-primary">
-                نوع شغل (خانواده)
+                دسته شغلی
               </label>
               <Select
                 value={values.jobFamilyId}
@@ -420,7 +414,7 @@ export function JobForm({
                 disabled={isLoadingParents || Boolean(parentLoadError)}
                 className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
               >
-                <option value="">انتخاب نوع شغل…</option>
+                <option value="">انتخاب دسته شغلی…</option>
                 {jobFamilies.map((family) => (
                   <option key={family.id} value={family.id}>
                     {family.name}
@@ -448,7 +442,7 @@ export function JobForm({
                 ))}
               </Select>
               <p className="mt-1.5 text-xs leading-5 text-text-secondary">
-                سطح‌ها هم‌رده‌اند؛ برای هر ترکیب نوع + سطح یک شغل جدا ثبت کنید.
+                سطح‌ها هم‌رده‌اند؛ برای هر ترکیب دسته شغلی + سطح یک شغل جدا ثبت کنید.
               </p>
             </div>
           </>
@@ -484,51 +478,6 @@ export function JobForm({
             )}
           </div>
         )}
-        <div>
-          <label
-            htmlFor="job-employment-category"
-            className="mb-2 block text-sm font-medium text-text-primary"
-          >
-            دسته استخدامی
-          </label>
-          <Input
-            id="job-employment-category"
-            value={values.employmentCategory}
-            maxLength={100}
-            onChange={(event) =>
-              updateValue("employmentCategory", event.currentTarget.value)
-            }
-            aria-invalid={Boolean(fieldErrors.employmentCategory)}
-            className={inputClassName}
-          />
-          {fieldErrors.employmentCategory && (
-            <p className="mt-1.5 text-xs text-danger" role="alert">
-              {fieldErrors.employmentCategory}
-            </p>
-          )}
-        </div>
-        <div>
-          <label
-            htmlFor="job-minimum-experience"
-            className="mb-2 block text-sm font-medium text-text-primary"
-          >
-            حداقل سابقه (سال)
-          </label>
-          <PersianNumberInput
-            id="job-minimum-experience"
-            value={values.minimumExperience}
-            onValueChange={(value) =>
-              updateValue("minimumExperience", value)
-            }
-            aria-invalid={Boolean(fieldErrors.minimumExperience)}
-            className={inputClassName}
-          />
-          {fieldErrors.minimumExperience && (
-            <p className="mt-1.5 text-xs text-danger" role="alert">
-              {fieldErrors.minimumExperience}
-            </p>
-          )}
-        </div>
         <div>
           <label
             htmlFor="job-status"
@@ -591,6 +540,30 @@ export function JobForm({
           {fieldErrors.supplementaryDescription && (
             <p className="mt-1.5 text-xs text-danger" role="alert">
               {fieldErrors.supplementaryDescription}
+            </p>
+          )}
+        </div>
+        <div className="md:col-span-2">
+          <label
+            htmlFor="job-qualification-conditions"
+            className="mb-2 block text-sm font-medium text-text-primary"
+          >
+            شرایط احراز
+          </label>
+          <Textarea
+            id="job-qualification-conditions"
+            value={values.qualificationConditions}
+            maxLength={10000}
+            onChange={(event) =>
+              updateValue("qualificationConditions", event.currentTarget.value)
+            }
+            aria-invalid={Boolean(fieldErrors.qualificationConditions)}
+            className={`${inputClassName} min-h-24 h-auto py-2.5`}
+            placeholder="مدرک، مهارت، گواهینامه و سایر شرایط لازم برای این شغل در این سطح"
+          />
+          {fieldErrors.qualificationConditions && (
+            <p className="mt-1.5 text-xs text-danger" role="alert">
+              {fieldErrors.qualificationConditions}
             </p>
           )}
         </div>

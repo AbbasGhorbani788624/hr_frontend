@@ -18,7 +18,7 @@ const actionToneClassName: Record<ActionTooltipTone, string> = {
 
 type TableActionButtonProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
-  "aria-label" | "children" | "type"
+  "aria-label" | "children" | "type" | "title"
 > & {
   icon: LucideIcon;
   label: string;

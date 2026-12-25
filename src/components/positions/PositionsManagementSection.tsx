@@ -34,7 +34,6 @@ import type {
   PositionStatus,
   PositionType,
   PositionRecord,
-  ManagementLevel,
 } from "./positionSchema";
 
 type PositionsResponse = {
@@ -54,6 +53,9 @@ type StatusFilter = "" | PositionStatus;
 
 const pageSize = 10;
 
+const filterSelectClass =
+  "h-10 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+
 const positionTypeLabels: Record<PositionType, string> = {
   MANAGERIAL: "مدیریتی",
   SUPERVISORY: "سرپرستی",
@@ -62,12 +64,6 @@ const positionTypeLabels: Record<PositionType, string> = {
   ADMINISTRATIVE: "اداری",
   SUPPORT: "پشتیبانی",
   TRAINEE: "کارآموزی",
-};
-
-const managementLevelLabels: Record<ManagementLevel, string> = {
-  TOP: "ارشد",
-  MIDDLE: "میانی",
-  FIRST_LINE: "خط اول",
 };
 
 function isStatusFilter(value: string): value is StatusFilter {
@@ -108,7 +104,9 @@ export function PositionsManagementSection({
         await api.get<{
           success: true;
           data: { childPositionId: string; parentPositionId: string }[];
-        }>("/company/positions/relations")
+        }>("/company/positions/relations", {
+          params: { includeHistory: false },
+        })
       ).data.data,
   });
 
@@ -143,6 +141,10 @@ export function PositionsManagementSection({
     },
   });
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
+  const [departmentFilterId, setDepartmentFilterId] = useState("");
+  const [positionTypeFilter, setPositionTypeFilter] = useState<
+    PositionType | ""
+  >("");
   const [page, setPage] = useState(1);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [activePosition, setActivePosition] = useState<
@@ -157,6 +159,30 @@ export function PositionsManagementSection({
   const [positionToDeactivate, setPositionToDeactivate] =
     useState<PositionRecord | null>(null);
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
+
+  const hierarchyHistoryQuery = useQuery({
+    queryKey: [
+      "company",
+      "position-hierarchy-history",
+      activePosition?.id ?? "none",
+    ],
+    enabled: showHierarchyField && Boolean(activePosition?.id),
+    queryFn: async () =>
+      (
+        await api.get<{
+          success: true;
+          data: {
+            id: string;
+            parentPosition?: { title: string } | null;
+            startDate: string;
+            endDate: string | null;
+            status: string;
+          }[];
+        }>(
+          `/company/positions/${encodeURIComponent(activePosition!.id)}/hierarchy-relations`,
+        )
+      ).data.data,
+  });
 
   const blockedParentIds = useMemo(
     () =>
@@ -174,6 +200,8 @@ export function PositionsManagementSection({
       limit: pageSize,
       ...(search ? { search } : {}),
       ...(statusFilter ? { status: statusFilter } : {}),
+      ...(departmentFilterId ? { departmentId: departmentFilterId } : {}),
+      ...(positionTypeFilter ? { positionType: positionTypeFilter } : {}),
     };
 
     api
@@ -201,7 +229,22 @@ export function PositionsManagementSection({
     return () => {
       isMounted = false;
     };
-  }, [loadAttempt, page, search, statusFilter]);
+  }, [loadAttempt, page, search, statusFilter, departmentFilterId, positionTypeFilter]);
+
+  const hasListFilters =
+    Boolean(search.trim()) ||
+    Boolean(statusFilter) ||
+    Boolean(departmentFilterId) ||
+    Boolean(positionTypeFilter);
+
+  const clearListFilters = () => {
+    setSearchDraft("");
+    setStatusFilter("");
+    setDepartmentFilterId("");
+    setPositionTypeFilter("");
+    setPage(1);
+    setIsLoading(true);
+  };
 
   const refreshPositions = () => {
     setLoadError("");
@@ -341,6 +384,81 @@ export function PositionsManagementSection({
               <option value="INACTIVE">غیرفعال</option>
             </Select>
           </div>
+          {showDepartmentField ? (
+            <div className="min-w-44">
+              <label
+                htmlFor="position-department-filter"
+                className="mb-2 block text-sm font-medium text-text-primary"
+              >
+                واحد سازمانی
+              </label>
+              <Select
+                id="position-department-filter"
+                value={departmentFilterId}
+                onChange={(event) => {
+                  setDepartmentFilterId(event.currentTarget.value);
+                  setPage(1);
+                  setIsLoading(true);
+                }}
+                className={filterSelectClass}
+                aria-label="فیلتر واحد پست"
+              >
+                <option value="">همه واحدها</option>
+                {(departmentsQuery.data ?? []).map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
+          <div className="min-w-40">
+            <label
+              htmlFor="position-type-filter"
+              className="mb-2 block text-sm font-medium text-text-primary"
+            >
+              نوع پست
+            </label>
+            <Select
+              id="position-type-filter"
+              value={positionTypeFilter}
+              onChange={(event) => {
+                setPositionTypeFilter(
+                  event.currentTarget.value as PositionType | "",
+                );
+                setPage(1);
+                setIsLoading(true);
+              }}
+              className={filterSelectClass}
+              aria-label="فیلتر نوع پست"
+            >
+              <option value="">همه</option>
+              {(
+                Object.entries(positionTypeLabels) as [PositionType, string][]
+              ).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+          {pagination ? (
+            <span>
+              {toFarsiNumber(String(positions.length))} از{" "}
+              {toFarsiNumber(String(pagination.total))} پست
+            </span>
+          ) : null}
+          {hasListFilters ? (
+            <Button
+              type="button"
+              onClick={clearListFilters}
+              className="h-8 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-text-secondary hover:bg-surface"
+            >
+              پاک کردن فیلترها
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -364,7 +482,7 @@ export function PositionsManagementSection({
         isOpen={activePosition !== undefined}
         size="lg"
         title={activePosition ? "ویرایش پست سازمانی" : "ایجاد پست سازمانی"}
-        description="اطلاعات اصلی پست را تکمیل کنید. ظرفیت، حداکثر تعداد انتساب‌های فعال این پست است."
+        description="اطلاعات اصلی پست را تکمیل کنید. هر پست فقط یک انتساب فعال دارد."
         onClose={() => setActivePosition(undefined)}
       >
         {activePosition !== undefined ? (
@@ -386,6 +504,7 @@ export function PositionsManagementSection({
                 : ""
             }
             excludedParentPositionIds={blockedParentIds}
+            hierarchyHistory={hierarchyHistoryQuery.data ?? []}
             onCancel={() => setActivePosition(undefined)}
             onSubmit={savePosition}
           />
@@ -403,8 +522,19 @@ export function PositionsManagementSection({
       ) : positions.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
           <p className="text-sm font-semibold text-text-primary">
-            پستی با این شرایط پیدا نشد.
+            {hasListFilters
+              ? "پستی با این جستجو و فیلترها پیدا نشد"
+              : "هنوز پستی ثبت نشده است"}
           </p>
+          {hasListFilters ? (
+            <Button
+              type="button"
+              onClick={clearListFilters}
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-semibold"
+            >
+              پاک کردن فیلترها
+            </Button>
+          ) : null}
         </div>
       ) : (
         <>
@@ -412,12 +542,12 @@ export function PositionsManagementSection({
             <table className={`min-w-[72rem] ${dataTableClassName}`}>
               <thead className="border-b border-border bg-background text-xs text-text-secondary">
                 <tr>
+                  <th className={dataTableHeadCellClassName}>کد</th>
                   <th className={dataTableHeadCellClassName}>عنوان پست</th>
                   <th className={dataTableHeadCellClassName}>وضعیت</th>
                   <th className={dataTableHeadCellClassName}>ظرفیت</th>
                   <th className={dataTableHeadCellClassName}>واحد</th>
-                  <th className={dataTableHeadCellClassName}>نوع</th>
-                  <th className={dataTableHeadCellClassName}>سطح مدیریتی</th>
+                  <th className={dataTableHeadCellClassName}>سطح پست</th>
                   <th className={dataTableHeadCellClassName}>هدف / شرح</th>
                   <th className={dataTableHeadCellClassName}>عملیات</th>
                 </tr>
@@ -426,6 +556,15 @@ export function PositionsManagementSection({
             {positions.map((position) => (
               <Fragment key={position.id}>
                 <tr className="border-b border-border last:border-b-0">
+                  <td className={dataTableBodyCellClassName}>
+                    <span
+                      dir="ltr"
+                      className="block truncate font-mono text-xs text-text-secondary"
+                      title={position.positionCode}
+                    >
+                      {position.positionCode}
+                    </span>
+                  </td>
                   <td className={dataTableBodyCellClassName}>
                     <span className="block truncate" title={position.title}>
                       {position.title}
@@ -451,12 +590,9 @@ export function PositionsManagementSection({
                   <td className={dataTableBodyCellClassName}>
                     {position.positionType
                       ? positionTypeLabels[position.positionType]
-                      : "—"}
-                  </td>
-                  <td className={dataTableBodyCellClassName}>
-                    {position.isManagerial && position.managementLevel
-                      ? managementLevelLabels[position.managementLevel]
-                      : "—"}
+                      : position.isManagerial
+                        ? positionTypeLabels.MANAGERIAL
+                        : "—"}
                   </td>
                   <td className={dataTableBodyCellClassName}>
                     <span

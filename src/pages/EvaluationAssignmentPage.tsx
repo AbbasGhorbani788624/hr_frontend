@@ -1,23 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowDown,
-  ArrowUp,
   Check,
   Circle,
   LoaderCircle,
-  Plus,
   Sparkles,
-  Trash2,
 } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { hasEmployeeProfile } from "../auth/authEmployee";
 import { useAuth } from "../auth/auth-context";
+import { useCompany } from "../company/CompanyContext";
+import { CompanyAdminGoalsAgreementBanner } from "../components/evaluation/CompanyAdminGoalsAgreementBanner";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Modal } from "../components/ui/Modal";
-import { Select } from "../components/ui/Select";
 import { Textarea } from "../components/ui/Textarea";
 import {
   approveEvaluationGoals,
@@ -67,26 +64,57 @@ import {
   isInitialPhaseEditable,
   isInitialPhaseReadOnlyArchive,
 } from "../evaluation/evaluationAssignmentInitialPhase";
+import {
+  EVALUATEE_GOALS_APPROVE_ONLY_HINT,
+  goalApproveButtonLabel,
+  PERFORMANCE_GOALS_APPROVE_LABEL,
+  goalsWorkflowStatusLabel,
+  resolveActiveApproveRole,
+  resolveOwnApprovalAt,
+} from "../evaluation/evaluationGoalAgreementDisplay";
 import { EvaluationAssignmentInitialAiSection } from "../evaluation/EvaluationAssignmentInitialAiSection";
 import {
   isDuringPhaseAiChatOpen,
   isFinalPhaseAiChatOpen,
 } from "../evaluation/evaluationAssignmentDuringPhase";
 import { EvaluationAssignmentEndAiSection } from "../evaluation/EvaluationAssignmentEndAiSection";
+import {
+  resolveFinalChatPosterRole,
+  usesGoalDerivedFinalChat,
+} from "../evaluation/evaluationFinalFormPolicy";
 import { EvaluationAssignmentSharedAiChat } from "../evaluation/EvaluationAssignmentSharedAiChat";
 import { evaluationAiConversationKey } from "../evaluation/evaluationAiChatKeys";
 import { EvaluationQuestionView } from "../components/evaluation/EvaluationSelfAssessmentQuestions";
-
-type GoalDraft = EvaluationGoalInput & {
-  clientKey: string;
-};
+import { GoalDraftEditor } from "../components/evaluation/GoalDraftEditor";
 
 const fieldClassName =
   "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 const textAreaClassName =
   "mt-1 min-h-24 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
-const goalScaleDescriptionClassName =
-  "mt-1 min-h-[5.5rem] w-full resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+const AI_SUGGEST_GOAL_COUNT_MIN = 2;
+const AI_SUGGEST_GOAL_COUNT_MAX = 20;
+
+function parsePositiveIntegerInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) {
+    return null;
+  }
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value)) {
+    return null;
+  }
+  return value;
+}
+
+function aiSuggestGoalCountError(count: number | null): string | null {
+  if (count === null) {
+    return "تعداد هدف باید عدد صحیح و بدون اعشار باشد.";
+  }
+  if (count < AI_SUGGEST_GOAL_COUNT_MIN || count > AI_SUGGEST_GOAL_COUNT_MAX) {
+    return `تعداد هدف بین ${toFarsiNumber(String(AI_SUGGEST_GOAL_COUNT_MIN))} تا ${toFarsiNumber(String(AI_SUGGEST_GOAL_COUNT_MAX))} است.`;
+  }
+  return null;
+}
 
 const defaultRatingScale: EvaluationGoalRatingScale = {
   levels: [
@@ -126,73 +154,6 @@ function newGoalKey() {
   return `goal-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function toGoalDraft(goal: EvaluationGoal): GoalDraft {
-  return {
-    id: goal.id,
-    clientKey: goal.id,
-    title: goal.title,
-    successCriteria: goal.successCriteria,
-    ratingScale: goal.ratingScale,
-  };
-}
-
-function newGoal(): GoalDraft {
-  return {
-    clientKey: newGoalKey(),
-    title: "",
-    successCriteria: "",
-    ratingScale: {
-      levels: defaultRatingScale.levels.map((level) => ({ ...level })),
-    },
-  };
-}
-
-function toGoalInputs(goals: GoalDraft[]): EvaluationGoalInput[] {
-  return goals.map((draft) => ({
-    ...(draft.id ? { id: draft.id } : {}),
-    title: draft.title.trim(),
-    successCriteria: draft.successCriteria.trim(),
-    ratingScale: {
-      levels: draft.ratingScale.levels.map((level) => ({
-        ...level,
-        label: level.label.trim(),
-        description: level.description.trim(),
-      })),
-    },
-  }));
-}
-
-function validateGoalInputs(goals: EvaluationGoalInput[]) {
-  if (goals.length === 0) {
-    return "حداقل یک هدف لازم است.";
-  }
-  if (goals.length > 12) {
-    return "حداکثر ۱۲ هدف می‌توان ثبت کرد.";
-  }
-
-  for (const [index, goal] of goals.entries()) {
-    if (!goal.title || !goal.successCriteria) {
-      return `عنوان و معیار موفقیت هدف ${toFarsiNumber(String(index + 1))} الزامی است.`;
-    }
-    const levels = goal.ratingScale.levels;
-    if (
-      levels.length !== 5 ||
-      levels.some(
-        (level) =>
-          !Number.isInteger(level.score) ||
-          level.score < 1 ||
-          level.score > 5 ||
-          !level.label ||
-          !level.description,
-      ) ||
-      new Set(levels.map((level) => level.score)).size !== 5
-    ) {
-      return `مقیاس هدف ${toFarsiNumber(String(index + 1))} باید پنج سطح کامل و یکتا داشته باشد.`;
-    }
-  }
-  return null;
-}
-
 function formatApprovalDate(value: string | null) {
   if (!value) return null;
   const date = new Date(value);
@@ -224,11 +185,21 @@ function relationshipLabel(value: string | null) {
 export function EvaluationAssignmentPage() {
   const { assignmentId = "" } = useParams();
   const { user, hasAnyRole } = useAuth();
-  const companyId = user?.employee?.companyId ?? "";
+  const { companyId: tenantCompanyId } = useCompany();
+  const companyId = user?.employee?.companyId ?? tenantCompanyId ?? "";
   const employeeId = user?.employee?.id ?? "";
+  const isCompanyAdminRole = hasAnyRole(["COMPANY_ADMIN"]);
   const queryClient = useQueryClient();
   const [userPrompt, setUserPrompt] = useState("");
-  const [goalCount, setGoalCount] = useState(4);
+  const [goalCountInput, setGoalCountInput] = useState("4");
+  const parsedAiGoalCount = useMemo(
+    () => parsePositiveIntegerInput(goalCountInput),
+    [goalCountInput],
+  );
+  const aiGoalCountError = useMemo(
+    () => aiSuggestGoalCountError(parsedAiGoalCount),
+    [parsedAiGoalCount],
+  );
   const [goalsAreDirty, setGoalsAreDirty] = useState(false);
   const [finalPrompt, setFinalPrompt] = useState("");
   const [finalResponses, setFinalResponses] = useState<Record<string, unknown>>(
@@ -240,6 +211,7 @@ export function EvaluationAssignmentPage() {
     useState<EvaluationExternalAccessGrant | null>(null);
   const [isSuggestConfirmationOpen, setIsSuggestConfirmationOpen] =
     useState(false);
+  const [evaluateeApprovalNote, setEvaluateeApprovalNote] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
 
   const assignmentKey = ["evaluation", companyId, "assignments", assignmentId];
@@ -287,6 +259,9 @@ export function EvaluationAssignmentPage() {
     enabled: Boolean(assignmentQuery.data),
     queryFn: () => getEvaluationGoalsAgreementStatus(companyId, assignmentId),
   });
+  const goalsAgreedForSelfAssessment = arePerformanceGoalsAgreed(
+    agreementQuery.data,
+  );
   const workspaceTabHint = parseAssignmentWorkspaceTab(searchParams.get("tab"));
   const duringAiConversationQuery = useQuery({
     queryKey: evaluationAiConversationKey(companyId, assignmentId),
@@ -369,7 +344,7 @@ export function EvaluationAssignmentPage() {
     mutationFn: () =>
       suggestEvaluationGoals(companyId, assignmentId, {
         userPrompt: userPrompt.trim() || undefined,
-        goalCount,
+        goalCount: parsedAiGoalCount ?? AI_SUGGEST_GOAL_COUNT_MIN,
       }),
     onSuccess: async (result) => {
       queryClient.setQueryData<EvaluationGoal[]>(goalsKey, result.goals);
@@ -382,7 +357,9 @@ export function EvaluationAssignmentPage() {
                 hasAiSuggestion: true,
                 goalsSubmittedForAgreementAt: null,
                 evaluateeGoalsApprovedAt: null,
+                evaluateeGoalsApprovalNote: null,
                 evaluatorGoalsApprovedAt: null,
+                companyAdminGoalsApprovedAt: null,
                 goalCounts: {
                   ...current.goalCounts,
                   DRAFT: result.goals.length,
@@ -395,7 +372,7 @@ export function EvaluationAssignmentPage() {
       setUserPrompt("");
       setIsSuggestConfirmationOpen(false);
       toast.success(
-        `${toFarsiNumber(String(result.goals.length))} هدف پیشنهاد شد؛ می‌توانید آن‌ها را ویرایش و سپس برای توافق ارسال کنید.`,
+        `${toFarsiNumber(String(result.goals.length))} هدف پیشنهاد شد؛ پس از بازبینی، با «اهداف عملکردی مورد تأیید است» ارسال و تأیید کنید.`,
       );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: agreementKey }),
@@ -428,17 +405,82 @@ export function EvaluationAssignmentPage() {
       ),
   });
 
-  const approveMutation = useMutation({
-    mutationFn: () => approveEvaluationGoals(companyId, assignmentId),
+  const adminConfirmGoalsMutation = useMutation({
+    mutationFn: async (goals: EvaluationGoalInput[]) => {
+      await replaceEvaluationGoals(companyId, assignmentId, goals);
+      return approveEvaluationGoals(companyId, assignmentId);
+    },
     onSuccess: async (status) => {
+      queryClient.setQueryData<EvaluationGoalsAgreementStatus>(
+        agreementKey,
+        status,
+      );
+      setGoalsAreDirty(false);
+      toast.success(
+        status.locked
+          ? "اهداف تأیید شدند و قفل شدند."
+          : "تأیید مدیر ثبت شد؛ فقط تأیید ارزیابی‌شونده برای قفل اهداف باقی مانده است.",
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: goalsKey }),
+        queryClient.invalidateQueries({ queryKey: agreementKey }),
+        queryClient.invalidateQueries({ queryKey: assignmentKey }),
+        queryClient.invalidateQueries({
+          queryKey: ["profile", "person", "performance"],
+        }),
+      ]);
+    },
+    onError: (error) =>
+      toast.error(
+        getApiErrorMessage(error, "ثبت تأیید اهداف عملکردی انجام نشد."),
+      ),
+  });
+
+  const evaluatorConfirmGoalsMutation = useMutation({
+    mutationFn: async (goals: EvaluationGoalInput[]) => {
+      await replaceEvaluationGoals(companyId, assignmentId, goals);
+      return submitEvaluationGoalsForAgreement(companyId, assignmentId);
+    },
+    onSuccess: async (result) => {
+      queryClient.setQueryData<EvaluationGoal[]>(goalsKey, result.goals);
+      setGoalsAreDirty(false);
+      toast.success(
+        "اهداف ارسال شد و تأیید ارزیاب ثبت شد؛ مدیر شرکت بازبینی و تأیید می‌کند؛ سپس نوبت ارزیابی‌شونده است.",
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: agreementKey }),
+        queryClient.invalidateQueries({ queryKey: assignmentKey }),
+        queryClient.invalidateQueries({
+          queryKey: ["profile", "person", "performance"],
+        }),
+      ]);
+    },
+    onError: (error) =>
+      toast.error(
+        getApiErrorMessage(
+          error,
+          "ارسال و تأیید اهداف عملکردی انجام نشد.",
+        ),
+      ),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: (note?: string) =>
+      approveEvaluationGoals(
+        companyId,
+        assignmentId,
+        note?.trim() ? { note: note.trim() } : undefined,
+      ),
+    onSuccess: async (status) => {
+      setEvaluateeApprovalNote("");
       queryClient.setQueryData<EvaluationGoalsAgreementStatus>(
         agreementKey,
         status,
       );
       toast.success(
         status.locked
-          ? "توافق دوطرفه انجام شد و اهداف قفل شدند."
-          : "تأیید شما ثبت شد؛ منتظر تأیید طرف مقابل بمانید.",
+          ? "توافق سه‌طرفه تکمیل شد و اهداف قفل شدند."
+          : "تأیید شما ثبت شد؛ منتظر تأیید سایر طرف‌ها بمانید.",
       );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: goalsKey }),
@@ -575,9 +617,7 @@ export function EvaluationAssignmentPage() {
 
     const isEvaluatorOnAssignment =
       assignment.evaluatorEmployeeId === employeeId;
-    const useTopDownEndChat =
-      assignment.relationship === "TOP_DOWN" &&
-      Boolean(assignment.evaluatorEmployeeId);
+    const useTopDownEndChat = usesGoalDerivedFinalChat(assignment);
     const lockToInitialTabOnly =
       isInitialPhaseReadOnlyArchive(assignment) &&
       assignment.status !== "CLOSED";
@@ -614,7 +654,7 @@ export function EvaluationAssignmentPage() {
     prepareFinalFormMutation.isPending,
   ]);
 
-  if (!hasEmployeeProfile(user)) {
+  if (!hasEmployeeProfile(user) && !isCompanyAdminRole) {
     return (
       <main
         className="mx-auto max-w-3xl rounded-2xl border border-warning/30 bg-surface p-6"
@@ -625,11 +665,15 @@ export function EvaluationAssignmentPage() {
           پروندهٔ کارمندی یافت نشد
         </h1>
         <p className="mt-2 text-sm leading-6 text-text-secondary">
-          فضای اهداف و توافق فقط برای ارزیاب یا ارزیابی‌شوندهٔ همان تخصیص در
-          دسترس است.
+          فضای اهداف و توافق برای ارزیاب، ارزیابی‌شونده یا مدیر شرکت در دسترس
+          است.
         </p>
       </main>
     );
+  }
+
+  if (!companyId) {
+    return <GoalError message="شناسهٔ شرکت برای این جلسه مشخص نیست." />;
   }
 
   if (!assignmentId) {
@@ -660,6 +704,7 @@ export function EvaluationAssignmentPage() {
     employeeId && assignment.evaluateeEmployeeId === employeeId,
   );
   const goals = goalsQuery.data ?? [];
+  const lockedGoalsForChat = goals.filter((goal) => goal.status === "LOCKED");
   const agreement = agreementQuery.data;
   const initialPhaseEditable = isInitialPhaseEditable(assignment);
   const isAssignmentClosed = assignment.status === "CLOSED";
@@ -668,21 +713,31 @@ export function EvaluationAssignmentPage() {
   const lockToInitialTabOnly = initialPhaseExpiredReadOnly;
   const isInitialActive = initialPhaseEditable;
   const hasInternalEvaluator = Boolean(assignment.evaluatorEmployeeId);
-  const useTopDownEndChat =
-    assignment.relationship === "TOP_DOWN" && hasInternalEvaluator;
+  const useTopDownEndChat = usesGoalDerivedFinalChat(assignment);
+  const finalChatPosterRole = resolveFinalChatPosterRole(assignment, {
+    isEvaluatee,
+    isEvaluator,
+  });
   const isLocked = (agreement?.goalCounts.LOCKED ?? 0) > 0;
-  const goalsAgreedForAiHub = arePerformanceGoalsAgreed(agreement);
+  const goalsAgreedForAiHub = goalsAgreedForSelfAssessment;
   const isPending =
     Boolean(agreement?.goalsSubmittedForAgreementAt) ||
     (agreement?.goalCounts.PENDING_AGREEMENT ?? 0) > 0;
   const hasDraftGoals = goals.some((goal) => goal.status === "DRAFT");
-  const canEditGoals =
-    isEvaluator &&
+  const goalsWorkflowEligible =
     hasInternalEvaluator &&
+    assignment.relationship !== "EXTERNAL_CUSTOMER" &&
     isInitialActive &&
-    hasDraftGoals &&
-    !isPending &&
     !isLocked;
+  const canEditGoalsAsEvaluator =
+    isEvaluator && goalsWorkflowEligible && hasDraftGoals && !isPending;
+  const canEditGoalsAsAdmin =
+    isCompanyAdminRole &&
+    goalsWorkflowEligible &&
+    goals.length > 0 &&
+    isPending &&
+    !agreement?.companyAdminGoalsApprovedAt;
+  const canEditGoals = canEditGoalsAsEvaluator || canEditGoalsAsAdmin;
   const canSuggest =
     isEvaluator &&
     hasInternalEvaluator &&
@@ -691,22 +746,64 @@ export function EvaluationAssignmentPage() {
     isInitialActive &&
     !isPending &&
     !isLocked;
-  const ownApprovalAt = isEvaluatee
-    ? agreement?.evaluateeGoalsApprovedAt
-    : isEvaluator
-      ? agreement?.evaluatorGoalsApprovedAt
-      : null;
-  const canApprove =
-    (isEvaluatee || isEvaluator) &&
+  const evaluatorAndAdminApproved = Boolean(
+    agreement?.evaluatorGoalsApprovedAt && agreement?.companyAdminGoalsApprovedAt,
+  );
+  const canApproveAsEvaluator =
+    isEvaluator &&
     isPending &&
     !isLocked &&
-    !ownApprovalAt &&
+    !agreement?.evaluatorGoalsApprovedAt &&
     initialPhaseEditable;
+  const canApproveAsAdmin =
+    isCompanyAdminRole &&
+    isPending &&
+    !isLocked &&
+    !agreement?.companyAdminGoalsApprovedAt &&
+    initialPhaseEditable;
+  const canApproveAsEvaluatee =
+    isEvaluatee &&
+    isPending &&
+    !isLocked &&
+    !agreement?.evaluateeGoalsApprovedAt &&
+    evaluatorAndAdminApproved &&
+    initialPhaseEditable;
+  const canApprove =
+    canApproveAsEvaluator || canApproveAsAdmin || canApproveAsEvaluatee;
+  const approveHint = canApproveAsAdmin
+    ? "پس از تأیید شما، فقط ارزیابی‌شونده برای تأیید نهایی باقی می‌ماند (تأیید ارزیاب نیازی به تکرار ندارد)."
+    : canApproveAsEvaluator
+      ? "پس از تأیید شما و مدیر شرکت، ارزیابی‌شونده می‌تواند اهداف را تأیید کند."
+      : canApproveAsEvaluatee
+        ? "با تأیید نهایی شما، در صورت تکمیل سایر تأییدها اهداف قفل می‌شوند."
+        : isEvaluatee && isPending && !evaluatorAndAdminApproved
+          ? EVALUATEE_GOALS_APPROVE_ONLY_HINT
+          : isEvaluatee && isPending && evaluatorAndAdminApproved
+            ? "ارزیاب و مدیر شرکت تأیید کرده‌اند؛ اکنون می‌توانید تأیید نهایی کنید."
+            : "";
+  const ownApprovalAt = resolveOwnApprovalAt(agreement, {
+    isEvaluator,
+    isEvaluatee,
+    isCompanyAdmin: isCompanyAdminRole,
+  });
+  const activeApproveRole = resolveActiveApproveRole({
+    canApproveAsEvaluator,
+    canApproveAsAdmin,
+    canApproveAsEvaluatee,
+  });
   const isGoalsLoading = goalsQuery.isLoading || agreementQuery.isLoading;
   const isWorkspaceBusy =
     sendGoalsForAgreementMutation.isPending ||
+    adminConfirmGoalsMutation.isPending ||
+    evaluatorConfirmGoalsMutation.isPending ||
     suggestMutation.isPending ||
     approveMutation.isPending;
+  const canAccessGoalsWorkspace =
+    isEvaluator ||
+    isEvaluatee ||
+    (isCompanyAdminRole &&
+      hasInternalEvaluator &&
+      assignment.relationship !== "EXTERNAL_CUSTOMER");
   const stage = isLocked ? "locked" : isPending ? "pending" : "draft";
   const goalsVersion = goals
     .map((goal) => `${goal.id}:${goal.updatedAt}:${goal.status}`)
@@ -728,7 +825,17 @@ export function EvaluationAssignmentPage() {
     setSearchParams(next, { replace: true });
   };
 
-  const isCompanyAdmin = hasAnyRole(["COMPANY_ADMIN"]);
+  const isCompanyAdmin = isCompanyAdminRole;
+  const showCompanyAdminGoalsBanner =
+    isCompanyAdmin &&
+    !isEvaluator &&
+    !isEvaluatee &&
+    canAccessGoalsWorkspace;
+  const companyAdminInitialFromEvaluationHub =
+    isCompanyAdminRole &&
+    workspaceTab === "INITIAL" &&
+    hasInternalEvaluator &&
+    assignment.relationship !== "EXTERNAL_CUSTOMER";
   const evaluateeDisplayName = assignment.evaluatee?.name ?? "—";
   const evaluatorDisplayName =
     assignment.evaluatorEmployee?.name ??
@@ -807,8 +914,7 @@ export function EvaluationAssignmentPage() {
                 </span>
                 <div>
                   <h2 className="font-bold text-text-primary">
-                    پیشنهاد اهداف با هوش مصنوعی
-                  </h2>
+اهداف عملکردی فرد                  </h2>
                   <p className="mt-1 text-xs leading-5 text-text-secondary">
                     پیشنهادها بر اساس زمینهٔ سازمانی ثبت‌شده برای تخصیص تولید
                     می‌شوند؛ ارزیاب می‌تواند آن‌ها را بازبینی و ویرایش کند.
@@ -816,8 +922,7 @@ export function EvaluationAssignmentPage() {
                 </div>
               </div>
               <label className="mt-4 block text-xs font-semibold text-text-secondary">
-                راهنمای اختیاری برای AI
-                <Textarea
+متن توضیحات چالش ها و ضعف های فرد                <Textarea
                   value={userPrompt}
                   maxLength={4000}
                   onChange={(event) => setUserPrompt(event.currentTarget.value)}
@@ -825,23 +930,44 @@ export function EvaluationAssignmentPage() {
                   placeholder="زمینه یا اولویت خاصی را برای پیشنهاد هدف‌ها بنویسید."
                 />
               </label>
-              <div className="mt-3 flex flex-wrap items-end gap-3">
-                <label className="w-40 text-xs font-semibold text-text-secondary">
-                  تعداد هدف پیشنهادی
-                  <Select
-                    value={goalCount}
-                    onChange={(event) =>
-                      setGoalCount(Number(event.currentTarget.value))
-                    }
-                    className={fieldClassName}
-                  >
-                    {[2, 3, 4, 5, 6].map((count) => (
-                      <option key={count} value={count}>
-                        {toFarsiNumber(String(count))}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <div className="w-40">
+                  <label className="block text-xs font-semibold text-text-secondary">
+                    تعداد هدف پیشنهادی
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      value={goalCountInput}
+                      onChange={(event) => {
+                        const next = event.currentTarget.value;
+                        if (next === "") {
+                          setGoalCountInput("");
+                          return;
+                        }
+                        const digitsOnly = next.replace(/[^\d]/g, "");
+                        setGoalCountInput(digitsOnly);
+                      }}
+                      onBlur={() => {
+                        if (goalCountInput.trim() === "") {
+                          setGoalCountInput(String(AI_SUGGEST_GOAL_COUNT_MIN));
+                        }
+                      }}
+                      aria-invalid={Boolean(aiGoalCountError)}
+                      className={fieldClassName}
+                    />
+                  </label>
+                  <p className="mt-1 text-[11px] leading-4 text-text-secondary">
+                    {toFarsiNumber(String(AI_SUGGEST_GOAL_COUNT_MIN))} تا{" "}
+                    {toFarsiNumber(String(AI_SUGGEST_GOAL_COUNT_MAX))} · فقط
+                    عدد صحیح
+                  </p>
+                  {aiGoalCountError ? (
+                    <p className="mt-1 text-[11px] text-danger" role="status">
+                      {aiGoalCountError}
+                    </p>
+                  ) : null}
+                </div>
                 <Button
                   type="button"
                   onClick={() => {
@@ -851,7 +977,7 @@ export function EvaluationAssignmentPage() {
                       suggestMutation.mutate();
                     }
                   }}
-                  disabled={isWorkspaceBusy}
+                  disabled={isWorkspaceBusy || Boolean(aiGoalCountError)}
                   className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
                 >
                   {suggestMutation.isPending ? (
@@ -872,7 +998,10 @@ export function EvaluationAssignmentPage() {
             </section>
           ) : null}
 
-          {isPending && agreement ? (
+          {agreement &&
+          (isPending ||
+            isLocked ||
+            agreement.goalsSubmittedForAgreementAt) ? (
             <AgreementStatusPanel status={agreement} />
           ) : null}
 
@@ -882,20 +1011,38 @@ export function EvaluationAssignmentPage() {
               goals={goals}
               isBusy={isWorkspaceBusy}
               onDirtyChange={setGoalsAreDirty}
-              onSendForAgreement={(drafts) =>
-                sendGoalsForAgreementMutation.mutate(drafts)
+              onSendForAgreement={(drafts) => {
+                if (canEditGoalsAsEvaluator) {
+                  evaluatorConfirmGoalsMutation.mutate(drafts);
+                } else if (canEditGoalsAsAdmin) {
+                  adminConfirmGoalsMutation.mutate(drafts);
+                } else {
+                  sendGoalsForAgreementMutation.mutate(drafts);
+                }
+              }}
+              isSendingForAgreement={
+                canEditGoalsAsEvaluator
+                  ? evaluatorConfirmGoalsMutation.isPending
+                  : canEditGoalsAsAdmin
+                    ? adminConfirmGoalsMutation.isPending
+                    : sendGoalsForAgreementMutation.isPending
               }
-              isSendingForAgreement={sendGoalsForAgreementMutation.isPending}
+              sendForAgreementLabel={
+                canEditGoalsAsEvaluator || canEditGoalsAsAdmin
+                  ? PERFORMANCE_GOALS_APPROVE_LABEL
+                  : undefined
+              }
+              sendForAgreementPendingLabel={
+                canEditGoalsAsEvaluator || canEditGoalsAsAdmin
+                  ? "در حال ثبت تأیید..."
+                  : undefined
+              }
             />
           ) : goals.length > 0 ? (
             <GoalReadonlyList
               goals={goals}
               title={
-                isLocked
-                  ? "اهداف توافق‌شده و قفل‌شده"
-                  : isPending
-                    ? "اهداف در انتظار توافق"
-                    : "اهداف تخصیص"
+               "سند توافقنامه مدیریت عملکرد"
               }
             />
           ) : !canSuggest ? (
@@ -905,18 +1052,97 @@ export function EvaluationAssignmentPage() {
               </h2>
               <p className="mt-2 text-sm leading-6 text-text-secondary">
                 {isInitialActive
-                  ? "پیشنهاد و ویرایش اهداف در دسترس ارزیاب داخلی این تخصیص است."
-                  : "جریان هدف‌گذاری فقط در فاز اولیهٔ فعال انجام می‌شود."}
+                  ? isCompanyAdminRole
+                    ? agreement?.hasAiSuggestion
+                      ? agreement?.companyAdminGoalsApprovedAt
+                        ? "تأیید شما ثبت شده است؛ دیگر امکان ویرایش اهداف برای مدیر شرکت وجود ندارد."
+                        : isPending
+                          ? "پس از تأیید ارزیاب، می‌توانید اهداف را ویرایش کنید و با یک دکمه تأیید کنید؛ ارزیاب نیازی به تأیید مجدد ندارد."
+                          : "تا زمانی که ارزیاب اهداف را ارسال نکند، تأیید مدیر شرکت ممکن نیست."
+                      : "تا زمانی که ارزیاب پیشنهاد هوشمند اهداف را ثبت نکند، ویرایش و تأیید در دسترس نیست."
+                    : "پیشنهاد و ویرایش اهداف در دسترس ارزیاب داخلی این تخصیص است؛ پس از ارسال برای توافق، تأیید ارزیاب، مدیر شرکت و ارزیابی‌شونده لازم است."
+                  : initialPhaseExpiredReadOnly
+                    ? "مهلت مرحله آغاز دوره تمام شده است. اگر اهداف قبلاً قفل شده باشند، در همین صفحه نمایش داده می‌شوند."
+                    : "جریان هدف‌گذاری فقط در فاز اولیهٔ فعال انجام می‌شود."}
               </p>
             </section>
           ) : null}
 
-          {canApprove ? (
+          {goals.length > 0 ? (
+            <EvaluateeGoalsApprovalNoteBlock
+              note={agreement?.evaluateeGoalsApprovalNote}
+              editable={
+                canApproveAsEvaluatee &&
+                !(
+                  canEditGoals &&
+                  (canApproveAsEvaluator || canApproveAsAdmin)
+                )
+              }
+              value={evaluateeApprovalNote}
+              onChange={setEvaluateeApprovalNote}
+            />
+          ) : null}
+
+          {approveHint && !canApprove ? (
+            <section
+              className={`rounded-2xl border bg-surface p-4 text-xs leading-6 text-text-secondary ${
+                isEvaluatee && isPending
+                  ? "border-primary/20 bg-primary-light/5"
+                  : "border-border"
+              }`}
+              role="status"
+            >
+              {isEvaluatee && isPending ? (
+                <p className="mb-1 text-[11px] font-bold text-primary">
+                  نقش شما: ارزیابی‌شونده
+                </p>
+              ) : null}
+              {approveHint}
+            </section>
+          ) : null}
+
+          {canApproveAsEvaluatee &&
+          !(
+            canEditGoals &&
+            (canApproveAsEvaluator || canApproveAsAdmin)
+          ) ? (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-success/30 bg-success/5 p-4">
+              <div>
+                <h2 className="font-bold text-text-primary">تأیید نهایی شما</h2>
+                <p className="mt-1 text-xs leading-5 text-text-secondary">
+                  {EVALUATEE_GOALS_APPROVE_ONLY_HINT}
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => approveMutation.mutate(evaluateeApprovalNote)}
+                disabled={approveMutation.isPending}
+                className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
+              >
+                {approveMutation.isPending ? (
+                  <LoaderCircle
+                    className="size-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Check className="size-4" aria-hidden="true" />
+                )}
+                {goalApproveButtonLabel("EVALUATEE")}
+              </Button>
+            </section>
+          ) : null}
+
+          {(canApproveAsEvaluator || canApproveAsAdmin) &&
+          !(
+            canEditGoals &&
+            (canApproveAsEvaluator || canApproveAsAdmin)
+          ) ? (
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary-light/10 p-4">
               <div>
                 <h2 className="font-bold text-text-primary">تأیید اهداف</h2>
                 <p className="mt-1 text-xs leading-5 text-text-secondary">
-                  با تأیید هر دو طرف، همهٔ اهداف قفل می‌شوند.
+                  {approveHint ||
+                    "با تکمیل تأیید ارزیاب و مدیر شرکت، نوبت ارزیابی‌شونده برای تأیید نهایی می‌شود."}
                 </p>
               </div>
               <Button
@@ -933,7 +1159,9 @@ export function EvaluationAssignmentPage() {
                 ) : (
                   <Check className="size-4" aria-hidden="true" />
                 )}
-                تأیید
+                {activeApproveRole
+                  ? goalApproveButtonLabel(activeApproveRole)
+                  : PERFORMANCE_GOALS_APPROVE_LABEL}
               </Button>
             </section>
           ) : null}
@@ -954,12 +1182,12 @@ export function EvaluationAssignmentPage() {
   return (
     <main className="mx-auto max-w-6xl space-y-5 pb-8" dir="rtl">
       <header className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-        <p className="text-sm font-semibold text-primary">ارزیابی</p>
+        <p className="text-sm font-semibold text-primary">مدیریت عملکرد</p>
         <h1 className="mt-1 text-xl font-bold text-text-primary">
           فضای کار تخصیص
         </h1>
         <p className="mt-2 text-sm leading-6 text-text-secondary">
-          {assignment.cycle?.name ?? "دورهٔ ارزیابی"} ·{" "}
+          {assignment.cycle?.name ?? "دوره مدیریت عملکرد"} ·{" "}
           {relationshipLabel(assignment.relationship)}
         </p>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
@@ -999,6 +1227,19 @@ export function EvaluationAssignmentPage() {
         evaluateeName={evaluateeDisplayName}
         evaluatorName={evaluatorDisplayName}
         cycleId={assignment.cycleId}
+        backTo={
+          companyAdminInitialFromEvaluationHub ? "/evaluation" : undefined
+        }
+        backLabel={
+          companyAdminInitialFromEvaluationHub
+            ? "بازگشت به مدیریت عملکرد"
+            : undefined
+        }
+        backState={
+          companyAdminInitialFromEvaluationHub && assignment.cycleId
+            ? { selectCycleId: assignment.cycleId }
+            : undefined
+        }
       />
       {isAssignmentClosed || !initialPhaseExpiredReadOnly ? (
         <EvaluationAssignmentStatusBanner assignment={assignment} />
@@ -1055,10 +1296,10 @@ export function EvaluationAssignmentPage() {
                 مهلت مرحله آغاز دوره به پایان رسیده است.
               </p>
               <p className="mt-2 text-text-secondary">
-                فقط مشاهدهٔ سوابق اهداف و وضعیت توافق ممکن است؛ خودارزیابی،
-                گفت‌وگو با دستیار و تغییر اطلاعات در این مرحله غیرفعال است.
-                در صورت تکمیل‌نشدن توافق اهداف، سیستم این ارزیابی را به‌صورت
-                خودکار می‌بندد.
+                می‌توانید اهداف قفل‌شده، وضعیت توافق و تاریخچهٔ گفتگو را
+                ببینید؛ ثبت یا ویرایش هدف، خودارزیابی جدید و ارسال پیام در چت
+                ممکن نیست. در صورت تکمیل‌نشدن توافق اهداف یا خودارزیابی
+                الزامی، سیستم این ارزیابی را به‌صورت خودکار می‌بندد.
               </p>
             </section>
           ) : null}
@@ -1139,30 +1380,34 @@ export function EvaluationAssignmentPage() {
             </section>
           ) : null}
 
-          {!isEvaluator && !isEvaluatee ? (
-            <GoalError message="شما ارزیاب یا ارزیابی‌شوندهٔ این تخصیص نیستید." />
+          {!canAccessGoalsWorkspace ? (
+            <GoalError message="دسترسی به اهداف این تخصیص برای شما فعال نیست." />
           ) : null}
 
-          {goalsWorkspace}
-
-          {!initialPhaseExpiredReadOnly ? (
-            <EvaluationAssignmentInitialAiSection
-              companyId={companyId}
-              assignmentId={assignmentId}
-              closesAt={
-                assignment.phases?.find((phase) => phase.phase === "INITIAL")
-                  ?.closesAt ?? null
-              }
-              initialPhaseOpen={isInitialActive}
-              goalsAgreed={goalsAgreedForAiHub}
-              goalsAgreementLoading={isGoalsLoading}
-              isEvaluatee={isEvaluatee}
-              isEvaluator={isEvaluator}
-              posterRole={initialPosterRole}
-              posterName={initialPosterName}
-              allowClosedHistory={isAssignmentClosed}
-            />
+          {showCompanyAdminGoalsBanner ? (
+            <CompanyAdminGoalsAgreementBanner />
           ) : null}
+
+          {canAccessGoalsWorkspace ? goalsWorkspace : null}
+
+          <EvaluationAssignmentInitialAiSection
+            companyId={companyId}
+            assignmentId={assignmentId}
+            closesAt={
+              assignment.phases?.find((phase) => phase.phase === "INITIAL")
+                ?.closesAt ?? null
+            }
+            initialPhaseOpen={isInitialActive}
+            goalsAgreed={goalsAgreedForAiHub}
+            goalsAgreementLoading={isGoalsLoading}
+            isEvaluatee={isEvaluatee}
+            isEvaluator={isEvaluator}
+            posterRole={initialPosterRole}
+            posterName={initialPosterName}
+            allowClosedHistory={isAssignmentClosed}
+            initialPhaseExpiredArchive={initialPhaseExpiredReadOnly}
+            lockedGoals={lockedGoalsForChat}
+          />
         </div>
       ) : null}
       {workspaceTab === "DURING" ? (
@@ -1185,6 +1430,7 @@ export function EvaluationAssignmentPage() {
               posterRole={duringPosterRole}
               posterName={duringPosterName}
               composerDisabledReason={duringAiComposerDisabledReason}
+              lockedGoals={lockedGoalsForChat}
             />
           )}
         </div>
@@ -1260,8 +1506,14 @@ export function EvaluationAssignmentPage() {
                   isEvaluator={isEvaluator}
                   isEvaluatee={isEvaluatee}
                   evaluateeDisplayName={evaluateeDisplayName}
-                  posterRole={isEvaluator ? "EVALUATOR" : null}
-                  posterName={isEvaluator ? evaluatorDisplayName : null}
+                  posterRole={finalChatPosterRole}
+                  posterName={
+                    finalChatPosterRole === "EVALUATOR"
+                      ? evaluatorDisplayName
+                      : finalChatPosterRole === "EVALUATEE"
+                        ? evaluateeDisplayName
+                        : null
+                  }
                   finalForm={finalFormQuery.data}
                   finalFormLoading={finalFormQuery.isLoading}
                   resultInvalidateQueryKey={resultKey}
@@ -1357,7 +1609,9 @@ export function EvaluationAssignmentPage() {
             <Button
               type="button"
               onClick={() => suggestMutation.mutate()}
-              disabled={suggestMutation.isPending}
+              disabled={
+                suggestMutation.isPending || Boolean(aiGoalCountError)
+              }
               className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
             >
               ادامه و تولید
@@ -1374,244 +1628,51 @@ export function EvaluationAssignmentPage() {
   );
 }
 
-function GoalDraftEditor({
-  goals,
-  isBusy,
-  onDirtyChange,
-  onSendForAgreement,
-  isSendingForAgreement,
+function EvaluateeGoalsApprovalNoteBlock({
+  note,
+  editable,
+  value,
+  onChange,
 }: {
-  goals: EvaluationGoal[];
-  isBusy: boolean;
-  onDirtyChange: (dirty: boolean) => void;
-  onSendForAgreement: (goals: EvaluationGoalInput[]) => void;
-  isSendingForAgreement: boolean;
+  note?: string | null;
+  editable: boolean;
+  value: string;
+  onChange: (next: string) => void;
 }) {
-  const [drafts, setDrafts] = useState<GoalDraft[]>(() =>
-    goals.map(toGoalDraft),
-  );
-  const inputs = useMemo(() => toGoalInputs(drafts), [drafts]);
-  const validationMessage = useMemo(() => validateGoalInputs(inputs), [inputs]);
-  const changeDrafts = (update: (current: GoalDraft[]) => GoalDraft[]) => {
-    setDrafts(update);
-    onDirtyChange(true);
-  };
+  const savedNote = note?.trim() ?? "";
+  if (!editable && !savedNote) {
+    return null;
+  }
 
   return (
     <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-bold text-text-primary">
-            بازبینی و ویرایش اهداف
-          </h2>
-          <p className="mt-1 text-xs text-text-secondary">
-            عنوان، معیار موفقیت و برچسب/توضیح هر سطح مقیاس را می‌توانید
-            ویرایش کنید.
+      <h2 className="text-sm font-bold text-text-primary">
+        توضیح ارزیابی‌شونده{" "}
+        {editable ? (
+          <span className="text-xs font-normal text-text-secondary">
+            (اختیاری)
+          </span>
+        ) : null}
+      </h2>
+      {editable ? (
+        <>
+          <p className="mt-1 text-xs leading-5 text-text-secondary">
+            در صورت تمایل می‌توانید توضیحی برای ارزیاب و مدیر شرکت بنویسید؛ پس
+            از تأیید برای همه نمایش داده می‌شود.
           </p>
-        </div>
-        <Button
-          type="button"
-          onClick={() => {
-            if (drafts.length >= 12) {
-              toast.error("حداکثر ۱۲ هدف قابل ثبت است.");
-              return;
-            }
-            changeDrafts((current) => [...current, newGoal()]);
-          }}
-          disabled={drafts.length >= 12 || isBusy}
-          className="h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text-primary disabled:opacity-40"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          افزودن هدف
-        </Button>
-      </div>
-
-      {drafts.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-sm text-text-secondary">
-          حداقل یک هدف به فهرست اضافه کنید.
-        </p>
+          <Textarea
+            value={value}
+            maxLength={2000}
+            onChange={(event) => onChange(event.currentTarget.value)}
+            className={`${textAreaClassName} mt-3`}
+            placeholder="مثلاً: با اهداف موافقم؛ در طول دوره برای هدف سوم به هماهنگی بیشتری نیاز دارم."
+          />
+        </>
       ) : (
-        <ol className="mt-4 space-y-4">
-          {drafts.map((goal, index) => (
-            <li
-              key={goal.clientKey}
-              className="rounded-xl border border-border p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="font-bold text-text-primary">
-                  هدف {toFarsiNumber(String(index + 1))}
-                </h3>
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    aria-label="انتقال هدف به بالا"
-                    disabled={index === 0 || isBusy}
-                    onClick={() =>
-                      changeDrafts((current) => moveGoal(current, index, -1))
-                    }
-                    className="size-8 rounded-lg border border-border text-text-secondary disabled:opacity-40"
-                  >
-                    <ArrowUp className="size-4" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    aria-label="انتقال هدف به پایین"
-                    disabled={index === drafts.length - 1 || isBusy}
-                    onClick={() =>
-                      changeDrafts((current) => moveGoal(current, index, 1))
-                    }
-                    className="size-8 rounded-lg border border-border text-text-secondary disabled:opacity-40"
-                  >
-                    <ArrowDown className="size-4" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    aria-label="حذف هدف"
-                    disabled={isBusy}
-                    onClick={() =>
-                      changeDrafts((current) =>
-                        current.filter(
-                          (item) => item.clientKey !== goal.clientKey,
-                        ),
-                      )
-                    }
-                    className="size-8 rounded-lg border border-danger/30 text-danger hover:bg-danger/5 disabled:opacity-40"
-                  >
-                    <Trash2 className="size-4" aria-hidden="true" />
-                  </Button>
-                </div>
-              </div>
-              <label className="mt-3 block text-xs font-semibold text-text-secondary">
-                عنوان هدف
-                <Input
-                  value={goal.title}
-                  maxLength={300}
-                  disabled={isBusy}
-                  onChange={(event) => {
-                    const title = event.currentTarget.value;
-                    changeDrafts((current) =>
-                      updateGoal(current, goal.clientKey, (item) => ({
-                        ...item,
-                        title,
-                      })),
-                    );
-                  }}
-                  className={fieldClassName}
-                />
-              </label>
-              <label className="mt-3 block text-xs font-semibold text-text-secondary">
-                معیار موفقیت
-                <Textarea
-                  value={goal.successCriteria}
-                  maxLength={5000}
-                  disabled={isBusy}
-                  onChange={(event) => {
-                    const successCriteria = event.currentTarget.value;
-                    changeDrafts((current) =>
-                      updateGoal(current, goal.clientKey, (item) => ({
-                        ...item,
-                        successCriteria,
-                      })),
-                    );
-                  }}
-                  className={textAreaClassName}
-                />
-              </label>
-              <fieldset className="mt-4 rounded-xl bg-background p-3">
-                <legend className="px-1 text-xs font-semibold text-text-secondary">
-                  مقیاس پنج‌سطحی
-                </legend>
-                <div className="space-y-2">
-                  {goal.ratingScale.levels.map((level) => (
-                    <div
-                      key={level.score}
-                      className="rounded-lg border border-border bg-surface p-3"
-                    >
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <span className="shrink-0 text-sm font-bold text-primary whitespace-nowrap">
-                          سطح {toFarsiNumber(String(level.score))}
-                        </span>
-                        <Input
-                          value={level.label}
-                          maxLength={120}
-                          disabled={isBusy}
-                          aria-label={`برچسب سطح ${level.score}`}
-                          onChange={(event) => {
-                            const label = event.currentTarget.value;
-                            changeDrafts((current) =>
-                              updateGoal(current, goal.clientKey, (item) => ({
-                                ...item,
-                                ratingScale: {
-                                  ...item.ratingScale,
-                                  levels: item.ratingScale.levels.map((row) =>
-                                    row.score === level.score
-                                      ? { ...row, label }
-                                      : row,
-                                  ),
-                                },
-                              })),
-                            );
-                          }}
-                          className={`${fieldClassName} min-w-0 flex-1`}
-                        />
-                      </div>
-                      <label className="mt-3 block text-xs font-semibold text-text-secondary">
-                        توضیح سطح
-                        <Textarea
-                          value={level.description}
-                          maxLength={2000}
-                          disabled={isBusy}
-                          aria-label={`توضیح سطح ${level.score}`}
-                          onChange={(event) => {
-                            const description = event.currentTarget.value;
-                            changeDrafts((current) =>
-                              updateGoal(current, goal.clientKey, (item) => ({
-                                ...item,
-                                ratingScale: {
-                                  ...item.ratingScale,
-                                  levels: item.ratingScale.levels.map((row) =>
-                                    row.score === level.score
-                                      ? { ...row, description }
-                                      : row,
-                                  ),
-                                },
-                              })),
-                            );
-                          }}
-                          className={goalScaleDescriptionClassName}
-                        />
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </fieldset>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {validationMessage ? (
-        <p className="mt-4 text-xs leading-5 text-danger" role="status">
-          {validationMessage}
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-text-secondary">
+          {savedNote}
         </p>
-      ) : null}
-      <div className="mt-5 flex justify-end border-t border-border pt-4">
-        <Button
-          type="button"
-          onClick={() => onSendForAgreement(inputs)}
-          disabled={
-            isBusy || isSendingForAgreement || Boolean(validationMessage)
-          }
-          className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isSendingForAgreement ? (
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Check className="size-4" aria-hidden="true" />
-          )}
-          {isSendingForAgreement ? "در حال ارسال..." : "ارسال برای توافق"}
-        </Button>
-      </div>
+      )}
     </section>
   );
 }
@@ -1669,22 +1730,39 @@ function AgreementStatusPanel({
 }) {
   const approvals = [
     {
-      label: "ارزیابی‌شونده",
-      value: status.evaluateeGoalsApprovedAt,
-    },
-    {
       label: "ارزیاب",
       value: status.evaluatorGoalsApprovedAt,
     },
+    {
+      label: "مدیر شرکت",
+      value: status.companyAdminGoalsApprovedAt ?? null,
+    },
+    {
+      label: "ارزیابی‌شونده",
+      value: status.evaluateeGoalsApprovedAt,
+    },
   ];
+  const workflowLabel = goalsWorkflowStatusLabel(status.goalsWorkflowStatus);
+
   return (
     <section className="rounded-2xl border border-primary/20 bg-primary-light/10 p-4">
-      <h2 className="font-bold text-text-primary">وضعیت توافق اهداف</h2>
+      <h2 className="font-bold text-text-primary">وضعیت توافق سه‌طرفه</h2>
       <p className="mt-1 text-xs text-text-secondary">
         ارسال برای توافق:{" "}
         {formatApprovalDate(status.goalsSubmittedForAgreementAt) ?? "—"}
+        {workflowLabel ? ` · ${workflowLabel}` : ""}
       </p>
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+      {status.evaluateeGoalsRejectedAt ? (
+        <p className="mt-2 text-xs text-text-secondary">
+          سوابق (دادهٔ قدیمی): رد توسط ارزیابی‌شونده در{" "}
+          {formatApprovalDate(status.evaluateeGoalsRejectedAt) ?? "—"}
+          {status.evaluateeGoalsRejectionReason
+            ? ` · ${status.evaluateeGoalsRejectionReason}`
+            : ""}
+          . رد اهداف در جریان فعلی پشتیبانی نمی‌شود.
+        </p>
+      ) : null}
+      <ul className="mt-3 grid gap-2 sm:grid-cols-3">
         {approvals.map((approval) => (
           <li
             key={approval.label}
@@ -1721,7 +1799,7 @@ function AgreementStepper({
 }) {
   const steps = [
     { id: "draft", label: "پیش‌نویس" },
-    { id: "pending", label: "منتظر طرف مقابل" },
+    { id: "pending", label: "منتظر تأیید سه‌طرفه" },
     { id: "locked", label: "قفل‌شده" },
   ] as const;
   const currentIndex = steps.findIndex((step) => step.id === stage);
@@ -2050,6 +2128,7 @@ function DuringPhaseSection({
   posterRole,
   posterName,
   composerDisabledReason,
+  lockedGoals,
 }: {
   companyId: string;
   assignmentId: string;
@@ -2059,6 +2138,7 @@ function DuringPhaseSection({
   posterRole: "EVALUATEE" | "EVALUATOR" | null;
   posterName: string | null;
   composerDisabledReason?: string;
+  lockedGoals: EvaluationGoal[];
 }) {
   const [currentTime] = useState(() => Date.now());
 
@@ -2074,8 +2154,9 @@ function DuringPhaseSection({
           <p className="text-xs font-semibold text-primary">فاز حین دوره</p>
           <h2 className="mt-1 font-bold text-text-primary">گفتگو با دستیار</h2>
           <p className="mt-1 text-xs leading-5 text-text-secondary">
-            ارزیاب و ارزیابی‌شونده در یک نخ مشترک با دستیار گفتگو می‌کنند و
-            پیام‌های یکدیگر و پاسخ هوش مصنوعی را می‌بینند.
+            گفتگو آزاد نیست: هر طرف ابتدا یک هدف عملکردی و معیار آن را انتخاب
+            می‌کند و سپس دربارهٔ همان معیار می‌نویسد؛ هر دو نفر و دستیار همهٔ
+            پیام‌ها را می‌بینند.
           </p>
         </div>
         {closesAt ? (
@@ -2112,6 +2193,9 @@ function DuringPhaseSection({
             composerDisabledReason={composerDisabledReason}
             className="min-h-0 flex-1"
             layoutVariant="fullscreen"
+            goalAnchoredChat={
+              lockedGoals.length > 0 ? { goals: lockedGoals } : undefined
+            }
           />
         </EvaluationAiChatFullscreenHost>
       </div>
@@ -2545,29 +2629,6 @@ function GoalLoading({ label }: { label: string }) {
       {label}
     </div>
   );
-}
-
-function updateGoal(
-  goals: GoalDraft[],
-  clientKey: string,
-  update: (goal: GoalDraft) => GoalDraft,
-) {
-  return goals.map((goal) =>
-    goal.clientKey === clientKey ? update(goal) : goal,
-  );
-}
-
-function moveGoal(goals: GoalDraft[], index: number, direction: -1 | 1) {
-  const nextIndex = index + direction;
-  if (nextIndex < 0 || nextIndex >= goals.length) {
-    return goals;
-  }
-  const nextGoals = [...goals];
-  [nextGoals[index], nextGoals[nextIndex]] = [
-    nextGoals[nextIndex],
-    nextGoals[index],
-  ];
-  return nextGoals;
 }
 
 function goalStatusLabel(status: EvaluationGoal["status"]) {

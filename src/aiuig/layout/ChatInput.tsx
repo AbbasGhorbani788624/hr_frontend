@@ -117,7 +117,6 @@ export function ChatInput({
                 className="chat-composer-cancel size-9 shrink-0 rounded-xl"
                 onClick={onCancel}
                 aria-label="توقف تولید پاسخ"
-                title="توقف تولید پاسخ"
               >
                 <Square className="size-4" />
               </Button>

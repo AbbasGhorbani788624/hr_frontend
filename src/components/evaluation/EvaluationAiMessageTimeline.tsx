@@ -34,6 +34,7 @@ type Props = {
   formBuilderBusy?: boolean;
   formBuilderCtaLabel?: string;
   formBuilderEmptyHint?: string;
+  awaitingStatusLabel?: string;
 };
 
 export function EvaluationAiMessageTimeline({
@@ -56,6 +57,7 @@ export function EvaluationAiMessageTimeline({
   formBuilderBusy = false,
   formBuilderCtaLabel = EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL,
   formBuilderEmptyHint,
+  awaitingStatusLabel,
 }: Props) {
   const immersive = variant === "immersive" || variant === "fullscreen";
   const fullscreen = variant === "fullscreen";
@@ -231,7 +233,7 @@ export function EvaluationAiMessageTimeline({
               className="mb-2 size-4 animate-spin text-primary"
               aria-hidden="true"
             />
-            دستیار در حال آماده‌سازی پاسخ است…
+            {awaitingStatusLabel ?? "دستیار در حال آماده‌سازی پاسخ است…"}
           </div>
         ) : null}
         {!isLoading &&

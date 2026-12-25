@@ -1,6 +1,7 @@
 import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
-import { LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
+import { LoaderCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { Button } from "../ui/Button";
 import { TableActionButton } from "../ui/TableActionButton";
 import {
@@ -58,50 +59,64 @@ export function CompetencyExpectationsList({
     totalBeforeSearch > 0 &&
     search.trim().length > 0;
 
+  const activeCount = lines.filter((row) => row.line.status === "ACTIVE").length;
+
   return (
     <section
-      className="space-y-4"
+      className="space-y-3"
       aria-labelledby="competency-expectations-list-title"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h3
-          id="competency-expectations-list-title"
-          className="text-base font-bold text-text-primary"
-        >
-          {listTitle ?? "شایستگی‌های تعریف‌شده توسط مدیر"}
-        </h3>
-        {showAddButton && !loading && lines.length > 0 ? (
-          <Button
-            type="button"
-            onClick={onCreate}
-            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm text-white sm:w-auto"
+      <div className="flex flex-col gap-3 border-b border-border pb-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3
+            id="competency-expectations-list-title"
+            className="text-sm font-bold text-text-primary"
           >
-            <Plus className="size-4" />
-            {ADD_COMPETENCY_EXPECTATION_LABEL}
-          </Button>
-        ) : null}
-      </div>
-
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          type="search"
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="جستجو در نام شایستگی…"
-          className="h-10 flex-1 rounded-lg border border-border bg-background px-3 text-sm"
-        />
-        <Select
-          value={statusFilter}
-          onChange={(e) => onStatusFilterChange(e.target.value)}
-          className="h-10 rounded-lg border border-border bg-background px-3 text-sm sm:min-w-[11rem]"
-          aria-label="فیلتر وضعیت"
-        >
-          {adminExpectationStatusFilterOptions.map((o) => (
-            <option key={o.value || "all"} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
+            {listTitle ?? "شایستگی‌های تعریف‌شده"}
+          </h3>
+          {!loading ? (
+            <span className="inline-flex rounded-full bg-primary/12 px-2 py-0.5 text-[11px] font-medium text-primary">
+              {toFarsiNumber(String(activeCount))} فعال
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1 sm:min-w-[12rem]">
+            <Search
+              className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-text-secondary"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="جستجو در نام شایستگی…"
+              className="h-9 w-full rounded-lg border border-border bg-background pe-9 ps-3 text-sm"
+            />
+          </div>
+          <Select
+            value={statusFilter}
+            onChange={(e) => onStatusFilterChange(e.target.value)}
+            className="h-9 rounded-lg border border-border bg-background px-3 text-sm sm:min-w-[9.5rem]"
+            aria-label="فیلتر وضعیت"
+          >
+            {adminExpectationStatusFilterOptions.map((o) => (
+              <option key={o.value || "all"} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+          {showAddButton && !loading ? (
+            <Button
+              type="button"
+              onClick={onCreate}
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-white"
+            >
+              <Plus className="size-4" />
+              {ADD_COMPETENCY_EXPECTATION_LABEL}
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {errorMessage ? (
@@ -173,7 +188,7 @@ export function CompetencyExpectationsList({
                 {lines.map((row) => (
                   <tr
                     key={row.line.id}
-                    className="border-b border-border/50 last:border-0"
+                    className="border-b border-border/50 transition-colors last:border-0 hover:bg-background/40"
                   >
                     <td className={`${dataTableBodyCellClassName} text-right`}>
                       {row.competencyName}

@@ -21,11 +21,10 @@ export type PositionFormValues = {
   purpose: string;
   description: string;
   positionType: PositionType | "";
-  managementLevel: ManagementLevel | "";
-  capacity: string;
   status: PositionStatus;
   departmentId: string;
   parentPositionId: string;
+  hierarchyEffectiveFrom: string;
 };
 
 export type PositionPayload = {
@@ -39,6 +38,7 @@ export type PositionPayload = {
   status: PositionStatus;
   departmentId?: string | null;
   parentPositionId?: string | null;
+  hierarchyEffectiveFrom?: string;
 };
 
 export type PositionRecord = PositionPayload & {
@@ -59,38 +59,13 @@ export const positionSchema = yup.object({
   description: yup.string().max(2000, "توضیحات حداکثر ۲۰۰۰ نویسه باشد."),
   positionType: yup
     .mixed<PositionType | "">()
-    .oneOf([...positionTypes, ""], "نوع پست معتبر نیست.")
+    .oneOf([...positionTypes, ""], "سطح پست معتبر نیست.")
     .required(),
-  managementLevel: yup
-    .mixed<ManagementLevel | "">()
-    .oneOf([...managementLevels, ""], "سطح مدیریتی معتبر نیست.")
-    .test(
-      "management-level",
-      "برای پست مدیریتی، سطح مدیریتی را انتخاب کنید.",
-      (value, context) =>
-        context.parent.positionType === "MANAGERIAL"
-          ? Boolean(value)
-          : value === "",
-    ),
-  capacity: yup
-    .string()
-    .required("ظرفیت پست الزامی است.")
-    .test(
-      "position-capacity",
-      "ظرفیت باید عدد صحیحی بین ۱ تا ۲۱۴۷۴۸۳۶۴۷ باشد.",
-      (value) => {
-        const capacity = Number(value);
-        return (
-          Number.isSafeInteger(capacity) &&
-          capacity >= 1 &&
-          capacity <= 2147483647
-        );
-      },
-    ),
   status: yup
     .mixed<PositionStatus>()
     .oneOf(["ACTIVE", "INACTIVE"], "وضعیت پست معتبر نیست.")
     .required(),
   departmentId: yup.string().optional(),
   parentPositionId: yup.string().optional(),
+  hierarchyEffectiveFrom: yup.string().optional(),
 });

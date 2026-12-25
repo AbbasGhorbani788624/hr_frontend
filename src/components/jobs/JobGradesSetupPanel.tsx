@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
@@ -27,8 +27,8 @@ const addButtonClassName =
 const iconButtonClassName =
   "inline-flex size-8 items-center justify-center rounded-lg border border-border text-text-secondary transition-colors hover:bg-background hover:text-text-primary disabled:opacity-45";
 
-type JobLevel = { id: string; name: string; rank: number };
-type JobFamily = { id: string; name: string };
+type JobLevel = { id: string; name: string; rank: number; code: string | null };
+type JobFamily = { id: string; name: string; code: string | null };
 
 type CatalogRow = { id: string };
 
@@ -79,7 +79,6 @@ function CatalogList({
           >
             <Button
               type="button"
-              title="ویرایش"
               disabled={Boolean(deletingId)}
               onClick={() => onEdit(item.id)}
               className={iconButtonClassName}
@@ -89,7 +88,6 @@ function CatalogList({
             </Button>
             <Button
               type="button"
-              title="حذف"
               disabled={deletingId === item.id}
               onClick={() => onDelete(item.id)}
               className={`${iconButtonClassName} hover:border-danger/40 hover:text-danger`}
@@ -118,6 +116,8 @@ export function JobGradesSetupPanel() {
   const [levelName, setLevelName] = useState("");
   const [levelRank, setLevelRank] = useState("1");
   const [error, setError] = useState("");
+  const [familySearch, setFamilySearch] = useState("");
+  const [levelSearch, setLevelSearch] = useState("");
 
   const [editingFamily, setEditingFamily] = useState<JobFamily | null>(null);
   const [editFamilyName, setEditFamilyName] = useState("");
@@ -153,11 +153,33 @@ export function JobGradesSetupPanel() {
   const levels = [...(levelsQuery.data ?? [])].sort((a, b) => a.rank - b.rank);
   const isReady = families.length > 0 && levels.length > 0;
 
+  const familySearchNorm = familySearch.trim().toLowerCase();
+  const filteredFamilies = useMemo(() => {
+    if (!familySearchNorm) {
+      return families;
+    }
+    return families.filter((family) =>
+      family.name.toLowerCase().includes(familySearchNorm),
+    );
+  }, [families, familySearchNorm]);
+
+  const levelSearchNorm = levelSearch.trim().toLowerCase();
+  const filteredLevels = useMemo(() => {
+    if (!levelSearchNorm) {
+      return levels;
+    }
+    return levels.filter(
+      (level) =>
+        level.name.toLowerCase().includes(levelSearchNorm) ||
+        String(level.rank).includes(levelSearchNorm),
+    );
+  }, [levels, levelSearchNorm]);
+
   const loadError =
     familiesQuery.isError || levelsQuery.isError
       ? getApiErrorMessage(
           familiesQuery.error ?? levelsQuery.error,
-          "فهرست نوع شغل یا سطح بارگذاری نشد.",
+          "فهرست دسته شغلی یا سطح بارگذاری نشد.",
         )
       : "";
 
@@ -176,13 +198,13 @@ export function JobGradesSetupPanel() {
       await api.post("/company/job-families", { name: familyName.trim() });
     },
     onSuccess: async () => {
-      toast.success("نوع شغل ثبت شد.");
+      toast.success("دسته شغلی ثبت شد.");
       setFamilyName("");
       setError("");
       await invalidateFamilies();
     },
     onError: (err) =>
-      setError(getApiErrorMessage(err, "ثبت نوع شغل ناموفق بود.")),
+      setError(getApiErrorMessage(err, "ثبت دسته شغلی ناموفق بود.")),
   });
 
   const createLevel = useMutation({
@@ -210,13 +232,13 @@ export function JobGradesSetupPanel() {
       );
     },
     onSuccess: async () => {
-      toast.success("نوع شغل به‌روزرسانی شد.");
+      toast.success("دسته شغلی به‌روزرسانی شد.");
       setEditingFamily(null);
       setError("");
       await invalidateFamilies();
     },
     onError: (err) =>
-      setError(getApiErrorMessage(err, "ویرایش نوع شغل ناموفق بود.")),
+      setError(getApiErrorMessage(err, "ویرایش دسته شغلی ناموفق بود.")),
   });
 
   const updateLevel = useMutation({
@@ -245,13 +267,13 @@ export function JobGradesSetupPanel() {
     },
     onMutate: (id) => setDeletingFamilyId(id),
     onSuccess: async () => {
-      toast.success("نوع شغل حذف شد.");
+      toast.success("دسته شغلی حذف شد.");
       setFamilyToDelete(null);
       setError("");
       await invalidateFamilies();
     },
     onError: (err) => {
-      setError(getApiErrorMessage(err, "حذف نوع شغل ناموفق بود."));
+      setError(getApiErrorMessage(err, "حذف دسته شغلی ناموفق بود."));
     },
     onSettled: () => setDeletingFamilyId(null),
   });
@@ -315,17 +337,17 @@ export function JobGradesSetupPanel() {
           گام ۱ — تنظیمات پایهٔ مشاغل
         </p>
         <h2 id="job-grades-setup-title" className="text-lg font-bold text-text-primary">
-          انواع شغل و سطوح
+          دسته‌های شغلی و سطوح
         </h2>
         <p className="max-w-3xl text-sm leading-6 text-text-secondary">
-          قبل از تعریف هر شغل، دسته‌های مشترک نقش (نوع شغل) و سطوح قابل‌استفاده در
+          قبل از تعریف هر شغل، دسته‌های مشترک نقش (دسته شغلی) و سطوح قابل‌استفاده در
           شرکت را یک‌بار ثبت کنید. هر شغل واقعی را در گام بعد از همین صفحه، با
-          انتخاب نوع و سطح در فرم «شغل جدید» ایجاد می‌کنید.
+          انتخاب دسته و سطح در فرم «شغل جدید» ایجاد می‌کنید.
         </p>
       </header>
 
       <div className="mt-4 rounded-xl border border-primary/15 bg-primary-light/25 px-4 py-3 text-xs leading-6 text-text-primary">
-        <span className="font-semibold">نوع شغل</span> نقش مشترک را مشخص می‌کند؛{" "}
+        <span className="font-semibold">دسته شغلی</span> نقش مشترک را مشخص می‌کند؛{" "}
         <span className="font-semibold">سطح</span> درجهٔ همان نقش است (هم‌رده، نه
         رابطهٔ مدیریتی پست‌ها).
       </div>
@@ -352,7 +374,7 @@ export function JobGradesSetupPanel() {
               <Tag className="size-4" aria-hidden />
             </span>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-text-primary">نوع شغل</h3>
+              <h3 className="text-sm font-bold text-text-primary">دسته شغلی</h3>
               <p className="text-[11px] leading-4 text-text-secondary">
                 دسته‌ای که چند شغل متفاوت می‌توانند به آن تعلق داشته باشند
               </p>
@@ -370,10 +392,21 @@ export function JobGradesSetupPanel() {
                 </span>
               ) : null}
             </div>
+            <Input
+              value={familySearch}
+              onChange={(event) => setFamilySearch(event.target.value)}
+              placeholder="جستجو نام دسته شغلی…"
+              className={`${inputClassName} mb-2`}
+              aria-label="جستجو در دسته‌های شغلی"
+            />
             <CatalogList
-              items={families}
+              items={filteredFamilies}
               isLoading={familiesQuery.isLoading}
-              emptyLabel="هنوز نوعی ثبت نشده — یک نام بنویسید و افزودن را بزنید."
+              emptyLabel={
+                familySearchNorm
+                  ? "دسته‌ای با این جستجو پیدا نشد."
+                  : "هنوز دسته‌ای ثبت نشده — یک نام بنویسید و افزودن را بزنید."
+              }
               deletingId={deletingFamilyId}
               onEdit={openEditFamily}
               onDelete={(id) => {
@@ -389,14 +422,14 @@ export function JobGradesSetupPanel() {
               htmlFor="job-family-name"
               className="block text-sm font-medium text-text-primary"
             >
-              افزودن نوع شغل جدید
+              افزودن دسته شغلی جدید
             </label>
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 id="job-family-name"
                 value={familyName}
                 onChange={(e) => setFamilyName(e.target.value)}
-                placeholder="نام نوع شغل"
+                placeholder="نام دسته شغلی"
                 className={`${inputClassName} min-w-0 flex-1`}
               />
               <Button
@@ -436,10 +469,21 @@ export function JobGradesSetupPanel() {
                 </span>
               ) : null}
             </div>
+            <Input
+              value={levelSearch}
+              onChange={(event) => setLevelSearch(event.target.value)}
+              placeholder="جستجو نام یا ترتیب سطح…"
+              className={`${inputClassName} mb-2`}
+              aria-label="جستجو در سطوح شغلی"
+            />
             <CatalogList
-              items={levels}
+              items={filteredLevels}
               isLoading={levelsQuery.isLoading}
-              emptyLabel="هنوز سطحی ثبت نشده."
+              emptyLabel={
+                levelSearchNorm
+                  ? "سطحی با این جستجو پیدا نشد."
+                  : "هنوز سطحی ثبت نشده."
+              }
               deletingId={deletingLevelId}
               onEdit={openEditLevel}
               onDelete={(id) => {
@@ -511,12 +555,12 @@ export function JobGradesSetupPanel() {
           role="status"
         >
           <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-          نوع و سطح آماده است. در بخش «گام ۲» پایین، با «شغل جدید» هر ترکیب مورد
+          دسته و سطح آماده است. در بخش «گام ۲» پایین، با «شغل جدید» هر ترکیب مورد
           نیاز را ثبت کنید.
         </p>
       ) : (
         <p className="mt-4 text-xs leading-5 text-text-secondary">
-          برای ادامه، حداقل یک نوع شغل و یک سطح تعریف کنید.
+          برای ادامه، حداقل یک دسته شغلی و یک سطح تعریف کنید.
         </p>
       )}
 
@@ -528,13 +572,13 @@ export function JobGradesSetupPanel() {
 
       <Modal
         isOpen={Boolean(editingFamily)}
-        title="ویرایش نوع شغل"
+        title="ویرایش دسته شغلی"
         onClose={() => !updateFamily.isPending && setEditingFamily(null)}
         closeDisabled={updateFamily.isPending}
       >
         <form className="space-y-4" onSubmit={submitEditFamily}>
           <label className="block text-sm font-medium text-text-primary">
-            نام نوع شغل
+            نام دسته شغلی
             <Input
               value={editFamilyName}
               onChange={(e) => setEditFamilyName(e.target.value)}
@@ -616,10 +660,10 @@ export function JobGradesSetupPanel() {
 
       <Modal
         isOpen={Boolean(familyToDelete)}
-        title="حذف نوع شغل"
+        title="حذف دسته شغلی"
         description={
           familyToDelete
-            ? `آیا «${familyToDelete.name}» از فهرست انواع شغل حذف شود؟ اگر شغلی به این نوع وصل باشد، از انتخاب‌های جدید حذف می‌شود ولی در شغل‌های قبلی باقی می‌ماند.`
+            ? `آیا «${familyToDelete.name}» از فهرست دسته‌های شغلی حذف شود؟ اگر شغلی به این دسته وصل باشد، از انتخاب‌های جدید حذف می‌شود ولی در شغل‌های قبلی باقی می‌ماند.`
             : undefined
         }
         onClose={() => !removeFamily.isPending && setFamilyToDelete(null)}

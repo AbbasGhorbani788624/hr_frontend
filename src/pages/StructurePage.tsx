@@ -4,22 +4,26 @@ import { useStructureStepCompletion } from "../hooks/useStructureStepCompletion"
 import { CompanyAdminPage } from "../components/company/CompanyAdminPage";
 import { DepartmentsSection } from "../components/organization/DepartmentsSection";
 import { PositionsManagementSection } from "../components/positions/PositionsManagementSection";
-import { PositionJobRequirementsSection } from "../components/workforce/PositionJobRequirementsSection";
 import {
   StructureFlowStepper,
   type StructureStepId,
 } from "../components/structure/StructureFlowStepper";
 import { StructureJobsStep } from "../components/structure/StructureJobsStep";
-import { PositionHierarchyPanel } from "../components/structure/PositionHierarchyPanel";
 import { OrgStructureOverviewPanel } from "../components/structure/OrgStructureOverviewPanel";
+import { OrgStructureVersionsPanel } from "../components/structure/OrgStructureVersionsPanel";
+import { StructureEmployeePlacementSection } from "../components/structure/StructureEmployeePlacementSection";
 import { searchParamsForStructureStep } from "../components/structure/structureStepSearchParams";
 
 const stepParam = (value: string | null): StructureStepId => {
+  if (value === "links") {
+    return "assignments";
+  }
   if (
     value === "overview" ||
     value === "positions" ||
     value === "jobs" ||
-    value === "links"
+    value === "assignments" ||
+    value === "versions"
   ) {
     return value;
   }
@@ -39,7 +43,7 @@ export function StructurePage() {
   return (
     <CompanyAdminPage
       title="ساختار سازمانی"
-      subtitle="واحدها، پست‌ها، مشاغل و ارتباط آن‌ها — پایهٔ انتظارات و انتساب کارکنان."
+      subtitle="واحدها، پست‌ها و مشاغل — پایهٔ انتظارات و انتساب کارکنان."
     >
       <StructureFlowStepper
         active={step}
@@ -49,32 +53,35 @@ export function StructurePage() {
       />
 
       <div className="mt-6">
-        {step === "overview" && companyId ? (
-          <OrgStructureOverviewPanel companyId={companyId} companyName={companyName} />
-        ) : null}
         {step === "units" &&
           (companyId ? (
-            <DepartmentsSection companyId={companyId} />
+            <DepartmentsSection companyId={companyId} assignManagerPosition={false} />
           ) : (
             <StructureTenantGate />
           ))}
-        {step === "positions" && (
-          <div className="space-y-4">
-            {companyId ? <PositionHierarchyPanel companyId={companyId} /> : null}
-            <PositionsManagementSection
-              companyId={companyId}
-              showLegacyCompetencyTools={false}
-              showDepartmentField
-              showHierarchyField
-            />
-          </div>
-        )}
         {step === "jobs" && companyId ? (
           <StructureJobsStep companyId={companyId} />
         ) : null}
-        {step === "links" &&
+        {step === "positions" && (
+          <PositionsManagementSection
+            companyId={companyId}
+            showLegacyCompetencyTools={false}
+            showDepartmentField
+            showHierarchyField
+          />
+        )}
+        {step === "assignments" &&
           (companyId ? (
-            <PositionJobRequirementsSection companyId={companyId} />
+            <StructureEmployeePlacementSection companyId={companyId} />
+          ) : (
+            <StructureTenantGate />
+          ))}
+        {step === "overview" && companyId ? (
+          <OrgStructureOverviewPanel companyId={companyId} companyName={companyName} />
+        ) : null}
+        {step === "versions" &&
+          (companyId ? (
+            <OrgStructureVersionsPanel companyId={companyId} companyName={companyName} />
           ) : (
             <StructureTenantGate />
           ))}

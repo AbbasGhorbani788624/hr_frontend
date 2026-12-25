@@ -38,7 +38,7 @@ export function ParticipationAssignmentDetailPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-text-primary">
-            {assignment.cycle?.name ?? "دورهٔ ارزیابی"}
+            {assignment.cycle?.name ?? "دوره مدیریت عملکرد"}
           </p>
           {subtitle ? (
             <p className="mt-1 text-xs font-medium text-text-primary">{subtitle}</p>

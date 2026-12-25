@@ -23,7 +23,7 @@ const buttonVariants = cva(
   },
 );
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
+type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "title"> &
   VariantProps<typeof buttonVariants>;
 
 export function Button({

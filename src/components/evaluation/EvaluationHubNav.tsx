@@ -1,7 +1,7 @@
 import { NavLink } from "react-router";
 
 const hubTabs = [
-  { to: "/evaluation", label: "دوره‌ها", end: true },
+  { to: "/evaluation", label: "دوره‌های مدیریت عملکرد", end: true },
   { to: "/evaluation/templates", label: "قالب‌های ارزیابی", end: false },
 ] as const;
 
@@ -18,7 +18,7 @@ export function EvaluationHubNav() {
     <nav
       className="flex flex-wrap gap-2"
       role="tablist"
-      aria-label="بخش‌های ارزیابی"
+      aria-label="بخش‌های مدیریت عملکرد"
     >
       {hubTabs.map((tab) => (
         <NavLink

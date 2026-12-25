@@ -22,6 +22,7 @@ export type EmployeeCreateFormValues = {
     nationalCode: string;
     birthDate: string;
     phone: string;
+    description: string;
   };
   user: {
     username: string;
@@ -116,6 +117,7 @@ export const employeeCreateSchema = yup
           .test("valid-national-code", "کد ملی معتبر نیست.", validNationalCode),
         birthDate: optionalDate,
         phone: validIranianPhone,
+        description: yup.string().trim().max(10000),
       })
       .required(),
     user: yup

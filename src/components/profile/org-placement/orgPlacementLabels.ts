@@ -3,9 +3,9 @@ import { formatPersianDate } from "../profileTableUtils";
 export function linkStatusLabel(status: string | undefined) {
   switch (status) {
     case "VALID":
-      return "معتبر در تاریخ جاری";
+      return "از انتساب هم‌زمان پست و شغل";
     case "NOT_LINKED":
-      return "پیوند رسمی ثبت نشده";
+      return "انتساب شغل با پست هم‌زمان نیست";
     case "JOB_NOT_ASSIGNED":
       return "شغل فعال تخصیص داده نشده";
     default:

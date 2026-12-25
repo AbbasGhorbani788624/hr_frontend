@@ -39,8 +39,8 @@ export function participationAssignmentCta(
   }
   if (tab === "INITIAL") {
     return assignment.participationRole === "EVALUATEE"
-      ? "ادامه: اهداف و خودارزیابی"
-      : "ادامه: اهداف و توافق";
+      ? "ادامه: توافق اهداف و خودارزیابی"
+      : "ادامه: اهداف و توافق سه‌طرفه";
   }
   if (tab === "DURING") {
     return "ادامه: حین دوره";

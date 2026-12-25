@@ -5,7 +5,6 @@ type StepId =
   | "competencies"
   | "organization"
   | "workforce"
-  | "positionJobLinks"
   | "performanceCompetency"
   | "employees";
 
@@ -53,7 +52,6 @@ export function useSetupProgress(companyId: string) {
         departmentsRes,
         positionsRes,
         jobsRes,
-        linksRes,
         employeesRes,
       ] = await Promise.all([
         api.get<PaginatedEmployees>(`${base}/competencies`, {
@@ -72,7 +70,6 @@ export function useSetupProgress(companyId: string) {
           data: unknown[];
           pagination?: { total: number };
         }>("/company/jobs", { params: { page: 1, limit: 1 } }),
-        api.get<ListEnvelope<unknown[]>>(`${base}/position-job-requirements`),
         api.get<PaginatedEmployees>(`${base}/employees`, {
           params: { page: 1, limit: 5 },
         }),
@@ -85,8 +82,6 @@ export function useSetupProgress(companyId: string) {
       const departmentTotal = departmentsRes.data.data.meta?.total ?? 0;
       const positionTotal = positionsRes.data.pagination?.total ?? 0;
       const jobTotal = jobsRes.data.pagination?.total ?? 0;
-      const linkList = linksRes.data.data;
-      const linkTotal = Array.isArray(linkList) ? linkList.length : 0;
 
       let hasActiveDepartmentProfile = false;
       if (departmentTotal > 0) {
@@ -150,23 +145,17 @@ export function useSetupProgress(companyId: string) {
         {
           id: "workforce",
           order: 3,
-          title: "پست‌ها و مشاغل",
-          description: "پست سازمانی و شغل نمونه برای انتساب کارمند.",
-          to: "/structure?step=positions",
+          title: "مشاغل و پست‌ها",
+          description: "ابتدا شغل، سپس پست متصل به واحد در گام‌های ساختار.",
+          to:
+            jobTotal > 0
+              ? "/structure?step=positions"
+              : "/structure?step=jobs",
           done: positionTotal > 0 && jobTotal > 0,
         },
         {
-          id: "positionJobLinks",
-          order: 4,
-          title: "ارتباط پست و شغل",
-          description: "برای جفت پست/شغل اصلی، ارتباط معتبر ثبت کنید.",
-          to: "/structure?step=links",
-          done: linkTotal > 0,
-          optional: true,
-        },
-        {
           id: "performanceCompetency",
-          order: 5,
+          order: 4,
           title: "عملکرد و شایستگی‌های واحد",
           description: "اهداف عملکرد و شایستگی‌های مدیر را برای یک واحد ثبت کنید.",
           to: "/expectations",
@@ -174,7 +163,7 @@ export function useSetupProgress(companyId: string) {
         },
         {
           id: "employees",
-          order: 6,
+          order: 5,
           title: "کارمند و واحد سازمانی",
           description: "کارمند با انتساب پست و واحد سازمانی (workDepartment).",
           to: "/people",

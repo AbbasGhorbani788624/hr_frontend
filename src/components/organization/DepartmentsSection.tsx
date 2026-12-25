@@ -30,6 +30,10 @@ import {
   departmentManagerStatusLabel,
   formatManagerPerson,
 } from "./orgStructureLabels";
+import {
+  DEPARTMENT_UNIT_ROLE_OPTIONS,
+  type DepartmentUnitRole,
+} from "./departmentUnitRole";
 
 const MANAGER_POSITION_QUICK_CREATE = "__quick_create_manager_position__";
 
@@ -48,6 +52,7 @@ type Department = {
   managerPositionId?: string | null;
   organizationalLevelId?: string | null;
   isSalesUnit?: boolean;
+  unitRole?: DepartmentUnitRole | null;
   resolvedManager?: {
     managerEmployee: { firstName: string | null; lastName: string | null } | null;
     ambiguous: boolean;
@@ -65,6 +70,12 @@ type DepartmentsResponse = {
 
 const fieldClass =
   "mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary placeholder:text-text-secondary";
+
+const filterSelectClass =
+  "h-10 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+
+type DepartmentStatusFilter = "" | "ACTIVE" | "INACTIVE";
+type SalesUnitFilter = "" | "yes" | "no";
 
 function collectDescendantIds(
   departments: Department[],
@@ -91,13 +102,23 @@ function collectDescendantIds(
   return blocked;
 }
 
-export function DepartmentsSection({ companyId }: { companyId: string }) {
+type DepartmentsSectionProps = {
+  companyId: string;
+  /** در گام واحدهای ساختار سازمانی: پست مدیر به واحد وصل نمی‌شود. */
+  assignManagerPosition?: boolean;
+};
+
+export function DepartmentsSection({
+  companyId,
+  assignManagerPosition = true,
+}: DepartmentsSectionProps) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const {
     draft: searchDraft,
     setDraft: setSearchDraft,
     query: search,
+    clear: clearSearch,
   } = useDebouncedSearch({
     onQueryChange: () => setPage(1),
   });
@@ -122,6 +143,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
   const [organizationalLevelId, setOrganizationalLevelId] = useState("");
   const [managerPositionId, setManagerPositionId] = useState("");
   const [isSalesUnit, setIsSalesUnit] = useState(false);
+  const [unitRole, setUnitRole] = useState<DepartmentUnitRole | "">("");
   const [quickPositionCreateOpen, setQuickPositionCreateOpen] = useState(false);
   const [linkPositionToDepartmentOnSave, setLinkPositionToDepartmentOnSave] =
     useState<string | null>(null);
@@ -129,8 +151,30 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
     { id: string; title: string; positionCode: string }[]
   >([]);
 
+  const [statusFilter, setStatusFilter] = useState<DepartmentStatusFilter>("");
+  const [salesFilter, setSalesFilter] = useState<SalesUnitFilter>("");
+  const [levelFilterId, setLevelFilterId] = useState("");
+  const [unitRoleFilter, setUnitRoleFilter] = useState<DepartmentUnitRole | "">(
+    "",
+  );
+  const [parentFilterId, setParentFilterId] = useState("");
+  const [rootOnlyFilter, setRootOnlyFilter] = useState(false);
+  const [parentFilterLabel, setParentFilterLabel] = useState(""); // reserved for parent picker label
+
   const listQuery = useQuery({
-    queryKey: ["company", companyId, "departments", page, search],
+    queryKey: [
+      "company",
+      companyId,
+      "departments",
+      page,
+      search,
+      statusFilter,
+      salesFilter,
+      levelFilterId,
+      unitRoleFilter,
+      parentFilterId,
+      rootOnlyFilter,
+    ],
     enabled: Boolean(companyId),
     queryFn: async () =>
       (
@@ -140,9 +184,17 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
             params: {
               page,
               pageSize: 20,
-              status: "ACTIVE",
               search: search || undefined,
-              includeResolvedManager: true,
+              includeResolvedManager: assignManagerPosition,
+              ...(statusFilter ? { status: statusFilter } : {}),
+              ...(salesFilter === "yes" ? { isSalesUnit: true } : {}),
+              ...(salesFilter === "no" ? { isSalesUnit: false } : {}),
+              ...(levelFilterId ? { organizationalLevelId: levelFilterId } : {}),
+              ...(unitRoleFilter ? { unitRole: unitRoleFilter } : {}),
+              ...(rootOnlyFilter ? { rootOnly: true } : {}),
+              ...(!rootOnlyFilter && parentFilterId
+                ? { parentId: parentFilterId }
+                : {}),
             },
           },
         )
@@ -156,7 +208,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
       (
         await api.get<{
           success: true;
-          data: { id: string; name: string }[];
+          data: { id: string; name: string; rank: number }[];
         }>(`/companies/${encodeURIComponent(companyId)}/department-organizational-levels`)
       ).data.data,
   });
@@ -176,7 +228,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
 
   const positionsQuery = useQuery({
     queryKey: managerPickQueryKey,
-    enabled: Boolean(companyId),
+    enabled: Boolean(companyId) && assignManagerPosition,
     queryFn: async () =>
       (
         await api.get<{
@@ -191,11 +243,11 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
   const isFormOpen = isCreateOpen || editingDept !== null;
 
   useEffect(() => {
-    if (!isFormOpen || !companyId) {
+    if (!assignManagerPosition || !isFormOpen || !companyId) {
       return;
     }
     void queryClient.invalidateQueries({ queryKey: managerPickQueryKey });
-  }, [isFormOpen, companyId, queryClient]);
+  }, [assignManagerPosition, isFormOpen, companyId, queryClient]);
 
   const invalidateDepartments = async () => {
     await queryClient.invalidateQueries({
@@ -217,6 +269,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
     setOrganizationalLevelId("");
     setManagerPositionId("");
     setIsSalesUnit(false);
+    setUnitRole("");
     setLinkPositionToDepartmentOnSave(null);
     setExtraPositions([]);
     setFormError("");
@@ -242,6 +295,7 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
     setOrganizationalLevelId(dept.organizationalLevel?.id ?? "");
     setManagerPositionId(dept.managerPosition?.id ?? dept.managerPositionId ?? "");
     setIsSalesUnit(Boolean(dept.isSalesUnit));
+    setUnitRole(dept.unitRole ?? "");
   };
 
   const createMutation = useMutation({
@@ -258,12 +312,16 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
         supplementaryDescription: supplementaryDescription.trim() || null,
         parentId: parentId || null,
         organizationalLevelId: organizationalLevelId || null,
-        managerPositionId: managerPositionId || null,
+        managerPositionId: assignManagerPosition
+          ? managerPositionId || null
+          : null,
         status: "ACTIVE",
         isSalesUnit,
+        unitRole: unitRole || null,
       });
       const newDepartmentId = res.data.data.id;
       if (
+        assignManagerPosition &&
         linkPositionToDepartmentOnSave &&
         managerPositionId === linkPositionToDepartmentOnSave &&
         newDepartmentId
@@ -303,9 +361,13 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
           parentId: parentId || null,
           organizationalLevelId: organizationalLevelId || null,
           isSalesUnit,
+          unitRole: unitRole || null,
         },
       );
-      if (managerPositionId !== (editingDept.managerPosition?.id ?? "")) {
+      if (
+        assignManagerPosition &&
+        managerPositionId !== (editingDept.managerPosition?.id ?? "")
+      ) {
         if (
           managerPositionId &&
           !window.confirm("پست مدیر واحد تغییر می‌کند. ادامه می‌دهید؟")
@@ -392,6 +454,27 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
 
   const meta = listQuery.data?.data.meta;
 
+  const hasListFilters =
+    Boolean(search.trim()) ||
+    Boolean(statusFilter) ||
+    Boolean(salesFilter) ||
+    Boolean(levelFilterId) ||
+    Boolean(unitRoleFilter) ||
+    Boolean(parentFilterId) ||
+    rootOnlyFilter;
+
+  const clearListFilters = () => {
+    clearSearch();
+    setStatusFilter("");
+    setSalesFilter("");
+    setLevelFilterId("");
+    setUnitRoleFilter("");
+    setParentFilterId("");
+    setParentFilterLabel("");
+    setRootOnlyFilter(false);
+    setPage(1);
+  };
+
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
   const closeFormModal = () => {
@@ -473,21 +556,149 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
   return (
     <div className="space-y-4">
       <OrganizationalLevelsPanel companyId={companyId} />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <DebouncedSearchField
-          value={searchDraft}
-          onChange={setSearchDraft}
-          placeholder="جستجو نام یا کد واحد…"
-          aria-label="جستجو در واحدهای سازمانی"
-        />
-        <Button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-end rounded-xl bg-primary px-4 text-sm font-semibold text-white sm:self-auto"
-        >
-          <Plus className="size-4 shrink-0" aria-hidden="true" />
-          <span>واحد جدید</span>
-        </Button>
+      <div className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <DebouncedSearchField
+            value={searchDraft}
+            onChange={setSearchDraft}
+            placeholder="جستجو نام یا کد واحد…"
+            aria-label="جستجو در واحدهای سازمانی"
+            wrapperClassName="min-w-0 flex-1 sm:max-w-md"
+          />
+          <Button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-end rounded-xl bg-primary px-4 text-sm font-semibold text-white sm:self-auto"
+          >
+            <Plus className="size-4 shrink-0" aria-hidden="true" />
+            <span>واحد جدید</span>
+          </Button>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <label className="block text-xs font-semibold text-text-secondary">
+            وضعیت
+            <Select
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value as DepartmentStatusFilter);
+                setPage(1);
+              }}
+              className={`${filterSelectClass} mt-1`}
+              aria-label="فیلتر وضعیت واحد"
+            >
+              <option value="">همه</option>
+              <option value="ACTIVE">فعال</option>
+              <option value="INACTIVE">غیرفعال</option>
+            </Select>
+          </label>
+          <label className="block text-xs font-semibold text-text-secondary">
+            واحد فروش
+            <Select
+              value={salesFilter}
+              onChange={(event) => {
+                setSalesFilter(event.target.value as SalesUnitFilter);
+                setPage(1);
+              }}
+              className={`${filterSelectClass} mt-1`}
+              aria-label="فیلتر واحد فروش"
+            >
+              <option value="">همه</option>
+              <option value="yes">فقط واحد فروش</option>
+              <option value="no">بدون واحد فروش</option>
+            </Select>
+          </label>
+          <label className="block text-xs font-semibold text-text-secondary">
+            رده سازمانی
+            <Select
+              value={levelFilterId}
+              onChange={(event) => {
+                setLevelFilterId(event.target.value);
+                setPage(1);
+              }}
+              className={`${filterSelectClass} mt-1`}
+              aria-label="فیلتر رده سازمانی"
+            >
+              <option value="">همه</option>
+              {levels.map((level) => (
+                <option key={level.id} value={level.id}>
+                  {level.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="block text-xs font-semibold text-text-secondary">
+            نوع واحد
+            <Select
+              value={unitRoleFilter}
+              onChange={(event) => {
+                setUnitRoleFilter(
+                  event.target.value as DepartmentUnitRole | "",
+                );
+                setPage(1);
+              }}
+              className={`${filterSelectClass} mt-1`}
+              aria-label="فیلتر نوع واحد"
+            >
+              <option value="">همه</option>
+              {DEPARTMENT_UNIT_ROLE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="block text-xs font-semibold text-text-secondary sm:col-span-2 lg:col-span-1">
+            والد (زیرمجموعه)
+            <div className="mt-1">
+              <SearchableDepartmentParentSelect
+                companyId={companyId}
+                value={parentFilterId}
+                onChange={(id) => {
+                  setParentFilterId(id);
+                  setRootOnlyFilter(false);
+                  setPage(1);
+                }}
+                selectedLabel={parentFilterLabel || undefined}
+                disabled={rootOnlyFilter}
+                className={filterSelectClass}
+              />
+            </div>
+          </label>
+          <label className="flex cursor-pointer items-end gap-2 pb-2 text-sm text-text-primary">
+            <input
+              type="checkbox"
+              checked={rootOnlyFilter}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setRootOnlyFilter(checked);
+                if (checked) {
+                  setParentFilterId("");
+                  setParentFilterLabel("");
+                }
+                setPage(1);
+              }}
+              className="size-4 rounded border-border"
+            />
+            فقط واحدهای ریشه
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+          {meta ? (
+            <span>
+              {toFarsiNumber(String(items.length))} از{" "}
+              {toFarsiNumber(String(meta.total))} واحد
+            </span>
+          ) : null}
+          {hasListFilters ? (
+            <Button
+              type="button"
+              onClick={clearListFilters}
+              className="h-8 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-text-secondary hover:bg-surface"
+            >
+              پاک کردن فیلترها
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {listQuery.isLoading ? (
@@ -502,12 +713,25 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
           <p className="text-sm font-semibold text-text-primary">
-            {search ? "واحدی با این جستجو پیدا نشد" : "هنوز واحدی ندارید"}
+            {hasListFilters
+              ? "واحدی با این جستجو و فیلترها پیدا نشد"
+              : "هنوز واحدی ندارید"}
           </p>
           <p className="mt-2 text-xs leading-5 text-text-secondary">
-            پس از ایجاد واحد، می‌توانید اهداف عملکرد و شایستگی‌های آن را در صفحه مدیریت عملکرد و شایستگی مدیریت کنید.
+            {hasListFilters
+              ? "عبارت جستجو را تغییر دهید یا فیلترها را پاک کنید."
+              : "پس از ایجاد واحد، می‌توانید اهداف عملکرد و شایستگی‌های آن را در صفحه مدیریت عملکرد و شایستگی مدیریت کنید."}
           </p>
-          {!search ? (
+          {hasListFilters ? (
+            <Button
+              type="button"
+              onClick={clearListFilters}
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-semibold text-text-primary"
+            >
+              پاک کردن فیلترها
+            </Button>
+          ) : null}
+          {!hasListFilters ? (
             <Button
               type="button"
               onClick={openCreate}
@@ -522,12 +746,17 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
           <table className={dataTableClassName}>
             <thead className="border-b border-border bg-background text-xs text-text-secondary">
               <tr>
+                <th className={dataTableHeadCellClassName}>کد</th>
                 <th className={dataTableHeadCellClassName}>نام واحد</th>
                 <th className={dataTableHeadCellClassName}>فروش</th>
                 <th className={dataTableHeadCellClassName}>رده</th>
                 <th className={dataTableHeadCellClassName}>والد</th>
-                <th className={dataTableHeadCellClassName}>پست مدیر</th>
-                <th className={dataTableHeadCellClassName}>مدیر فعلی</th>
+                {assignManagerPosition ? (
+                  <>
+                    <th className={dataTableHeadCellClassName}>پست مدیر</th>
+                    <th className={dataTableHeadCellClassName}>مدیر فعلی</th>
+                  </>
+                ) : null}
                 <th className={dataTableHeadCellClassName}>وضعیت</th>
                 <th className={dataTableHeadCellClassName}>عملیات</th>
               </tr>
@@ -535,6 +764,15 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
             <tbody>
               {items.map((dept) => (
                 <tr key={dept.id} className="border-b border-border last:border-0">
+                  <td className={dataTableBodyCellClassName}>
+                    <span
+                      dir="ltr"
+                      className="block truncate font-mono text-xs text-text-secondary"
+                      title={dept.code ?? ""}
+                    >
+                      {dept.code ?? "—"}
+                    </span>
+                  </td>
                   <td
                     className={`${dataTableBodyCellClassName} font-medium text-text-primary`}
                   >
@@ -557,14 +795,18 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
                   <td className={`${dataTableBodyCellClassName} text-text-secondary`}>
                     {dept.parent?.name ?? "ریشه"}
                   </td>
-                  <td className={`${dataTableBodyCellClassName} text-xs`}>
-                    {dept.managerPosition?.title ?? (
-                      <span className="text-warning">تعیین نشده</span>
-                    )}
-                  </td>
-                  <td className={`${dataTableBodyCellClassName} text-xs`}>
-                    {managerCell(dept)}
-                  </td>
+                  {assignManagerPosition ? (
+                    <>
+                      <td className={`${dataTableBodyCellClassName} text-xs`}>
+                        {dept.managerPosition?.title ?? (
+                          <span className="text-warning">تعیین نشده</span>
+                        )}
+                      </td>
+                      <td className={`${dataTableBodyCellClassName} text-xs`}>
+                        {managerCell(dept)}
+                      </td>
+                    </>
+                  ) : null}
                   <td className={dataTableBodyCellClassName}>
                     {dept.status === "ACTIVE" ? "فعال" : "غیرفعال"}
                   </td>
@@ -662,27 +904,55 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
               className={fieldClass}
             />
           </label>
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-3 text-sm">
-            <input
-              type="checkbox"
-              checked={isSalesUnit}
-              onChange={(event) => setIsSalesUnit(event.target.checked)}
-              className="mt-1 size-4 rounded border-border"
-            />
-            <span>
-              <span className="font-semibold text-text-primary">واحد فروش سازمان</span>
-              <span className="mt-1 block text-xs leading-5 text-text-secondary">
-          
+          <fieldset className="space-y-2 rounded-xl border border-border bg-background p-3">
+            <legend className="px-1 text-sm font-medium text-text-primary">
+              نوع واحد
+            </legend>
+            <p className="text-xs leading-5 text-text-secondary">
+              همه گزینه‌ها اختیاری‌اند. از میان «واحد عملیاتی»، «واحد پشتیبانی» و
+              «مرکز درآمد» فقط یکی را می‌توانید انتخاب کنید.
+            </p>
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={isSalesUnit}
+                onChange={(event) => setIsSalesUnit(event.target.checked)}
+                className="mt-0.5 size-4 rounded border-border"
+              />
+              <span>
+                <span className="font-medium text-text-primary">نماینده مشتری</span>
                 {salesUnitDepartmentId &&
                 salesUnitDepartmentId !== editingDept?.id &&
                 isSalesUnit ? (
-                  <span className="mt-1 block text-warning">
+                  <span className="mt-1 block text-xs leading-5 text-warning">
                     با ذخیره، واحد فروش قبلی از این نقش خارج می‌شود.
                   </span>
                 ) : null}
               </span>
-            </span>
-          </label>
+            </label>
+            {DEPARTMENT_UNIT_ROLE_OPTIONS.map((option) => (
+              <label
+                key={option.value}
+                className="flex cursor-pointer items-start gap-3 text-sm"
+              >
+                <input
+                  type="checkbox"
+                  checked={unitRole === option.value}
+                  onChange={(event) => {
+                    if (event.target.checked) {
+                      setUnitRole(option.value);
+                      return;
+                    }
+                    if (unitRole === option.value) {
+                      setUnitRole("");
+                    }
+                  }}
+                  className="mt-0.5 size-4 rounded border-border"
+                />
+                <span className="font-medium text-text-primary">{option.label}</span>
+              </label>
+            ))}
+          </fieldset>
           <label className="block text-sm font-medium text-text-primary">
             رده سازمانی
             <Select
@@ -698,43 +968,53 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
               ))}
             </Select>
           </label>
-          <label className="block text-sm font-medium text-text-primary">
-            پست مدیر واحد
-            <Select
-              value={managerPositionId}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (value === MANAGER_POSITION_QUICK_CREATE) {
-                  setQuickPositionCreateOpen(true);
-                  return;
-                }
-                setManagerPositionId(value);
-                setLinkPositionToDepartmentOnSave(null);
-              }}
-              className={fieldClass}
-              disabled={positionsQuery.isLoading && positions.length === 0}
-            >
-              <option value="">
-                {positionsQuery.isLoading && positions.length === 0
-                  ? "در حال بارگذاری پست‌ها…"
-                  : "بدون پست مدیر"}
-              </option>
-              <option value={MANAGER_POSITION_QUICK_CREATE}>
-                + ایجاد پست جدید…
-              </option>
-              {positions.map((pos) => (
-                <option key={pos.id} value={pos.id}>
-                  {pos.title}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <p className="text-xs text-text-secondary">
-            برای همین واحد از «+ ایجاد پست جدید…» استفاده کنید؛ پس از ذخیره، پست
-            خودکار در فهرست انتخاب می‌شود. پست‌هایی که از صفحهٔ پست‌ها ساخته
-            می‌شوند پس از باز کردن این فرم در فهرست ظاهر می‌شوند (حداکثر ۱۰۰ پست
-            فعال). مدیر فعلی واحد از کارمند اشغال‌کنندهٔ پست مدیر محاسبه می‌شود.
-          </p>
+          {assignManagerPosition ? (
+            <>
+              <label className="block text-sm font-medium text-text-primary">
+                پست مدیر واحد
+                <Select
+                  value={managerPositionId}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (value === MANAGER_POSITION_QUICK_CREATE) {
+                      setQuickPositionCreateOpen(true);
+                      return;
+                    }
+                    setManagerPositionId(value);
+                    setLinkPositionToDepartmentOnSave(null);
+                  }}
+                  className={fieldClass}
+                  disabled={positionsQuery.isLoading && positions.length === 0}
+                >
+                  <option value="">
+                    {positionsQuery.isLoading && positions.length === 0
+                      ? "در حال بارگذاری پست‌ها…"
+                      : "بدون پست مدیر"}
+                  </option>
+                  <option value={MANAGER_POSITION_QUICK_CREATE}>
+                    + ایجاد پست جدید…
+                  </option>
+                  {positions.map((pos) => (
+                    <option key={pos.id} value={pos.id}>
+                      {pos.title}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <p className="text-xs text-text-secondary">
+                برای همین واحد از «+ ایجاد پست جدید…» استفاده کنید؛ پس از ذخیره،
+                پست خودکار در فهرست انتخاب می‌شود. پست‌هایی که از صفحهٔ پست‌ها
+                ساخته می‌شوند پس از باز کردن این فرم در فهرست ظاهر می‌شوند (حداکثر
+                ۱۰۰ پست فعال). مدیر فعلی واحد از کارمند اشغال‌کنندهٔ پست مدیر
+                محاسبه می‌شود.
+              </p>
+            </>
+          ) : (
+            <p className="rounded-xl border border-border bg-background px-3 py-2 text-xs leading-5 text-text-secondary">
+              در این گام فقط خود واحد تعریف می‌شود. اتصال پست به واحد را در گام
+              «پست‌ها» انجام دهید.
+            </p>
+          )}
           <label className="block text-sm font-medium text-text-primary">
             شرح واحد
             <Textarea
@@ -788,13 +1068,15 @@ export function DepartmentsSection({ companyId }: { companyId: string }) {
         </div>
       </Modal>
 
-      <QuickCreateManagerPositionModal
-        isOpen={quickPositionCreateOpen}
-        structuralDepartmentId={editingDept?.id ?? null}
-        unitNotCreatedYet={isCreateOpen && !editingDept}
-        onClose={() => setQuickPositionCreateOpen(false)}
-        onCreated={(position) => void handleQuickPositionCreated(position)}
-      />
+      {assignManagerPosition ? (
+        <QuickCreateManagerPositionModal
+          isOpen={quickPositionCreateOpen}
+          structuralDepartmentId={editingDept?.id ?? null}
+          unitNotCreatedYet={isCreateOpen && !editingDept}
+          onClose={() => setQuickPositionCreateOpen(false)}
+          onCreated={(position) => void handleQuickPositionCreated(position)}
+        />
+      ) : null}
 
       <Modal
         isOpen={deactivateTarget !== null}

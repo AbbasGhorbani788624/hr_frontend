@@ -201,6 +201,9 @@ export function EvaluationEmployeeSearchPicker({
     resolveEmployeePersonName(value, displayName ?? "", []).trim() ||
     placeholder;
 
+  const triggerClassName =
+    "flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-right outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:opacity-50";
+
   const panel = open
     ? createPortal(
         <div
@@ -305,8 +308,7 @@ export function EvaluationEmployeeSearchPicker({
           setOpen(true);
         }}
         className={
-          className ??
-          "flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-right outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:opacity-50"
+          className ? `${triggerClassName} ${className}` : triggerClassName
         }
         aria-expanded={open}
         aria-haspopup="listbox"

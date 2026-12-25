@@ -4,7 +4,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { LoaderCircle, Save } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useAuth } from "../../auth/auth-context";
 import { api, getApiErrorMessage } from "../../lib/api";
 import {
   personBasicProfileQueryKey,
@@ -12,16 +11,16 @@ import {
 } from "./personProfileQuery";
 import { Button } from "../ui/Button";
 import { PersianDatePicker } from "../ui/PersianDatePicker";
-import { AssignedProfileContentPanel } from "./AssignedProfileContentPanel";
-import { PersonPerformanceGoalsPanel } from "./PersonPerformanceGoalsPanel";
 import { PersonExperienceSection } from "./PersonExperienceSection";
 import { PersonEducationSection } from "./PersonEducationSection";
 import { PersonTrainingSection } from "./PersonTrainingSection";
+import { PersonResumeUpload } from "./PersonResumeUpload";
 import { formatPersianDate } from "../../utils/persianDate";
 import { toFarsiNumber, toWesternDigits } from "../../utils/TofarsiNumber";
 
 type PersonBasicProfile = {
   id: string;
+  email: string | null;
   firstName: string;
   lastName: string;
   fatherName: string | null;
@@ -29,7 +28,7 @@ type PersonBasicProfile = {
   birthDate: string | null;
   phone: string | null;
   description: string | null;
-  resume: string | null;
+  resumeFile: { url: string; key?: string } | null;
   employeeCode: string | null;
   employmentType: string | null;
   employmentStatus: string;
@@ -46,8 +45,8 @@ type PersonBasicValues = {
   nationalCode: string;
   birthDate: string;
   phone: string;
+  email: string;
   description: string;
-  resume: string;
 };
 
 type PersonBasicResponse = {
@@ -63,8 +62,8 @@ const emptyValues: PersonBasicValues = {
   nationalCode: "",
   birthDate: "",
   phone: "",
+  email: "",
   description: "",
-  resume: "",
 };
 
 function toValues(profile: PersonBasicProfile): PersonBasicValues {
@@ -75,8 +74,8 @@ function toValues(profile: PersonBasicProfile): PersonBasicValues {
     nationalCode: profile.nationalCode ?? "",
     birthDate: profile.birthDate ?? "",
     phone: profile.phone ?? "",
+    email: profile.email ?? "",
     description: profile.description ?? "",
-    resume: profile.resume ?? "",
   };
 }
 
@@ -90,8 +89,8 @@ function toPayload(values: PersonBasicValues) {
     nationalCode: nullableText(values.nationalCode),
     birthDate: values.birthDate || null,
     phone: nullableText(values.phone),
+    email: values.email.trim(),
     description: nullableText(values.description),
-    resume: nullableText(values.resume),
   };
 }
 
@@ -131,11 +130,7 @@ function formatEmploymentStatus(value: string) {
   return labels[value] ?? value;
 }
 
-function PersonBasicProfileForm({
-  showEmploymentInfo,
-}: {
-  showEmploymentInfo: boolean;
-}) {
+export function PersonalProfileSection() {
   const queryClient = useQueryClient();
   const profileQuery = useQuery(personBasicProfileQueryOptions());
   const profile = profileQuery.data?.data ?? null;
@@ -203,15 +198,15 @@ function PersonBasicProfileForm({
   }
 
   return (
-    <div id="person-basic-panel" role="tabpanel" className="space-y-5">
+    <section className="space-y-5" dir="rtl">
       <form
         className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6"
         onSubmit={(event) => void handleSubmit(event)}
       >
         <div className="mb-5">
-          <h2 className="text-lg font-bold text-text-primary">پروفایل شخصی</h2>
+          <h2 className="text-lg font-bold text-text-primary">اطلاعات پایه</h2>
           <p className="mt-1 text-sm leading-6 text-text-secondary">
-            اطلاعات از پروفایل پرسنلی دریافت و از همین بخش ویرایش می‌شود.
+            نام، تماس و توضیحات شخصی را ویرایش کنید.
           </p>
         </div>
 
@@ -272,6 +267,18 @@ function PersonBasicProfileForm({
             />
           </label>
           <label className="text-sm font-medium text-text-primary">
+            ایمیل ورود
+            <Input
+              type="email"
+              required
+              maxLength={255}
+              autoComplete="email"
+              className={fieldClassName}
+              value={values.email}
+              onChange={(event) => updateValue("email", event.target.value)}
+            />
+          </label>
+          <label className="text-sm font-medium text-text-primary">
             شماره تماس
             <Input
               type="tel"
@@ -300,23 +307,13 @@ function PersonBasicProfileForm({
               }
             />
           </label>
-          <label className="text-sm font-medium text-text-primary sm:col-span-2">
-            رزومه (متن)
-            <Textarea
-              maxLength={10000}
-              rows={4}
-              className={fieldClassName}
-              value={values.resume}
-              onChange={(event) => updateValue("resume", event.target.value)}
-            />
-          </label>
         </div>
 
-        {saveError && (
+        {saveError ? (
           <p className="mt-4 text-sm leading-6 text-danger" role="alert">
             {saveError}
           </p>
-        )}
+        ) : null}
 
         <div className="mt-5 flex justify-end">
           <Button
@@ -337,139 +334,49 @@ function PersonBasicProfileForm({
         </div>
       </form>
 
-      {showEmploymentInfo && (
-        <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-          <h2 className="mb-4 text-lg font-bold text-text-primary">
-            اطلاعات استخدامی
-          </h2>
-          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <ReadOnlyValue
-              label="کد پرسنلی"
-              value={profile.employeeCode ?? ""}
-            />
-            <ReadOnlyValue
-              label="وضعیت همکاری"
-              value={formatEmploymentStatus(profile.employmentStatus)}
-            />
-            <ReadOnlyValue
-              label="نوع استخدام"
-              value={formatEmploymentType(profile.employmentType)}
-            />
-            <ReadOnlyValue
-              label="تاریخ استخدام"
-              value={formatPersianDate(profile.hireDate)}
-            />
-            <ReadOnlyValue
-              label="تاریخ خاتمه همکاری"
-              value={formatPersianDate(profile.terminationDate)}
-            />
-            <ReadOnlyValue
-              label="شروع قرارداد"
-              value={formatPersianDate(profile.contractStartDate)}
-            />
-            <ReadOnlyValue
-              label="پایان قرارداد"
-              value={formatPersianDate(profile.contractEndDate)}
-            />
-          </dl>
-        </section>
-      )}
-    </div>
-  );
-}
+      <PersonResumeUpload resumeFile={profile.resumeFile} />
 
-export function PersonalProfileSection({
-  activeTab,
-  onTabChange,
-}: {
-  activeTab: "basic" | "performance" | "competencies";
-  onTabChange: (tab: "basic" | "performance" | "competencies") => void;
-}) {
-  const { hasAnyRole } = useAuth();
-  const showEmploymentInfo = !hasAnyRole(["COMPANY_ADMIN"]);
-
-  return (
-    <section className="space-y-5">
-      <header className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-        <p className="text-sm font-semibold text-primary">پروفایل شخص</p>
-        <h2 className="mt-1 text-lg font-bold text-text-primary">
-          اطلاعات شخصی کارمند
+      <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+        <h2 className="mb-4 text-lg font-bold text-text-primary">
+          اطلاعات استخدامی (فقط مشاهده)
         </h2>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">
-          اطلاعات شخصی مجاز و سوابق فردی در این بخش نمایش داده می‌شوند. اهداف و
-          شایستگی‌های رسمی فقط‌خواندنی هستند و توسط مدیر سازمان مدیریت می‌شوند.
-        </p>
-      </header>
-      <div
-        className="flex flex-wrap gap-2 rounded-2xl border border-border bg-surface p-2"
-        role="tablist"
-        aria-label="بخش‌های پروفایل شخصی"
-      >
-        <Button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "basic"}
-          aria-controls="person-basic-panel"
-          onClick={() => onTabChange("basic")}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "basic"
-              ? "bg-primary text-white"
-              : "text-text-secondary hover:bg-primary-light/60"
-          }`}
-        >
-          اطلاعات پایه
-        </Button>
-        <Button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "performance"}
-          aria-controls="person-performance-panel"
-          onClick={() => onTabChange("performance")}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "performance"
-              ? "bg-primary text-white"
-              : "text-text-secondary hover:bg-primary-light/60"
-          }`}
-        >
-          عملکرد
-        </Button>
-        <Button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "competencies"}
-          aria-controls="person-competencies-panel"
-          onClick={() => onTabChange("competencies")}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "competencies"
-              ? "bg-primary text-white"
-              : "text-text-secondary hover:bg-primary-light/60"
-          }`}
-        >
-          شایستگی
-        </Button>
-      </div>
+        <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ReadOnlyValue
+            label="کد پرسنلی"
+            value={profile.employeeCode ?? ""}
+          />
+          <ReadOnlyValue
+            label="وضعیت همکاری"
+            value={formatEmploymentStatus(profile.employmentStatus)}
+          />
+          <ReadOnlyValue
+            label="نوع استخدام"
+            value={formatEmploymentType(profile.employmentType)}
+          />
+          <ReadOnlyValue
+            label="تاریخ استخدام"
+            value={formatPersianDate(profile.hireDate)}
+          />
+          <ReadOnlyValue
+            label="تاریخ خاتمه همکاری"
+            value={formatPersianDate(profile.terminationDate)}
+          />
+          <ReadOnlyValue
+            label="شروع قرارداد"
+            value={formatPersianDate(profile.contractStartDate)}
+          />
+          <ReadOnlyValue
+            label="پایان قرارداد"
+            value={formatPersianDate(profile.contractEndDate)}
+          />
+        </dl>
+      </section>
 
-      {activeTab === "basic" ? (
-        <div id="person-basic-panel" role="tabpanel">
-          <PersonBasicProfileForm showEmploymentInfo={showEmploymentInfo} />
-          <div className="mt-5 space-y-5">
-            <PersonExperienceSection />
-            <PersonEducationSection />
-            <PersonTrainingSection />
-          </div>
-        </div>
-      ) : null}
-      {activeTab === "performance" ? (
-        <div id="person-performance-panel" role="tabpanel" className="space-y-4">
-          <PersonPerformanceGoalsPanel />
-          <AssignedProfileContentPanel kind="performance" scope="EMPLOYEE" />
-        </div>
-      ) : null}
-      {activeTab === "competencies" ? (
-        <div id="person-competencies-panel" role="tabpanel" className="space-y-5">
-          <AssignedProfileContentPanel kind="competencies" scope="EMPLOYEE" />
-        </div>
-      ) : null}
+      <div className="space-y-5">
+        <PersonExperienceSection />
+        <PersonEducationSection />
+        <PersonTrainingSection />
+      </div>
     </section>
   );
 }

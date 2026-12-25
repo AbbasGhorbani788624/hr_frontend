@@ -8,6 +8,7 @@ import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { PersianNumberInput } from "../ui/PersianNumberInput";
 import { Modal } from "../ui/Modal";
+import { goalDefinitionCode } from "./goalFormValidation";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import {
   goalSourceLabel,
@@ -32,6 +33,8 @@ type GoalDetailDrawerProps = {
   onUpdated: () => void;
   /** اهداف ساختاریافته (KPI / نوع اندازه‌گیری) فقط از فرم کامل ویرایش می‌شوند */
   onEdit?: (goalId: string) => void;
+  /** انتظارات سازمانی: فقط عنوان، کد، توضیح — بدون وضعیت در UI */
+  expectationsSimple?: boolean;
 };
 
 function optionLabel(
@@ -49,6 +52,7 @@ export function GoalDetailDrawer({
   onClose,
   onUpdated,
   onEdit,
+  expectationsSimple = false,
 }: GoalDetailDrawerProps) {
   const queryClient = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -86,6 +90,16 @@ export function GoalDetailDrawer({
     mutationFn: async () => {
       const current = goalQuery.data;
       if (!goalId || !current) return;
+      if (expectationsSimple && !current.measurementType) {
+        await api.patch(
+          `/companies/${encodeURIComponent(companyId)}/goal-definitions/${encodeURIComponent(goalId)}`,
+          {
+            title: form.title,
+            description: form.description ?? null,
+          },
+        );
+        return;
+      }
       const isQualitative = current.measurementType === "QUALITATIVE";
       const body: Record<string, unknown> = {
         title: form.title,
@@ -153,10 +167,13 @@ export function GoalDetailDrawer({
   const definition = goalQuery.data;
   const editable = Boolean(canEdit && definition);
   const showApprove =
-    editable && ["DRAFT", "PENDING_APPROVAL"].includes(definition!.status);
-  const isStructuredGoal = Boolean(
-    definition?.measurementType || definition?.kpi?.trim(),
-  );
+    !expectationsSimple &&
+    editable &&
+    definition &&
+    ["DRAFT", "PENDING_APPROVAL"].includes(definition.status);
+  const isStructuredGoal = expectationsSimple
+    ? Boolean(definition?.measurementType)
+    : Boolean(definition?.measurementType || definition?.kpi?.trim());
   const isQualitativeGoal = definition?.measurementType === "QUALITATIVE";
   const measurementTypeLabel = optionLabel(
     measurementTypeOptions,
@@ -171,6 +188,7 @@ export function GoalDetailDrawer({
       onClose={onClose}
       title="جزئیات هدف عملکردی"
       size="lg"
+      closeDisabled={patchMutation.isPending || deleteMutation.isPending}
     >
       {goalQuery.isLoading ? (
         <LoaderCircle className="mx-auto size-6 animate-spin text-primary" />
@@ -178,14 +196,24 @@ export function GoalDetailDrawer({
         <p className="text-sm text-text-secondary">هدف پیدا نشد.</p>
       ) : (
         <div className="space-y-4 text-sm">
-          <dl className="grid gap-2 sm:grid-cols-2">
-            <Field label="وضعیت">
-              {goalStatusLabel[definition.status] ?? definition.status}
-            </Field>
-            <Field label="منبع">
-              {goalSourceLabel[definition.source] ?? definition.source}
-            </Field>
-          </dl>
+          {!expectationsSimple ? (
+            <dl className="grid gap-2 sm:grid-cols-2">
+              <Field label="وضعیت">
+                {goalStatusLabel[definition.status] ?? definition.status}
+              </Field>
+              <Field label="منبع">
+                {goalSourceLabel[definition.source] ?? definition.source}
+              </Field>
+            </dl>
+          ) : null}
+
+          {expectationsSimple && !isStructuredGoal ? (
+            <dl className="grid gap-2">
+              <Field label="عنوان">{definition.title}</Field>
+              <Field label="کد">{goalDefinitionCode(definition) || "—"}</Field>
+              <Field label="توضیحات">{definition.description ?? "—"}</Field>
+            </dl>
+          ) : null}
 
           {isStructuredGoal ? (
             <>
@@ -203,7 +231,7 @@ export function GoalDetailDrawer({
                 </p>
               ) : null}
             </>
-          ) : editable ? (
+          ) : !expectationsSimple && editable ? (
             <div className="grid gap-3">
               <label className="block space-y-1">
                 <span className="text-text-secondary">عنوان</span>
@@ -274,9 +302,9 @@ export function GoalDetailDrawer({
                 </label>
               </div>
             </div>
-          ) : (
+          ) : !expectationsSimple ? (
             <LegacyGoalDetails definition={definition} />
-          )}
+          ) : null}
 
           {definition.qualitativeCriteria?.length ? (
             <section className="rounded-xl border border-border p-3">
@@ -315,6 +343,14 @@ export function GoalDetailDrawer({
             {editable ? (
               <>
                 {isStructuredGoal && onEdit && goalId ? (
+                  <Button
+                    type="button"
+                    onClick={() => onEdit(goalId)}
+                    className={rowActionButtonPrimaryClassName}
+                  >
+                    ویرایش هدف
+                  </Button>
+                ) : expectationsSimple && onEdit && goalId && !isStructuredGoal ? (
                   <Button
                     type="button"
                     onClick={() => onEdit(goalId)}

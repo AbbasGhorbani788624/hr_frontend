@@ -5,12 +5,13 @@ import {
 } from "./api";
 import { findDepartmentManager } from "./departmentManagerUtils";
 import { getDepartmentSubtreeIds } from "./orgDepartmentTree";
+import type { TopDownDepartmentScope } from "./topDownDepartmentScope";
 
 export async function loadEmployeesInTopDownScope(
   companyId: string,
-  departmentIds: string[],
+  departmentScopes: TopDownDepartmentScope[],
+  departments: EvaluationDepartment[],
   employeeIds: string[],
-  includeDescendants: boolean,
 ): Promise<Map<string, EvaluationEmployee>> {
   const map = new Map<string, EvaluationEmployee>();
 
@@ -22,8 +23,17 @@ export async function loadEmployeesInTopDownScope(
     }
   };
 
-  if (departmentIds.length > 0) {
-    const scope = includeDescendants ? departmentIds : departmentIds;
+  if (departmentScopes.length > 0) {
+    const departmentIdSet = new Set<string>();
+    for (const scope of departmentScopes) {
+      const expanded = scope.includeDescendants
+        ? getDepartmentSubtreeIds(departments, scope.departmentId)
+        : [scope.departmentId];
+      for (const id of expanded) {
+        departmentIdSet.add(id);
+      }
+    }
+    const scope = [...departmentIdSet];
     let page = 1;
     let totalPages = 1;
     while (page <= totalPages) {

@@ -119,7 +119,7 @@ export function buildMyPlacementFlow(data: OrgPlacementData): {
     data: {
       kind: "job",
       title: jobTitle,
-      subtitle: linkStatusLabel(link?.linkStatus) ?? "ارتباط رسمی پست–شغل",
+      subtitle: linkStatusLabel(link?.linkStatus) ?? "شغل از انتساب کارمند",
       badge: "شغل مرتبط",
     },
   });

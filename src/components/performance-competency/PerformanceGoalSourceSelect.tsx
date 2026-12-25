@@ -1,9 +1,7 @@
 import { Link } from "react-router";
 import { Button } from "../ui/Button";
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import type { OrgScope } from "./types";
-import { goalCreationMode } from "./expectationsPageCopy";
-import { structureLinkHint } from "./expectationsPageCopy";
 import {
   performanceGoalExpectationSources,
   performanceGoalSourceDefinition,
@@ -42,8 +40,7 @@ export function PerformanceGoalSourceSelect({
         سطحی که این اهداف به آن تعلق دارد
       </p>
       <p className="text-xs leading-5 text-text-secondary">
-        شرکت و واحد را می‌توانید دستی تعریف کنید؛ برای پست و شغل از مسیر هوش
-        مصنوعی استفاده کنید.
+        برای همه سطوح، هر هدف را دستی با عنوان و شرح ثبت می‌کنید.
       </p>
 
       <div
@@ -53,7 +50,6 @@ export function PerformanceGoalSourceSelect({
       >
         {performanceGoalExpectationSources.map((source) => {
           const selected = scope === source.value;
-          const isAi = goalCreationMode(source.value) === "ai";
           return (
             <Button
               key={source.value}
@@ -69,12 +65,6 @@ export function PerformanceGoalSourceSelect({
             >
               <span className="flex flex-wrap items-center gap-2 text-sm font-bold text-text-primary">
                 {source.title}
-                {isAi ? (
-                  <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                    <Sparkles className="size-3" aria-hidden />
-                    AI
-                  </span>
-                ) : null}
               </span>
               <span className="mt-1 block text-[11px] leading-4 text-text-secondary">
                 {source.description}
@@ -119,17 +109,6 @@ export function PerformanceGoalSourceSelect({
           {!entityId && sourceDef.ownerRequiredHint ? (
             <p className="mt-2 text-xs text-text-secondary">
               {sourceDef.ownerRequiredHint}
-            </p>
-          ) : null}
-          {entityId && goalCreationMode(scope) === "ai" ? (
-            <p className="mt-2 text-xs leading-5 text-text-secondary">
-              {structureLinkHint}{" "}
-              <Link
-                to="/structure"
-                className="font-medium text-primary underline-offset-2 hover:underline"
-              >
-                ساختار سازمانی
-              </Link>
             </p>
           ) : null}
         </div>

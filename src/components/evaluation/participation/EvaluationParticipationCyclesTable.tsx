@@ -9,8 +9,11 @@ import {
 } from "../../ui/tableStyles";
 import type { EvaluationParticipationCycleGroup } from "../../../evaluation/evaluationParticipationDisplay";
 import {
-  evaluationCycleStatusBadgeClass,
-  evaluationCycleStatusLabel,
+  EvaluationCyclePurposeLine,
+  EvaluationCycleStatusBadge,
+} from "../EvaluationCycleInfoPanel";
+import { formatCycleEnabledRelationships } from "../../../evaluation/evaluationCycleDisplay";
+import {
   filterParticipationCycleGroups,
   formatPersianDate,
   getParticipationCyclesPageSize,
@@ -63,7 +66,7 @@ export function EvaluationParticipationCyclesTable({
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="جستجو بر اساس نام دوره..."
+            placeholder="جستجو بر اساس نام دوره مدیریت عملکرد…"
             className="h-10 w-full rounded-xl border border-border bg-background pe-10 ps-3 text-sm text-text-primary placeholder:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           />
         </div>
@@ -103,9 +106,11 @@ export function EvaluationParticipationCyclesTable({
           <table className={dataTableClassName}>
             <thead>
               <tr>
-                <th className={dataTableHeadCellClassName}>نام دوره</th>
+                <th className={dataTableHeadCellClassName}>نام دوره مدیریت عملکرد</th>
+                <th className={dataTableHeadCellClassName}>هدف</th>
                 <th className={dataTableHeadCellClassName}>تاریخ شروع</th>
                 <th className={dataTableHeadCellClassName}>تاریخ پایان</th>
+                <th className={dataTableHeadCellClassName}>روش‌های ارزیابی</th>
                 <th className={dataTableHeadCellClassName}>وضعیت</th>
                 <th className={dataTableHeadCellClassName}>ارزیابی‌شونده</th>
                 <th className={dataTableHeadCellClassName}>ارزیاب</th>
@@ -130,18 +135,28 @@ export function EvaluationParticipationCyclesTable({
                       </span>
                     ) : null}
                   </td>
+                  <td className={`${dataTableBodyCellClassName} max-w-[14rem] text-start`}>
+                    {group.cycle ? (
+                      <EvaluationCyclePurposeLine cycle={group.cycle} />
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                   <td className={dataTableBodyCellClassName}>
                     {formatPersianDate(group.cycle?.startDate)}
                   </td>
                   <td className={dataTableBodyCellClassName}>
                     {formatPersianDate(group.cycle?.endDate)}
                   </td>
+                  <td className={`${dataTableBodyCellClassName} max-w-[12rem] text-start text-xs`}>
+                    {formatCycleEnabledRelationships(group.cycle?.enabledRelationships)}
+                  </td>
                   <td className={dataTableBodyCellClassName}>
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${evaluationCycleStatusBadgeClass(group.cycle?.status)}`}
-                    >
-                      {evaluationCycleStatusLabel(group.cycle?.status)}
-                    </span>
+                    {group.cycle?.status ? (
+                      <EvaluationCycleStatusBadge status={group.cycle.status} />
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td className={dataTableBodyCellClassName}>
                     <RoleCell participated={group.evaluateeCount > 0} />

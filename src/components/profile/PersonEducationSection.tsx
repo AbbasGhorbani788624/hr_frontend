@@ -20,11 +20,13 @@ import {
   personEducationSchema,
   type PersonEducation,
 } from "./personCollectionsSchema";
+import type { PersonProfileCollectionsResponse } from "./personProfileQuery";
 import {
-  personProfileCollectionsQueryKey,
-  personProfileCollectionsQueryOptions,
-  type PersonProfileCollectionsResponse,
-} from "./personProfileQuery";
+  personCollectionsPatchPath,
+  personCollectionsQueryKey,
+  personCollectionsQueryOptions,
+  type PersonCollectionsScope,
+} from "./personCollectionsScope";
 
 type EducationValues = {
   id: string | null;
@@ -116,14 +118,19 @@ function toPayload(item: EducationValues): PersonEducation {
   };
 }
 
-export function PersonEducationSection() {
+export function PersonEducationSection({
+  scope = { kind: "self" },
+}: {
+  scope?: PersonCollectionsScope;
+}) {
   const queryClient = useQueryClient();
   const [itemsDraft, setItemsDraft] = useState<EducationValues[] | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const profileQuery = useQuery(personProfileCollectionsQueryOptions());
+  const profileQuery = useQuery(personCollectionsQueryOptions(scope));
+  const collectionsKey = personCollectionsQueryKey(scope);
   const items =
     itemsDraft ??
     profileQuery.data?.data.educations.map(toValues) ??
@@ -190,10 +197,18 @@ export function PersonEducationSection() {
       }
 
       const { data } = await api.patch<PersonProfileCollectionsResponse>(
-        "/me/profile/person/competencies",
+        personCollectionsPatchPath(scope),
         { educations: items.map(toPayload) },
       );
-      queryClient.setQueryData(personProfileCollectionsQueryKey, data);
+      queryClient.setQueryData(collectionsKey, (current) => {
+        if (!current) {
+          return data;
+        }
+        return {
+          ...data,
+          data: { ...current.data, ...data.data },
+        };
+      });
       setItemsDraft(data.data.educations.map(toValues));
       setEditingIndex(null);
       toast.success("سوابق تحصیلی ذخیره شد.");

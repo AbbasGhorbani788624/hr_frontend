@@ -15,6 +15,7 @@ import {
   resolveUnitManagerIdsForSelectedDepartments,
   shouldShowBottomUpAllEvaluateUnitManagerOption,
 } from "../../evaluation/topDownScopeEmployees";
+import type { TopDownAssignmentMode } from "../../evaluation/evaluationCycleMultiRelationshipCompose";
 import { EvaluationEvaluatorPicker } from "./EvaluationEvaluatorPicker";
 
 const fieldClassName =
@@ -53,6 +54,7 @@ type EvaluationComposeAssignmentsSectionProps = {
   onBottomUpAllEvaluateUnitManagerChange?: (value: boolean) => void;
   topDownAllEvaluatedByUnitManager?: boolean;
   onTopDownAllEvaluatedByUnitManagerChange?: (value: boolean) => void;
+  topDownAssignmentMode?: TopDownAssignmentMode;
 };
 
 const PAGE_SIZE = 25;
@@ -94,6 +96,7 @@ export function EvaluationComposeAssignmentsSection({
   onBottomUpAllEvaluateUnitManagerChange,
   topDownAllEvaluatedByUnitManager = false,
   onTopDownAllEvaluatedByUnitManagerChange,
+  topDownAssignmentMode = "HIERARCHY",
 }: EvaluationComposeAssignmentsSectionProps) {
   const [page, setPage] = useState(1);
   const unitManagerIds = useMemo(() => {
@@ -140,7 +143,10 @@ export function EvaluationComposeAssignmentsSection({
     relationship === "BOTTOM_UP" && bottomUpAllEvaluateUnitManager;
 
   const showTopDownModePicker =
-    relationship === "TOP_DOWN" && scopeReady && onTopDownAllEvaluatedByUnitManagerChange;
+    relationship === "TOP_DOWN" &&
+    topDownAssignmentMode === "HIERARCHY" &&
+    scopeReady &&
+    onTopDownAllEvaluatedByUnitManagerChange;
 
   return (
     <section
@@ -243,7 +249,7 @@ export function EvaluationComposeAssignmentsSection({
       {rows.length === 0 ? (
         <p className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-sm leading-7 text-text-secondary">
           {scopeReady
-            ? "افراد یا واحدهای انتخاب‌شده همان «دامنه» است. اگر جدول خالی می‌ماند، نام دوره و تاریخ شروع را وارد کنید؛ ردیف‌های تخصیص خودکار می‌آیند (هدف دوره برای فعال‌سازی لازم است، نه برای پیشنهاد تخصیص)."
+            ? "افراد یا واحدهای انتخاب‌شده همان «دامنه» است. اگر جدول خالی می‌ماند، نام دوره مدیریت عملکرد و تاریخ شروع را وارد کنید؛ ردیف‌های تخصیص خودکار می‌آیند (هدف برای فعال‌سازی لازم است، نه برای پیشنهاد تخصیص)."
             : "در بخش «دامنه در سازمان» حداقل یک واحد (تیک کنار نام واحد) یا فرد (تیک کنار نام) را انتخاب کنید."}
         </p>
       ) : hideBottomUpAssignmentTable ? (
@@ -313,7 +319,15 @@ export function EvaluationComposeAssignmentsSection({
                         {positionTitle}
                       </td>
                       <td className="min-w-[11rem] p-3 align-center">
-                        {useEvaluatorSearchPicker ? (
+                        {row.source === "UNIT_DELEGATED" ? (
+                          <EvaluatorReadOnly
+                            evaluatorName={resolveEmployeePersonName(
+                              row.evaluatorEmployeeId,
+                              row.evaluatorName,
+                              [scopeEmployees, companyAdmins, fallbackReviewers],
+                            )}
+                          />
+                        ) : useEvaluatorSearchPicker ? (
                           startDate ? (
                             <EvaluationEvaluatorPicker
                               companyId={companyId}

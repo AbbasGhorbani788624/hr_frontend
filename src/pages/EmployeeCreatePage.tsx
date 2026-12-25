@@ -58,7 +58,7 @@ export function EmployeeCreatePage() {
     <CompanyAdminPage
       title="افزودن کارمند"
       subtitle={`ثبت پرسنل جدید در ${companyName}`}
-      guide="پس از ایجاد، از فهرست کارکنان انتساب پست و واحد را تکمیل کنید."
+      guide=""
     >
       {adminCompanies.length > 1 ? (
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
@@ -90,7 +90,6 @@ export function EmployeeCreatePage() {
       <EmployeeCreateForm
         key={selectedCompany.companyId}
         companyId={selectedCompany.companyId}
-        companyName={companyName}
       />
     </CompanyAdminPage>
   );

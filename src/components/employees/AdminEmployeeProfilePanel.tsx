@@ -38,6 +38,7 @@ type EmployeeDetail = {
     nationalCode: string | null;
     birthDate: string | null;
     phone: string | null;
+    description: string | null;
     user: {
       email: string;
       isActive: boolean;
@@ -55,6 +56,7 @@ function toFormValues(data: EmployeeDetail): EmployeeEditFormValues {
       nationalCode: data.person.nationalCode ?? "",
       birthDate: data.person.birthDate ?? "",
       phone: data.person.phone ?? "",
+      description: data.person.description ?? "",
     },
     employee: {
       employeeCode: data.employeeCode ?? "",
@@ -66,7 +68,6 @@ function toFormValues(data: EmployeeDetail): EmployeeEditFormValues {
       contractEndDate: data.contractEndDate ?? "",
       workEmail: data.workEmail ?? "",
       workPhone: data.workPhone ?? "",
-      description: data.description ?? "",
     },
     user: {
       email: data.person.user.email,
@@ -85,6 +86,7 @@ function toPatchBody(values: EmployeeEditFormValues) {
       nationalCode: opt(values.person.nationalCode),
       birthDate: opt(values.person.birthDate),
       phone: opt(values.person.phone),
+      description: opt(values.person.description),
     },
     employee: {
       employeeCode: opt(values.employee.employeeCode),
@@ -96,7 +98,6 @@ function toPatchBody(values: EmployeeEditFormValues) {
       contractEndDate: opt(values.employee.contractEndDate),
       workEmail: opt(values.employee.workEmail),
       workPhone: opt(values.employee.workPhone),
-      description: opt(values.employee.description),
     },
     user: {
       email: values.user.email.trim(),

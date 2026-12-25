@@ -30,7 +30,7 @@ export function EvaluationParticipationPage() {
     return (
       <main className="mx-auto max-w-3xl space-y-5 pb-8" dir="rtl" role="alert">
         <header className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-          <p className="text-sm font-semibold text-primary">ارزیابی</p>
+          <p className="text-sm font-semibold text-primary">مدیریت عملکرد</p>
           <h1 className="mt-1 text-xl font-bold text-text-primary">
             کارتابل مشارکت
           </h1>
@@ -57,12 +57,12 @@ export function EvaluationParticipationPage() {
   return (
     <main className="mx-auto max-w-6xl space-y-5 pb-10" dir="rtl">
       <PageHeader
-        eyebrow="ارزیابی"
+        eyebrow="مدیریت عملکرد"
         title="کارتابل مشارکت"
         description={
           employeeName
-            ? `${employeeName} عزیز، دوره‌های ارزیابی خود را در جدول زیر ببینید و برای جزئیات هر دوره روی یک ردیف کلیک کنید.`
-            : "دوره‌های ارزیابی خود را در جدول زیر ببینید و برای جزئیات هر دوره روی یک ردیف کلیک کنید."
+            ? `${employeeName} عزیز، دوره‌های مدیریت عملکرد خود را در جدول زیر ببینید و برای جزئیات هر دوره روی یک ردیف کلیک کنید.`
+            : "دوره‌های مدیریت عملکرد خود را در جدول زیر ببینید و برای جزئیات هر دوره روی یک ردیف کلیک کنید."
         }
       />
 
@@ -89,7 +89,7 @@ export function EvaluationParticipationPage() {
             هنوز تخصیص ارزیابی برای شما ثبت نشده است
           </h2>
           <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-text-secondary">
-            پس از تعیین شما در یک دوره، آن دوره در این جدول نمایش داده می‌شود.
+            پس از تعیین شما در یک دوره مدیریت عملکرد، آن دوره در این جدول نمایش داده می‌شود.
           </p>
         </section>
       )}

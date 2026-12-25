@@ -19,7 +19,7 @@ const sampleCatalog: PermissionCatalogItem[] = [
     code: "evaluation.cycles.write",
     module: "evaluation",
     action: "cycles.write",
-    description: "مدیریت دوره ارزیابی",
+    description: "مدیریت دوره‌های مدیریت عملکرد",
     assignableToCustomRoles: false,
     systemManaged: true,
   },

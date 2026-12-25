@@ -19,7 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useCompany } from "../company/CompanyContext";
 import { CompanyAdminPage } from "../components/company/CompanyAdminPage";
 import { Button } from "../components/ui/Button";
@@ -42,14 +42,19 @@ import { toFarsiNumber } from "../utils/TofarsiNumber";
 import { TopDownDepartmentScopePicker } from "../evaluation/TopDownDepartmentScopePicker";
 import { EvaluationHubNav } from "../components/evaluation/EvaluationHubNav";
 import { EvaluationCycleAssignmentOverviewPanel } from "../components/evaluation/EvaluationCycleAssignmentOverviewPanel";
+import {
+  EvaluationCycleEnabledMethods,
+  EvaluationCycleInfoPanel,
+  EvaluationCyclePurposeLine,
+  EvaluationCycleStatusBadge,
+} from "../components/evaluation/EvaluationCycleInfoPanel";
 import { EvaluationCycleComposer } from "../components/evaluation/EvaluationCycleComposer";
-import { EvaluationEvaluatorPicker } from "../components/evaluation/EvaluationEvaluatorPicker";
+import { EvaluationCycleAssignmentsTable } from "../components/evaluation/EvaluationCycleAssignmentsTable";
+import { formatCycleEnabledRelationships } from "../evaluation/evaluationCycleDisplay";
 import { EvaluationEmployeeSearchPicker } from "../evaluation/EvaluationEmployeeSearchPicker";
 import {
   createEvaluationCycle,
   deleteEvaluationCycle,
-  deleteEvaluationAssignment,
-  getEvaluationAssignment,
   getEvaluationCycle,
   listEvaluationAssignments,
   listEvaluationCycles,
@@ -57,18 +62,21 @@ import {
   listAllEvaluationEmployees,
   listEvaluationEmployees,
   syncEvaluationParticipants,
-  updateEvaluationAssignment,
   updateEvaluationCycle,
   type EvaluationAssignment,
-  type EvaluationAssignmentSnapshot,
   type EvaluationCycle,
   type EvaluationCycleInput,
-  type EvaluationCycleStatus,
   type EvaluationDepartment,
   type EvaluationEmployee,
   type EvaluationEmployeePage,
 } from "../evaluation/api";
 import { sortEmployeesByManagerHierarchy } from "../evaluation/evaluationEmployeeOrder";
+import { formatEvaluationCycleCode } from "../evaluation/evaluationCycleCode";
+import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
+import {
+  EvaluationCyclesListFilterBar,
+  type EvaluationCycleStatusFilter,
+} from "../components/evaluation/EvaluationCyclesListFilterBar";
 
 type CycleFormValues = {
   name: string;
@@ -110,25 +118,7 @@ type CycleCreationResult = {
   participants: ParticipantSelection;
 };
 
-const cycleStatusLabels: Record<EvaluationCycleStatus, string> = {
-  ACTIVE: "فعال",
-  COMPLETED: "پایان دوره",
-};
-
 const CYCLES_PAGE_SIZE = 10;
-
-function cycleStatusBadgeClass(status: EvaluationCycleStatus) {
-  switch (status) {
-    case "DRAFT":
-      return "text-warning";
-    case "ACTIVE":
-      return "text-success";
-    case "COMPLETED":
-      return "text-text-secondary";
-    default:
-      return "text-text-secondary";
-  }
-}
 
 const relationshipLabels: Record<string, string> = {
   TOP_DOWN: "ارزیابی توسط مدیر",
@@ -258,7 +248,7 @@ function CycleForm({
     const purposeLen = values.purpose.trim().length;
     if (!purposeLen || purposeLen > CYCLE_PURPOSE_MAX_LENGTH) {
       toast.error(
-        `هدف دوره باید بین ۱ تا ${toFarsiNumber(String(CYCLE_PURPOSE_MAX_LENGTH))} کاراکتر باشد.`,
+        `هدف دوره مدیریت عملکرد باید بین ۱ تا ${toFarsiNumber(String(CYCLE_PURPOSE_MAX_LENGTH))} کاراکتر باشد.`,
       );
       return;
     }
@@ -268,7 +258,7 @@ function CycleForm({
   return (
     <form className="space-y-4" onSubmit={submit} dir="rtl">
       <label className="block text-sm font-medium text-text-primary">
-        نام دوره
+        نام دوره مدیریت عملکرد
         <Input
           required
           maxLength={300}
@@ -287,8 +277,9 @@ function CycleForm({
         />
       </label>
       <label className="block text-sm font-medium text-text-primary">
-        هدف دوره
+        هدف دوره مدیریت عملکرد
         <Textarea
+          required
           maxLength={CYCLE_PURPOSE_MAX_LENGTH}
           value={values.purpose}
           onChange={(event) => update("purpose", event.currentTarget.value)}
@@ -369,26 +360,50 @@ function CycleForm({
   );
 }
 
+type EvaluationPageLocationState = {
+  selectCycleId?: string;
+};
+
 export function EvaluationPage() {
   const { companyId } = useCompany();
+  const location = useLocation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState<
-    "ALL" | EvaluationCycleStatus
-  >("ALL");
+  const [statusFilter, setStatusFilter] =
+    useState<EvaluationCycleStatusFilter>("");
   const [selectedCycleId, setSelectedCycleId] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [initialAssignmentSelection, setInitialAssignmentSelection] =
     useState<ParticipantSelection | null>(null);
+  const {
+    draft: cycleSearchDraft,
+    query: cycleSearch,
+    setDraft: setCycleSearchDraft,
+    clear: clearCycleSearch,
+  } = useDebouncedSearch({
+    onQueryChange: () => setSelectedCycleId(""),
+  });
 
   const cyclesQuery = useQuery({
-    queryKey: ["evaluation", companyId, "cycles", statusFilter],
+    queryKey: ["evaluation", companyId, "cycles", statusFilter, cycleSearch],
     enabled: Boolean(companyId),
     queryFn: () =>
-      listEvaluationCycles(
-        companyId,
-        statusFilter === "ALL" ? undefined : statusFilter,
-      ),
+      listEvaluationCycles(companyId, {
+        status: statusFilter || undefined,
+        search: cycleSearch || undefined,
+      }),
   });
+
+  useEffect(() => {
+    const selectCycleId = (location.state as EvaluationPageLocationState | null)
+      ?.selectCycleId;
+    if (!selectCycleId) {
+      return;
+    }
+    setSelectedCycleId(selectCycleId);
+    setStatusFilter("");
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.state, location.pathname, navigate]);
   const createMutation = useMutation({
     mutationFn: async ({
       input,
@@ -402,9 +417,9 @@ export function EvaluationPage() {
       setInitialAssignmentSelection(participants);
       setIsCreateOpen(false);
       setSelectedCycleId("");
-      setStatusFilter("ALL");
+      setStatusFilter("");
       queryClient.setQueryData<EvaluationCycle[]>(
-        ["evaluation", companyId, "cycles", "ALL"],
+        ["evaluation", companyId, "cycles", ""],
         (current) => [
           cycle,
           ...(current ?? []).filter((item) => item.id !== cycle.id),
@@ -430,8 +445,8 @@ export function EvaluationPage() {
 
   return (
     <CompanyAdminPage
-      title="ارزیابی"
-      subtitle="مرکز مدیریت دورهای ارزیابی — قالب‌ها از تب «قالب‌های ارزیابی» در دسترس است."
+      title="مدیریت عملکرد"
+      subtitle="مرکز مدیریت دوره‌های مدیریت عملکرد — قالب‌ها از تب «قالب‌های ارزیابی» در دسترس است."
       guide=""
     >
       {!companyId ? (
@@ -468,7 +483,7 @@ export function EvaluationPage() {
                   setIsCreateOpen(false);
                   setInitialAssignmentSelection(null);
                   setSelectedCycleId("");
-                  setStatusFilter("ALL");
+                  setStatusFilter("");
                   await queryClient.invalidateQueries({
                     queryKey: ["evaluation", companyId, "cycles"],
                   });
@@ -478,11 +493,21 @@ export function EvaluationPage() {
               <CycleList
                 cycles={cycles}
                 isLoading={cyclesQuery.isLoading}
+                isRefreshing={
+                  cyclesQuery.isFetching && !cyclesQuery.isLoading
+                }
                 error={cyclesQuery.error}
                 statusFilter={statusFilter}
+                cycleSearchDraft={cycleSearchDraft}
+                onCycleSearchChange={setCycleSearchDraft}
                 onStatusChange={(status) => {
                   setSelectedCycleId("");
                   setStatusFilter(status);
+                }}
+                onClearFilters={() => {
+                  clearCycleSearch();
+                  setStatusFilter("");
+                  setSelectedCycleId("");
                 }}
                 onSelect={(cycleId) => {
                   setSelectedCycleId(cycleId);
@@ -628,7 +653,7 @@ function CycleCreationForm({
   return (
     <section className="space-y-4 p-4 sm:p-5" dir="rtl">
       <header className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-        <h2 className="font-bold text-text-primary">ایجاد دورهٔ ارزیابی</h2>
+        <h2 className="font-bold text-text-primary">ایجاد دوره مدیریت عملکرد</h2>
         <p className="mt-1 text-xs leading-6 text-text-secondary">
           مشخصات دوره و انتخاب اولیهٔ روش و دامنه را وارد کنید. پس از ایجاد
           پیش‌نویس، پیشنهاد ارزیاب‌ها را در همین صفحه بازبینی و به‌صورت صریح ثبت
@@ -1331,17 +1356,25 @@ function EmployeePagination({
 function CycleList({
   cycles,
   isLoading,
+  isRefreshing,
   error,
   statusFilter,
+  cycleSearchDraft,
+  onCycleSearchChange,
   onStatusChange,
+  onClearFilters,
   onSelect,
   onCreate,
 }: {
   cycles: EvaluationCycle[];
   isLoading: boolean;
+  isRefreshing?: boolean;
   error: unknown;
-  statusFilter: "ALL" | EvaluationCycleStatus;
-  onStatusChange: (status: "ALL" | EvaluationCycleStatus) => void;
+  statusFilter: EvaluationCycleStatusFilter;
+  cycleSearchDraft: string;
+  onCycleSearchChange: (value: string) => void;
+  onStatusChange: (status: EvaluationCycleStatusFilter) => void;
+  onClearFilters: () => void;
   onSelect: (cycleId: string) => void;
   onCreate: () => void;
 }) {
@@ -1362,9 +1395,12 @@ function CycleList({
     safePage * CYCLES_PAGE_SIZE,
   );
 
+  const hasListFilters =
+    Boolean(cycleSearchDraft.trim()) || Boolean(statusFilter);
+
   useEffect(() => {
     setPage(1);
-  }, [statusFilter]);
+  }, [statusFilter, cycleSearchDraft]);
 
   useEffect(() => {
     if (page > totalPages) {
@@ -1376,37 +1412,27 @@ function CycleList({
     <section className="space-y-4 p-4 sm:p-5" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-bold text-text-primary">دورهای ارزیابی</h2>
+          <h2 className="font-bold text-text-primary">دوره‌های مدیریت عملکرد</h2>
         </div>
         <Button
           type="button"
           onClick={onCreate}
           className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-white hover:bg-primary/90"
         >
-                  ارزیابی جدید
+                  دوره مدیریت عملکرد جدید
 
           <Plus className="size-4" aria-hidden="true" />
         </Button>
       </div>
-      <label className="block max-w-xs text-xs font-semibold text-text-secondary">
-        فیلتر وضعیت
-        <Select
-          value={statusFilter}
-          onChange={(event) =>
-            onStatusChange(
-              event.currentTarget.value as "ALL" | EvaluationCycleStatus,
-            )
-          }
-          className={`${fieldClassName} mt-2`}
-        >
-          <option value="ALL">همهٔ وضعیت‌ها</option>
-          {Object.entries(cycleStatusLabels).map(([status, label]) => (
-            <option key={status} value={status}>
-              {label}
-            </option>
-          ))}
-        </Select>
-      </label>
+      <EvaluationCyclesListFilterBar
+        searchDraft={cycleSearchDraft}
+        onSearchDraftChange={onCycleSearchChange}
+        statusFilter={statusFilter}
+        onStatusFilterChange={onStatusChange}
+        onClearAll={onClearFilters}
+        filteredCount={sortedCycles.length}
+        isRefreshing={isRefreshing}
+      />
 
       <div className="overflow-x-auto rounded-2xl border border-border bg-surface p-4 shadow-sm">
         {isLoading ? (
@@ -1426,11 +1452,33 @@ function CycleList({
               aria-hidden="true"
             />
             <p className="mt-3 text-sm font-semibold text-text-primary">
-              دوره‌ای با این وضعیت پیدا نشد.
+              {hasListFilters
+                ? "دوره‌ای با این جستجو و فیلتر پیدا نشد"
+                : "هنوز دوره‌ای ثبت نشده است"}
             </p>
             <p className="mt-1 text-xs leading-5 text-text-secondary">
-              با ایجاد یک دورهٔ پیش‌نویس، فرایند ارزیابی را شروع کنید.
+              {hasListFilters
+                ? "عبارت جستجو را تغییر دهید یا فیلترها را پاک کنید."
+                : "با ایجاد پیش‌نویس دوره، فرایند را شروع کنید."}
             </p>
+            {hasListFilters ? (
+              <Button
+                type="button"
+                onClick={onClearFilters}
+                className="mt-4 h-10 rounded-xl border border-border bg-background px-4 text-sm font-semibold text-text-secondary"
+              >
+                پاک کردن فیلترها
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={onCreate}
+                className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                دوره جدید
+              </Button>
+            )}
           </div>
         ) : (
           <>
@@ -1438,10 +1486,12 @@ function CycleList({
             <table className={dataTableClassName}>
               <thead>
                 <tr className="border-b border-border text-text-secondary">
-                  <th className={dataTableHeadCellClassName}>نام دوره</th>
-                  <th className={dataTableHeadCellClassName}>شماره</th>
+                  <th className={dataTableHeadCellClassName}>نام دوره مدیریت عملکرد</th>
+                  <th className={dataTableHeadCellClassName}>هدف</th>
+                  <th className={dataTableHeadCellClassName}>کد</th>
                   <th className={dataTableHeadCellClassName}>شروع</th>
                   <th className={dataTableHeadCellClassName}>پایان</th>
+                  <th className={dataTableHeadCellClassName}>روش‌های ارزیابی</th>
                   <th className={dataTableHeadCellClassName}>تخصیص</th>
                   <th className={dataTableHeadCellClassName}>وضعیت</th>
                   <th className={dataTableHeadCellClassName}>عملیات</th>
@@ -1457,14 +1507,14 @@ function CycleList({
                       <span className="font-semibold text-text-primary">
                         {cycle.name}
                       </span>
-                      {cycle.description ? (
-                        <span className="mt-0.5 line-clamp-1 block text-xs text-text-secondary">
-                          {cycle.description}
-                        </span>
-                      ) : null}
+                    </td>
+                    <td className={`${dataTableBodyCellClassName} max-w-[14rem] text-start`}>
+                      <EvaluationCyclePurposeLine cycle={cycle} />
                     </td>
                     <td className={dataTableBodyCellClassName}>
-                      {toFarsiNumber(String(cycle.cycleNumber))}
+                      <span dir="ltr" className="font-mono text-xs">
+                        {formatEvaluationCycleCode(cycle.cycleNumber)}
+                      </span>
                     </td>
                     <td className={dataTableBodyCellClassName}>
                       {formatCycleDate(cycle.startDate)}
@@ -1472,17 +1522,16 @@ function CycleList({
                     <td className={dataTableBodyCellClassName}>
                       {formatCycleDate(cycle.endDate)}
                     </td>
+                    <td className={`${dataTableBodyCellClassName} max-w-[12rem] text-start text-xs text-text-primary`}>
+                      {formatCycleEnabledRelationships(cycle.enabledRelationships)}
+                    </td>
                     <td className={dataTableBodyCellClassName}>
                       {cycle.assignmentCount !== undefined
                         ? toFarsiNumber(String(cycle.assignmentCount))
                         : "—"}
                     </td>
                     <td className={dataTableBodyCellClassName}>
-                      <span
-                        className={`text-xs font-semibold ${cycleStatusBadgeClass(cycle.status)}`}
-                      >
-                        {cycleStatusLabels[cycle.status]}
-                      </span>
+                      <EvaluationCycleStatusBadge status={cycle.status} />
                     </td>
                     <td className={dataTableBodyCellClassName}>
                       <div className={tableActionsClassName}>
@@ -1496,7 +1545,7 @@ function CycleList({
                         ) : (
                           <TableActionButton
                             icon={Eye}
-                            label="مشاهده دوره"
+                            label="مشاهده دوره مدیریت عملکرد"
                             tone="neutral"
                             onClick={() => onSelect(cycle.id)}
                           />
@@ -1507,12 +1556,23 @@ function CycleList({
                 ))}
               </tbody>
             </table>
-            <PaginationControls
-              page={safePage}
-              totalPages={totalPages}
-              onPageChange={setPage}
-              className="mt-4"
-            />
+            <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
+              <p className="text-xs text-text-secondary" role="status">
+                صفحه {toFarsiNumber(String(safePage))} از{" "}
+                {toFarsiNumber(String(totalPages))}
+                {hasListFilters ? (
+                  <>
+                    {" · "}
+                    {toFarsiNumber(String(sortedCycles.length))} دوره فیلترشده
+                  </>
+                ) : null}
+              </p>
+              <PaginationControls
+                page={safePage}
+                totalPages={totalPages}
+                onPageChange={setPage}
+              />
+            </footer>
           </>
         )}
       </div>
@@ -1758,27 +1818,11 @@ function CycleDetail({
             بازگشت به فهرست
           </Button>
           <header className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold text-text-primary">
-                    {cycle.name}
-                  </h2>
-                  <span className="rounded-full bg-primary-light/50 px-2.5 py-1 text-xs font-semibold text-primary">
-                    {cycleStatusLabels[cycle.status]}
-                  </span>
-                </div>
-                <p className="mt-2 text-sm text-text-secondary">
-                  شروع: {formatCycleDate(cycle.startDate)} · پایان:{" "}
-                  {formatCycleDate(cycle.endDate)}
-                </p>
-              </div>
-            </div>
-            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-              <CycleDeadline label="مهلت اولیه" value={cycle.initialEndsAt} />
-              <CycleDeadline label="مهلت حین دوره" value={cycle.duringEndsAt} />
-              <CycleDeadline label="مهلت نهایی" value={cycle.finalEndsAt} />
-            </dl>
+            <EvaluationCycleInfoPanel
+              cycle={cycle}
+              formatDate={(value) => formatCycleDate(value ?? "", true)}
+              showPhaseDeadlines
+            />
           </header>
         </>
       )}
@@ -2058,18 +2102,11 @@ function CycleDetail({
                 </div>
               </div>
             ) : (
-              <ul className="mt-4 space-y-3">
-                {assignments.map((assignment) => (
-                  <AssignmentCard
-                    key={`${assignment.id}:${assignment.relationship}:${assignment.evaluatorEmployeeId ?? ""}`}
-                    companyId={companyId}
-                    assignment={assignment}
-                    cycle={cycle}
-                    departments={departmentsQuery.data ?? []}
-                    canEdit={canEdit}
-                  />
-                ))}
-              </ul>
+              <EvaluationCycleAssignmentsTable
+                companyId={companyId}
+                cycle={cycle}
+                assignments={assignments}
+              />
             )}
           </section>
         </>
@@ -2114,371 +2151,6 @@ function CycleDetail({
           این کار فقط برای دورهٔ پیش‌نویس مجاز است.
         </p>
       </Modal>
-    </section>
-  );
-}
-
-function AssignmentCard({
-  companyId,
-  assignment,
-  cycle,
-  departments,
-  canEdit,
-}: {
-  companyId: string;
-  assignment: EvaluationAssignment;
-  cycle: EvaluationCycle;
-  departments: EvaluationDepartment[];
-  canEdit: boolean;
-}) {
-  const queryClient = useQueryClient();
-  const initialRelationship = assignment.relationship ?? "TOP_DOWN";
-  const [relationship, setRelationship] =
-    useState<EvaluationAssignment["relationship"]>(initialRelationship);
-  const [evaluatorEmployeeId, setEvaluatorEmployeeId] = useState(
-    assignment.evaluatorEmployeeId ?? "",
-  );
-  const [evaluatorName, setEvaluatorName] = useState(
-    assignment.evaluatorEmployee?.name ?? "",
-  );
-  const [showDetails, setShowDetails] = useState(false);
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const isExternal = Boolean(assignment.evaluatorExternalContactId);
-  const isTopDown =
-    (assignment.relationship ?? initialRelationship) === "TOP_DOWN";
-
-  const assignmentDetailQuery = useQuery({
-    queryKey: ["evaluation", companyId, "assignments", assignment.id],
-    enabled: showDetails && !isTopDown,
-    queryFn: () => getEvaluationAssignment(companyId, assignment.id),
-  });
-
-  const saveMutation = useMutation({
-    mutationFn: () =>
-      updateEvaluationAssignment(companyId, assignment.id, {
-        relationship: relationship ?? "TOP_DOWN",
-        evaluatorEmployeeId: evaluatorEmployeeId || null,
-      }),
-    onSuccess: async () => {
-      toast.success("تخصیص به‌روزرسانی شد.");
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: [
-            "evaluation",
-            companyId,
-            "cycles",
-            assignment.cycleId,
-            "assignments",
-          ],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: [
-            "evaluation",
-            companyId,
-            "cycles",
-            assignment.cycleId,
-            "readiness",
-          ],
-        }),
-      ]);
-    },
-    onError: (error) =>
-      toast.error(getApiErrorMessage(error, "به‌روزرسانی تخصیص انجام نشد.")),
-  });
-  const deleteMutation = useMutation({
-    mutationFn: () => deleteEvaluationAssignment(companyId, assignment.id),
-    onSuccess: async () => {
-      toast.success("تخصیص از پیش‌نویس حذف شد.");
-      setIsDeleteOpen(false);
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: [
-            "evaluation",
-            companyId,
-            "cycles",
-            assignment.cycleId,
-            "assignments",
-          ],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: [
-            "evaluation",
-            companyId,
-            "cycles",
-            assignment.cycleId,
-            "readiness",
-          ],
-        }),
-      ]);
-    },
-    onError: (error) =>
-      toast.error(getApiErrorMessage(error, "حذف تخصیص انجام نشد.")),
-  });
-
-  const assignmentRow = {
-    key: assignment.id,
-    evaluateeEmployeeId: assignment.evaluateeEmployeeId,
-    evaluateeName: assignment.evaluatee?.name ?? "",
-    evaluateeDepartmentName: null as string | null,
-    evaluatorEmployeeId,
-    evaluatorName,
-    warningCode: evaluatorEmployeeId ? null : "EVALUATOR_REQUIRED",
-  };
-
-  const hasChanges =
-    relationship !== initialRelationship ||
-    evaluatorEmployeeId !== (assignment.evaluatorEmployeeId ?? "");
-
-  return (
-    <li className="rounded-xl border border-border p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-semibold text-text-primary">
-            {assignment.evaluatee?.name ?? "کارمند"}
-          </p>
-          <p className="mt-1 text-xs text-text-secondary">
-            {assignment.evaluatee?.employeeCode
-              ? `کد کارمندی: ${toFarsiNumber(assignment.evaluatee.employeeCode)} · `
-              : ""}
-            وضعیت: {assignment.status}
-            {assignment.currentPhase
-              ? ` · فاز ${phaseLabel(assignment.currentPhase)}`
-              : ""}
-            {assignment.orgSnapshot?.assignmentSource
-              ? ` · منبع: ${assignmentSourceLabel(assignment.orgSnapshot.assignmentSource)}`
-              : ""}
-          </p>
-        </div>
-        {canEdit ? (
-          <Button
-            type="button"
-            onClick={() => setIsDeleteOpen(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-danger/30 px-2.5 text-xs font-semibold text-danger hover:bg-danger/5"
-          >
-            <Trash2 className="size-3.5" aria-hidden="true" />
-            حذف تخصیص
-          </Button>
-        ) : null}
-      </div>
-      {canEdit && !isExternal ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-text-secondary">
-            رابطه
-            <Select
-              value={relationship ?? ""}
-              onChange={(event) =>
-                setRelationship(
-                  event.currentTarget
-                    .value as EvaluationAssignment["relationship"],
-                )
-              }
-              className={`${fieldClassName} mt-2`}
-            >
-              {Object.entries(relationshipLabels)
-                .filter(([value]) => value !== "EXTERNAL_CUSTOMER")
-                .map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-            </Select>
-          </label>
-          <label className="text-xs font-semibold text-text-secondary">
-            ارزیاب داخلی
-            <div className="mt-2">
-              {cycle.startDate && relationship ? (
-                <EvaluationEvaluatorPicker
-                  companyId={companyId}
-                  relationship={
-                    relationship as
-                      | "TOP_DOWN"
-                      | "BOTTOM_UP"
-                      | "PEER"
-                      | "INTERNAL_CUSTOMER"
-                      | "EXTERNAL_CUSTOMER"
-                  }
-                  startDate={cycle.startDate}
-                  row={assignmentRow}
-                  scopeEmployees={[]}
-                  departments={departments}
-                  departmentIds={[]}
-                  companyAdmins={[]}
-                  employeeLabel={employeeLabel}
-                  onSelect={(id, name) => {
-                    setEvaluatorEmployeeId(id);
-                    setEvaluatorName(name);
-                  }}
-                />
-              ) : (
-                <p className="text-xs text-text-secondary">
-                  تاریخ شروع دوره برای جست‌وجوی ارزیاب لازم است.
-                </p>
-              )}
-            </div>
-          </label>
-          <div className="sm:col-span-2">
-            <Button
-              type="button"
-              onClick={() => saveMutation.mutate()}
-              disabled={
-                !hasChanges || !evaluatorEmployeeId || saveMutation.isPending
-              }
-              className="h-9 rounded-lg border border-primary/30 px-3 text-xs font-semibold text-primary hover:bg-primary-light/30 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {saveMutation.isPending ? "در حال ذخیره..." : "ذخیرهٔ تخصیص"}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-3 grid gap-2 text-xs text-text-secondary sm:grid-cols-2">
-          <p>
-            رابطه:{" "}
-            {relationshipLabels[assignment.relationship ?? ""] ?? "مشخص نشده"}
-          </p>
-          <p>
-            ارزیاب:{" "}
-            {assignment.evaluatorEmployee?.name ??
-              assignment.evaluatorExternal?.displayName ??
-              "مشخص نشده"}
-          </p>
-        </div>
-      )}
-      {canEdit && isExternal ? (
-        <p className="mt-3 rounded-lg bg-background p-3 text-xs leading-5 text-text-secondary">
-          ارزیاب این تخصیص خارجی است. مدیریت لینک ارزیابی خارجی در فاز ۷ فرانت
-          فراهم می‌شود.
-        </p>
-      ) : null}
-      {!isTopDown ? (
-        <>
-          <Button
-            type="button"
-            onClick={() => setShowDetails((current) => !current)}
-            aria-expanded={showDetails}
-            className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary hover:bg-background"
-          >
-            <ChevronDown
-              className={`size-4 transition-transform ${showDetails ? "rotate-180" : ""}`}
-              aria-hidden="true"
-            />
-            {showDetails ? "بستن جزئیات فرم" : "جزئیات فرم نهایی"}
-          </Button>
-          {showDetails ? (
-            <div className="mt-3">
-              {assignmentDetailQuery.isLoading ? (
-                <InlineLoading label="در حال دریافت snapshot فرم..." />
-              ) : assignmentDetailQuery.error ? (
-                <QueryError
-                  error={assignmentDetailQuery.error}
-                  fallback="دریافت جزئیات تخصیص انجام نشد."
-                />
-              ) : assignmentDetailQuery.data?.finalFormSnapshot ? (
-                <ReadonlyAssignmentSnapshot
-                  snapshot={assignmentDetailQuery.data.finalFormSnapshot}
-                />
-              ) : (
-                <p className="rounded-lg bg-background p-3 text-xs leading-5 text-text-secondary">
-                  هنوز snapshot فرم نهایی برای این تخصیص ساخته نشده است (معمولاً
-                  با فعال‌سازی دوره از روی قالب منتشرشده).
-                </p>
-              )}
-            </div>
-          ) : null}
-        </>
-      ) : null}
-      <Modal
-        isOpen={isDeleteOpen}
-        title="حذف تخصیص"
-        description="این ارزیابی‌شونده دیگر در این ردیف تخصیص نخواهد داشت."
-        onClose={() => setIsDeleteOpen(false)}
-        closeDisabled={deleteMutation.isPending}
-        footer={
-          <>
-            <Button
-              type="button"
-              onClick={() => setIsDeleteOpen(false)}
-              disabled={deleteMutation.isPending}
-              className="h-9 rounded-lg border border-border px-3 text-xs text-text-secondary"
-            >
-              انصراف
-            </Button>
-            <Button
-              type="button"
-              onClick={() => deleteMutation.mutate()}
-              disabled={deleteMutation.isPending}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-danger px-3 text-xs font-semibold text-white"
-            >
-              {deleteMutation.isPending ? (
-                <LoaderCircle
-                  className="size-3.5 animate-spin"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Trash2 className="size-3.5" aria-hidden="true" />
-              )}
-              حذف
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm leading-6 text-text-secondary">
-          تخصیص «{assignment.evaluatee?.name ?? "کارمند"}» حذف می‌شود. این
-          عملیات فقط در دورهٔ پیش‌نویس مجاز است.
-        </p>
-      </Modal>
-    </li>
-  );
-}
-
-function ReadonlyAssignmentSnapshot({
-  snapshot,
-}: {
-  snapshot: EvaluationAssignmentSnapshot;
-}) {
-  return (
-    <section className="rounded-xl border border-primary/20 bg-primary-light/10 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h4 className="font-bold text-text-primary">
-            {snapshot.schema.title ?? "فرم نهایی"}
-          </h4>
-          <p className="mt-1 text-xs text-text-secondary">
-            Snapshot نسخهٔ{" "}
-            {toFarsiNumber(String(snapshot.templateVersion ?? "—"))} ·
-            فقط‌خواندنی
-          </p>
-        </div>
-      </div>
-      <ol className="mt-3 space-y-2">
-        {(snapshot.schema.questions ?? []).map((question, index) => (
-          <li
-            key={question.id ?? `${snapshot.id}-${index}`}
-            className="rounded-lg border border-border bg-surface p-3"
-          >
-            <p className="text-sm font-semibold text-text-primary">
-              {toFarsiNumber(String(index + 1))}. {question.prompt}
-            </p>
-            <p className="mt-1 text-xs text-text-secondary">
-              {question.questionType}
-              {question.required ? " · پاسخ اجباری" : " · پاسخ اختیاری"}
-            </p>
-            {question.config.options?.length ? (
-              <p className="mt-2 text-xs leading-5 text-text-secondary">
-                گزینه‌ها:{" "}
-                {question.config.options
-                  .map((option) => option.label)
-                  .join("، ")}
-              </p>
-            ) : null}
-            {question.questionType === "RATING_SCALE" ? (
-              <p className="mt-2 text-xs text-text-secondary">
-                بازه: {toFarsiNumber(String(question.config.min ?? 1))} تا{" "}
-                {toFarsiNumber(String(question.config.max ?? 5))}
-              </p>
-            ) : null}
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }
@@ -2564,17 +2236,3 @@ function employeeLabel(employee: EvaluationEmployee) {
     : name;
 }
 
-function assignmentSourceLabel(source: string) {
-  const labels: Record<string, string> = {
-    POSITION_MANAGER: "گزارش‌دهی مستقیم",
-    POSITION_HIERARCHY: "سلسله‌مراتب مدیریتی پست",
-    DEPARTMENT_MANAGER: "مدیر واحد یا بالادست",
-    MANUAL: "انتخاب دستی",
-  };
-  return labels[source] ?? source;
-}
-
-function phaseLabel(phase: NonNullable<EvaluationAssignment["currentPhase"]>) {
-  const labels = { INITIAL: "اولیه", DURING: "حین دوره", FINAL: "نهایی" };
-  return labels[phase];
-}

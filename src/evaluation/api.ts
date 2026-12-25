@@ -27,6 +27,7 @@ export type EvaluationCycle = {
   activatedAt: string | null;
   updatedAt: string;
   formTemplateByRelationship?: Record<string, string>;
+  enabledRelationships?: EvaluationRelationship[];
   assignmentCount?: number;
 };
 
@@ -120,6 +121,8 @@ export type EvaluationActivationReadiness = {
   assignmentCount: number;
   missingRelationshipCount: number;
   missingEvaluatorCount: number;
+  enabledRelationships?: EvaluationRelationship[];
+  missingEnabledAssignmentRelationships?: EvaluationRelationship[];
   requiredRelationships: string[];
   templatesByRelationship: Record<
     string,
@@ -170,17 +173,26 @@ export type EvaluationAssignmentSource =
   | "POSITION_MANAGER"
   | "POSITION_HIERARCHY"
   | "DEPARTMENT_MANAGER"
+  | "UNIT_DELEGATED"
   | "MANUAL";
+
+export type TopDownDepartmentScopeInput = {
+  departmentId: string;
+  includeDescendants: boolean;
+};
 
 export type EvaluationParticipantSelection = {
   relationship: EvaluationRelationship;
   departmentIds?: string[];
   employeeIds?: string[];
   includeDescendants?: boolean;
+  topDownDepartmentScopes?: TopDownDepartmentScopeInput[];
   /** ارزیابی توسط کارکنان: علاوه بر مافوق مستقیم، همهٔ اعضای واحد مدیر واحد را ارزیابی کنند */
   bottomUpAllEvaluateUnitManager?: boolean;
   /** ارزیابی توسط مدیر: همهٔ کارکنان هر واحد توسط مدیر همان واحد ارزیابی شوند */
   topDownAllEvaluatedByUnitManager?: boolean;
+  /** ارزیاب ثابت برای کارکنان واحدهای انتخاب‌شده (منبع UNIT_DELEGATED) */
+  topDownDelegatedEvaluatorEmployeeId?: string;
   evaluatorEmployeeId?: string;
   externalContact?: {
     displayName: string;
@@ -205,7 +217,6 @@ export type EvaluationAssignmentProposal = {
   } | null;
   evaluatorExternalContactId?: string | null;
   source: EvaluationAssignmentSource;
-  status: "VALID" | "INCOMPLETE";
   warningCode: string | null;
   evaluatorExternalContact?: {
     displayName: string;
@@ -333,6 +344,7 @@ export type EvaluationCycleInput = {
   duringEndsAt: string;
   finalEndsAt: string;
   formTemplateByRelationship?: Record<string, string>;
+  enabledRelationships?: EvaluationRelationship[];
 };
 
 export type EvaluationFormRelationship =
@@ -446,8 +458,23 @@ export type EvaluationGoalInput = {
 export type EvaluationGoalsAgreementStatus = {
   assignmentId: string;
   goalsSubmittedForAgreementAt: string | null;
+  goalsWorkflowStatus?:
+    | "DRAFT"
+    | "PENDING_APPROVAL"
+    | "LOCKED"
+    | "REJECTED_BY_EVALUATEE"
+    | null;
   evaluateeGoalsApprovedAt: string | null;
+  evaluateeGoalsApprovedByUserId?: string | null;
+  evaluateeGoalsApprovalNote?: string | null;
   evaluatorGoalsApprovedAt: string | null;
+  evaluatorGoalsApprovedByUserId?: string | null;
+  companyAdminGoalsApprovedAt?: string | null;
+  companyAdminGoalsApprovedByUserId?: string | null;
+  evaluateeGoalsRejectedAt?: string | null;
+  evaluateeGoalsRejectionReason?: string | null;
+  goalsLockedAt?: string | null;
+  goalsLockRevisionFingerprint?: string | null;
   hasAiSuggestion: boolean;
   goalCounts: Partial<Record<EvaluationGoalStatus, number>>;
   assignmentStatus: string;
@@ -702,11 +729,23 @@ export async function getEvaluationCycleAssignmentOverview(
 
 export async function listEvaluationCycles(
   companyId: string,
-  status?: EvaluationCycleStatus,
+  options?: {
+    status?: EvaluationCycleStatus;
+    search?: string;
+  },
 ) {
+  const status = options?.status;
+  const search = options?.search?.trim();
+  const params: { status?: EvaluationCycleStatus; search?: string } = {};
+  if (status) {
+    params.status = status;
+  }
+  if (search) {
+    params.search = search;
+  }
   const { data } = await api.get<ApiEnvelope<EvaluationCycle[]>>(
     `${companyPath(companyId)}/evaluation-cycles`,
-    { params: status ? { status } : undefined },
+    { params: Object.keys(params).length > 0 ? params : undefined },
   );
   return data.data;
 }
@@ -1206,10 +1245,15 @@ export async function submitEvaluationGoalsForAgreement(
 export async function approveEvaluationGoals(
   companyId: string,
   assignmentId: string,
+  input?: { note?: string },
 ) {
+  const note = input?.note?.trim();
   const { data } = await api.post<
     ApiEnvelope<EvaluationGoalsAgreementStatus & { locked: boolean }>
-  >(`${assignmentPath(companyId, assignmentId)}/goals/approve`);
+  >(
+    `${assignmentPath(companyId, assignmentId)}/goals/approve`,
+    note ? { note } : {},
+  );
   return data.data;
 }
 
@@ -1355,6 +1399,11 @@ export async function postEvaluationAssignmentAiMessage(
   assignmentId: string,
   body: {
     content: string;
+    goalChatContext?: {
+      goalId: string;
+      criterionKind: "SUCCESS" | "LEVEL";
+      levelScore?: number;
+    };
     retryHumanMessageId?: string;
     replyToAiMessageId?: string;
   },

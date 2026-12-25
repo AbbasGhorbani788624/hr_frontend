@@ -5,9 +5,8 @@ import { useCompany } from "../company/CompanyContext";
 import { CompanyAdminPage } from "../components/company/CompanyAdminPage";
 import { JobsManagementSection } from "../components/jobs/JobsManagementSection";
 import { PositionsManagementSection } from "../components/positions/PositionsManagementSection";
-import { PositionJobRequirementsSection } from "../components/workforce/PositionJobRequirementsSection";
 
-type TabId = "positions" | "jobs" | "links";
+type TabId = "positions" | "jobs";
 
 const tabs: { id: TabId; label: string; hint: string }[] = [
   {
@@ -20,24 +19,20 @@ const tabs: { id: TabId; label: string; hint: string }[] = [
     label: "مشاغل",
     hint: "عنوان شغلی که به کارمند انتساب می‌شود",
   },
-  {
-    id: "links",
-    label: "ارتباط پست–شغل",
-    hint: "اعتبارسنجی جفت پست/شغل اصلی کارمند",
-  },
 ];
 
 export function WorkforcePage() {
   const { companyId } = useCompany();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = (searchParams.get("tab") as TabId) || "positions";
+  const rawTab = searchParams.get("tab");
+  const tab: TabId = rawTab === "jobs" ? "jobs" : "positions";
 
   const activeTab = useMemo(() => tabs.find((item) => item.id === tab) ?? tabs[0], [tab]);
 
   return (
     <CompanyAdminPage
       title="نیروی انسانی و ساختار"
-      subtitle="پست‌ها و مشاغل را مستقل از هم مدیریت کنید؛ اهداف و شایستگی هرکدام در صفحه مدیریت عملکرد و شایستگی ثبت می‌شود."
+      subtitle="پست‌ها و مشاغل را مستقل از هم مدیریت کنید؛ جفت پست و شغل با انتساب کارمند تعیین می‌شود. اهداف و شایستگی هرکدام در صفحه مدیریت عملکرد و شایستگی ثبت می‌شود."
       guide={activeTab.hint}
     >
       <div className="flex flex-wrap gap-2 border-b border-border pb-3">
@@ -61,7 +56,6 @@ export function WorkforcePage() {
         <PositionsManagementSection companyId={companyId} showLegacyCompetencyTools={false} />
       )}
       {tab === "jobs" && <JobsManagementSection companyId={companyId} />}
-      {tab === "links" && <PositionJobRequirementsSection companyId={companyId} />}
 
       <p className="text-xs text-text-secondary">
         مدیریت عملکرد و شایستگی:{" "}

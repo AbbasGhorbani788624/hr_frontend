@@ -127,7 +127,7 @@ export const tenantNavGroups: NavGroupConfig[] = [
     items: [
       {
         id: "evaluation",
-        label: "ارزیابی",
+        label: "مدیریت عملکرد",
         icon: ClipboardCheck,
         to: "/evaluation",
         companyAdminOnly: true,
@@ -145,7 +145,7 @@ export const personalNavItems: NavItemConfig[] = [
   },
   {
     id: "profile",
-    label: "پروفایل من",
+    label: "پروفایل",
     icon: UserRound,
     to: "/profile",
   },

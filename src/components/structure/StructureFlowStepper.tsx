@@ -9,19 +9,9 @@ export type { StructureStepId } from "./structureStepSearchParams";
 
 const steps: { id: StructureStepId; label: string; hint: string }[] = [
   {
-    id: "overview",
-    label: "نمای یکپارچه",
-    hint: "درخت واحدها و پست‌ها با اشخاص",
-  },
-  {
     id: "units",
     label: "واحدهای سازمانی",
-    hint: "سلسلهٔ عمودی واحدها (والد–فرزند)",
-  },
-  {
-    id: "positions",
-    label: "پست‌ها",
-    hint: "واحد + پست بالادست (سلسلهٔ مدیریتی)",
+    hint: "درخت واحدها — بدون انتساب پست",
   },
   {
     id: "jobs",
@@ -29,9 +19,24 @@ const steps: { id: StructureStepId; label: string; hint: string }[] = [
     hint: "انواع و سطوح پایه، سپس ثبت شغل",
   },
   {
-    id: "links",
-    label: "ارتباط پست–شغل",
-    hint: "جفت‌های مجاز برای انتساب کارمند",
+    id: "positions",
+    label: "پست‌ها",
+    hint: "تعریف پست و اتصال به واحد",
+  },
+  {
+    id: "assignments",
+    label: "انتساب کارکنان",
+    hint: "پست و شغل برای افراد موجود شرکت",
+  },
+  {
+    id: "overview",
+    label: "نمای یکپارچه",
+    hint: "درخت واحدها و پست‌ها با اشخاص",
+  },
+  {
+    id: "versions",
+    label: "تاریخچه نسخه‌ها",
+    hint: "مشاهده، مقایسه و مبنای نسخه جدید",
   },
 ];
 
@@ -50,15 +55,8 @@ export function StructureFlowStepper({
 
   return (
     <div className="space-y-3">
-      <p className="text-xs leading-5 text-text-secondary">
-        ترتیب کار: ابتدا واحد و درخت آن، سپس پست در واحد، مشاغل، و در پایان ارتباط
-        پست–شغل. بعد از این بخش به{" "}
-        <Link to="/expectations" className="font-semibold text-primary hover:underline">
-          مدیریت عملکرد و شایستگی
-        </Link>{" "}
-        بروید.
-      </p>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {steps.map((step, index) => {
           const isActive = step.id === active;
           const isPast = index < activeIndex;

@@ -16,6 +16,7 @@ import { Label } from "../components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Select } from "../../../components/ui/Select";
 import { useFormContext } from "../forms/form-context";
+import { toFarsiNumber } from "../../../utils/TofarsiNumber";
 
 type Props = {
   block: Extract<ContentBlock, { type: "form" }>;
@@ -84,7 +85,7 @@ export function FormRenderer({ block }: Props) {
         setSubmitted(visibleValues);
         setFeedback({
           status: "success",
-          message: "پاسخ‌ها برای ادامهٔ گفت‌وگو به دستیار ارسال شد.",
+          message: "پاسخ‌ها ارسال شد؛ تحلیل در گفتگو نمایش داده می‌شود.",
         });
         return;
       } catch {
@@ -161,11 +162,6 @@ export function FormRenderer({ block }: Props) {
             </p>
           ) : null}
         </form>
-        {!formContext.onFormSubmit && submitted ? (
-          <pre className="gui-scroll-x gui-text-xs">
-            <code>{JSON.stringify(submitted, null, 2)}</code>
-          </pre>
-        ) : null}
       </CardContent>
     </Card>
   );
@@ -211,11 +207,31 @@ function FieldControl({
         </div>
       ) : (
         <>
-          <Label htmlFor={id}>
+          <Label htmlFor={id} className="whitespace-pre-wrap leading-6">
             {field.label}
             {field.required ? " *" : ""}
           </Label>
-          {field.fieldType === "textarea" ? (
+          {"description" in field &&
+          field.description &&
+          field.fieldType !== "goal_rating" ? (
+            <p className="gui-text-sm gui-muted whitespace-pre-wrap leading-6">
+              {field.description}
+            </p>
+          ) : null}
+          {field.fieldType === "goal_rating" ? (
+            <GoalRatingLevelPicker
+              id={id}
+              field={field}
+              disabled={disabled}
+              value={registration.value as string | undefined}
+              onSelect={(next) => {
+                registration.onChange({ target: { name: field.name, value: next } });
+                onChange();
+              }}
+              error={error}
+              errorId={errorId}
+            />
+          ) : field.fieldType === "textarea" ? (
             <Textarea
               id={id}
               rows={field.rows ?? 4}
@@ -383,7 +399,86 @@ function fieldToSchema(field: FormField): z.ZodTypeAny {
         ? schema.refine((value) => value, requiredMessage)
         : schema;
     }
+    case "goal_rating": {
+      const schema = z
+        .string()
+        .refine(
+          (value) =>
+            value === "" ||
+            field.levels.some((level) => level.value === value),
+          "سطح انتخاب‌شده معتبر نیست.",
+        );
+      return field.required
+        ? schema.min(1, requiredMessage)
+        : schema.optional().or(z.literal(""));
+    }
   }
+}
+
+function GoalRatingLevelPicker({
+  id,
+  field,
+  disabled,
+  value,
+  onSelect,
+  error,
+  errorId,
+}: {
+  id: string;
+  field: Extract<FormField, { fieldType: "goal_rating" }>;
+  disabled: boolean;
+  value?: string;
+  onSelect: (value: string) => void;
+  error?: string;
+  errorId: string;
+}) {
+  const criteria = field.successCriteria?.trim();
+
+  return (
+    <div
+      className="gui-goal-rating mt-3 rounded-xl border border-border/60 bg-background/40 p-4"
+      role="group"
+      aria-labelledby={id}
+    >
+      {criteria ? (
+        <p className="gui-text-sm gui-muted mb-3 whitespace-pre-wrap leading-6">
+          {criteria}
+        </p>
+      ) : null}
+      <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        {field.levels.map((level) => {
+          const selected = value === level.value;
+          return (
+            <li key={level.value}>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => onSelect(level.value)}
+                className={`h-full w-full rounded-lg border p-3 text-right text-xs transition ${
+                  selected
+                    ? "border-primary bg-primary/15 ring-1 ring-primary"
+                    : "border-border bg-surface hover:border-primary/40"
+                }`}
+                aria-pressed={selected}
+              >
+                <p className="font-bold text-primary">
+                  {toFarsiNumber(level.value)}. {level.label}
+                </p>
+                {level.description ? (
+                  <p className="gui-muted mt-2 leading-5">{level.description}</p>
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {error ? (
+        <p id={errorId} className="gui-error-text mt-2" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function isJsonValue(value: unknown): value is JsonValue {

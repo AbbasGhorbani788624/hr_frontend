@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { ExpectationsOwnerReadyGate } from "./ExpectationsOwnerReadyGate";
@@ -7,14 +7,13 @@ import { PerformanceGoalFormModal } from "./PerformanceGoalFormModal";
 import { PerformanceGoalsGoalsList } from "./PerformanceGoalsGoalsList";
 import type { GoalDefinition, OrgScope } from "./types";
 import { useGoalsListProfile } from "./useGoalsListProfile";
-import { PerformanceGoalAiWorkspace } from "./PerformanceGoalAiWorkspace";
-import { useOrgEntityOptions } from "./useOrgEntityOptions";
 
 type PerformanceGoalsTabProps = {
   companyId: string;
   companyName: string;
   scope: OrgScope;
   entityId: string;
+  embedded?: boolean;
 };
 
 export function PerformanceGoalsTab({
@@ -22,15 +21,14 @@ export function PerformanceGoalsTab({
   companyName,
   scope,
   entityId,
+  embedded = false,
 }: PerformanceGoalsTabProps) {
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editGoalId, setEditGoalId] = useState<string | null>(null);
-  const aiScope =
-    scope === "POSITION" || scope === "JOB" ? scope : null;
 
   const entityKey = scope === "COMPANY" ? companyId : entityId;
   const ownerReady = scope === "COMPANY" || Boolean(entityId);
@@ -52,35 +50,29 @@ export function PerformanceGoalsTab({
       ).data.data,
   });
 
-  const { options: ownerOptions } = useOrgEntityOptions(
-    companyId,
-    scope,
-    companyName,
-    false,
-  );
-  const ownerTitle =
-    ownerOptions.find((o) => o.id === entityId)?.label ?? entityId;
-
-  const isAiOnlyOwner = Boolean(aiScope);
-  const canAddGoal = !isAiOnlyOwner && ownerReady;
+  const canAddGoal = ownerReady;
   const canManageGoals = ownerReady;
 
   const filteredGoals = useMemo(() => {
-    let rows = goalsQuery.data ?? [];
-    rows = rows.filter((row) => row.status === "ACTIVE" || row.status === "DRAFT");
-    if (statusFilter === "ACTIVE" || statusFilter === "DRAFT") {
-      rows = rows.filter((row) => row.status === statusFilter);
-    }
+    let rows = (goalsQuery.data ?? []).filter((row) => row.status === "ACTIVE");
     const q = search.trim().toLowerCase();
     if (q) {
-      rows = rows.filter(
-        (row) =>
+      rows = rows.filter((row) => {
+        const code =
+          row.measurementMethod?.trim() || row.kpi?.trim() || "";
+        return (
           row.title.toLowerCase().includes(q) ||
-          (row.kpi ?? "").toLowerCase().includes(q),
-      );
+          (row.description ?? "").toLowerCase().includes(q) ||
+          code.toLowerCase().includes(q)
+        );
+      });
     }
     return rows;
-  }, [goalsQuery.data, statusFilter, search]);
+  }, [goalsQuery.data, search]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, scope, entityKey]);
 
   const invalidateGoals = async () => {
     await profilesQuery.refetch();
@@ -94,8 +86,21 @@ export function PerformanceGoalsTab({
   };
 
   const openCreateGoal = () => {
+    setSelectedGoalId(null);
     setEditGoalId(null);
     setFormOpen(true);
+  };
+
+  const openEditGoal = (id: string) => {
+    setSelectedGoalId(null);
+    setEditGoalId(id);
+    setFormOpen(true);
+  };
+
+  const openViewGoal = (id: string) => {
+    setFormOpen(false);
+    setEditGoalId(null);
+    setSelectedGoalId(id);
   };
 
   const goalsError =
@@ -103,66 +108,41 @@ export function PerformanceGoalsTab({
       ? getApiErrorMessage(goalsQuery.error, "بارگذاری فهرست اهداف ناموفق بود.")
       : null;
 
+  const list = (
+    <PerformanceGoalsGoalsList
+      search={search}
+      onSearchChange={setSearch}
+      page={page}
+      onPageChange={setPage}
+      loading={goalsQuery.isLoading}
+      errorMessage={goalsError}
+      goals={filteredGoals}
+      showAddButton={canAddGoal}
+      canManageRows={canManageGoals}
+      onViewGoal={openViewGoal}
+      onEditGoal={openEditGoal}
+      onCreateGoal={openCreateGoal}
+      listTitle="اهداف تعریف‌شده"
+    />
+  );
+
   return (
-    <div className="space-y-5">
+    <div className={embedded ? "space-y-3" : "space-y-5"}>
       {!ownerReady ? (
         <ExpectationsOwnerReadyGate scope={scope} panelMode="goals" />
-      ) : null}
-
-      {ownerReady && aiScope && entityId ? (
-        <PerformanceGoalAiWorkspace
-          key={`${aiScope}:${entityId}`}
-          companyId={companyId}
-          companyName={companyName}
-          scope={aiScope}
-          ownerId={entityId}
-          ownerTitle={ownerTitle}
-          onSaved={() => void invalidateGoals()}
-        />
-      ) : null}
-
-      {ownerReady ? (
-        <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-          <PerformanceGoalsGoalsList
-            search={search}
-            statusFilter={statusFilter}
-            onSearchChange={setSearch}
-            onStatusFilterChange={setStatusFilter}
-            loading={goalsQuery.isLoading}
-            errorMessage={goalsError}
-            goals={filteredGoals}
-            showAddButton={canAddGoal}
-            canManageRows={canManageGoals}
-            onViewGoal={setSelectedGoalId}
-            onEditGoal={(id) => {
-              setEditGoalId(id);
-              setFormOpen(true);
-            }}
-            onCreateGoal={openCreateGoal}
-            listTitle={
-              isAiOnlyOwner ? "گام ۳ · اهداف ذخیره‌شده" : "گام ۲ · اهداف تعریف‌شده"
-            }
-            emptyStateHint={
-              isAiOnlyOwner
-                ? "هنوز هدفی ذخیره نشده. از بخش هوش مصنوعی بالا تولید و ذخیره کنید."
-                : undefined
-            }
-          />
-        </div>
-      ) : null}
+      ) : (
+        list
+      )}
 
       <GoalDetailDrawer
         key={selectedGoalId ?? "closed"}
         companyId={companyId}
         goalId={selectedGoalId}
         canEdit
+        expectationsSimple
         onClose={() => setSelectedGoalId(null)}
         onUpdated={() => void invalidateGoals()}
-        onEdit={(id) => {
-          setSelectedGoalId(null);
-          setEditGoalId(id);
-          setFormOpen(true);
-        }}
+        onEdit={openEditGoal}
       />
 
       <PerformanceGoalFormModal
@@ -178,6 +158,7 @@ export function PerformanceGoalsTab({
         initialScope={scope}
         initialOwnerId={scope === "COMPANY" ? companyId : entityId}
         editGoalId={editGoalId}
+        simpleOrganizationalMode
       />
     </div>
   );

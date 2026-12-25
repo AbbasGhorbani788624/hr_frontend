@@ -6,13 +6,13 @@ export const BREADCRUMB_SEGMENT_LABELS: Record<string, string> = {
   people: "کارکنان",
   users: "کارکنان",
   employees: "کارکنان",
-  evaluation: "ارزیابی",
+  evaluation: "مدیریت عملکرد",
   templates: "قالب‌های ارزیابی",
   participation: "کارتابل ارزیابی",
   assignments: "تخصیص",
   settings: "تنظیمات",
   "custom-roles": "نقش‌ها و مجوزها",
-  profile: "پروفایل من",
+  profile: "پروفایل",
   "ai-studio": "AI Studio",
   admin: "مدیریت سامانه",
   dashboard: "داشبورد",
@@ -26,7 +26,7 @@ export const STRUCTURE_STEP_BREADCRUMB_LABELS: Record<string, string> = {
   units: "واحدهای سازمانی",
   positions: "پست‌ها",
   jobs: "مشاغل",
-  links: "ارتباط پست–شغل",
+  assignments: "انتساب کارکنان",
 };
 
 export function labelForStructureStep(step: string | null): string {

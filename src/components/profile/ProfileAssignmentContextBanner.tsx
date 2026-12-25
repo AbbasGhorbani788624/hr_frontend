@@ -16,11 +16,6 @@ function assignmentContextIssues(
   if (!context.primaryJobAssignment) {
     issues.push("انتساب شغل فعال ثبت نشده است.");
   }
-  if (context.positionJobRequirementStatus === "INVALID") {
-    issues.push(
-      "برای جفت پست و شغل فعلی، لینک پست–شغل در ساختار سازمان تعریف نشده است.",
-    );
-  }
   return issues;
 }
 

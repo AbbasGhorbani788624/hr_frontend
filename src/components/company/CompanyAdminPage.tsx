@@ -12,6 +12,8 @@ type CompanyAdminPageProps = {
   guide?: string;
   /** Primary actions beside company switcher (e.g. create button) */
   headerActions?: ReactNode;
+  /** بدون سربرگ صفحه؛ محتوا از بالا شروع می‌شود */
+  hidePageHeader?: boolean;
 };
 
 export function CompanyAdminPage({
@@ -20,6 +22,7 @@ export function CompanyAdminPage({
   children,
   guide,
   headerActions,
+  hidePageHeader = false,
 }: CompanyAdminPageProps) {
   const {
     adminCompanies,
@@ -76,13 +79,22 @@ export function CompanyAdminPage({
     ) : null;
 
   return (
-    <PageShell className="mx-auto max-w-6xl space-y-5 pb-8" dir="rtl">
-      <PageHeader
-        eyebrow="مدیریت شرکت"
-        title={title}
-        description={subtitle}
-        actions={headerSlot}
-      />
+    <PageShell
+      className={`mx-auto max-w-6xl pb-8 ${hidePageHeader ? "space-y-3" : "space-y-5"}`}
+      dir="rtl"
+    >
+      {hidePageHeader ? (
+        headerSlot ? (
+          <div className="flex flex-wrap items-end justify-end gap-3">{headerSlot}</div>
+        ) : null
+      ) : (
+        <PageHeader
+          eyebrow=""
+          title={title}
+          description={subtitle}
+          actions={headerSlot}
+        />
+      )}
       {guide ? (
         <p className="rounded-xl border border-primary/20 bg-primary-light/30 px-3 py-2 text-xs leading-6 text-text-primary">
           {guide}

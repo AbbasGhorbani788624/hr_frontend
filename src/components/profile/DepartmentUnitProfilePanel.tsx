@@ -5,7 +5,11 @@ import { getApiErrorMessage } from "../../lib/api";
 import { selfAssignedProfileContentQueryOptions } from "./profileInsightsQuery";
 import { AssignedProfileContentPanel } from "./AssignedProfileContentPanel";
 
-export function DepartmentUnitProfilePanel() {
+export function DepartmentUnitProfilePanel({
+  showPerformanceAndCompetencies = true,
+}: {
+  showPerformanceAndCompetencies?: boolean;
+}) {
   const query = useQuery(selfAssignedProfileContentQueryOptions());
   const department = query.data?.department;
 
@@ -115,16 +119,20 @@ export function DepartmentUnitProfilePanel() {
         </RelatedItems>
       ) : null}
 
-      <AssignedProfileContentPanel
-        kind="performance"
-        scope="DEPARTMENT"
-        title={`اهداف عملکردی واحد ${department.name}`}
-      />
-      <AssignedProfileContentPanel
-        kind="competencies"
-        scope="DEPARTMENT"
-        title={`شایستگی‌های واحد ${department.name}`}
-      />
+      {showPerformanceAndCompetencies ? (
+        <>
+          <AssignedProfileContentPanel
+            kind="performance"
+            scope="DEPARTMENT"
+            title={`اهداف عملکردی واحد ${department.name}`}
+          />
+          <AssignedProfileContentPanel
+            kind="competencies"
+            scope="DEPARTMENT"
+            title={`شایستگی‌های واحد ${department.name}`}
+          />
+        </>
+      ) : null}
     </section>
   );
 }

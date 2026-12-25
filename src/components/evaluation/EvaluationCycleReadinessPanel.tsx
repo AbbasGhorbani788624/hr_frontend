@@ -1,7 +1,10 @@
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import type { EvaluationActivationReadiness } from "../../evaluation/api";
+import type {
+  EvaluationActivationReadiness,
+  EvaluationRelationship,
+} from "../../evaluation/api";
 import {
   evaluationCycleStatusLabels,
   evaluationRelationshipLabels,
@@ -68,6 +71,8 @@ type EvaluationCycleReadinessPanelProps = {
   localFormTemplateRelationships?: string[];
   formTemplateByRelationship?: Record<string, string>;
   relationship?: string;
+  enabledRelationships?: string[];
+  pendingAssignmentRelationships?: EvaluationRelationship[];
   formSelectionError?: boolean;
   scopeReady?: boolean;
   cycleFormPreviewReady?: boolean;
@@ -84,6 +89,8 @@ export function EvaluationCycleReadinessPanel({
   localFormTemplateRelationships = [],
   formTemplateByRelationship = {},
   relationship,
+  enabledRelationships = [],
+  pendingAssignmentRelationships = [],
   formSelectionError = false,
   scopeReady = false,
   cycleFormPreviewReady = false,
@@ -94,16 +101,22 @@ export function EvaluationCycleReadinessPanel({
       return `${toFarsiNumber(String(localValidCount))} تخصیص معتبر در فرم`;
     }
     if (localIncompleteCount > 0) {
-      return `${toFarsiNumber(String(localIncompleteCount))} تخصیص ناقص — بازبینی کنید`;
+      return `${toFarsiNumber(String(localIncompleteCount))} تخصیص ناقص در همین روش — بازبینی کنید`;
+    }
+    if (pendingAssignmentRelationships.length > 0) {
+      const labels = pendingAssignmentRelationships
+        .map((rel) => evaluationRelationshipLabels[rel] ?? rel)
+        .join("، ");
+      return `برای ${labels} هنوز تخصیص معتبر در فرم نیست — تب همان روش را باز کنید، دامنه را ببینید و منتظر پر شدن جدول تخصیص بمانید`;
     }
     if (!scopeReady) {
       return "در بخش «دامنه در سازمان» حداقل یک واحد یا فرد انتخاب کنید تا تخصیص‌ها محاسبه شوند";
     }
     if (!cycleFormPreviewReady) {
-      return "نام دوره و تاریخ شروع را وارد کنید تا پیشنهاد تخصیص ساخته شود (هدف دوره می‌تواند جداگانه تکمیل شود)";
+      return "نام دوره مدیریت عملکرد و تاریخ شروع را وارد کنید تا پیشنهاد تخصیص ساخته شود (هدف می‌تواند جداگانه تکمیل شود)";
     }
     if (!cycleFormActivationReady) {
-      return "پیشنهاد تخصیص آماده می‌شود؛ برای فعال‌سازی، پایان دوره، مهلت سه فاز و هدف دوره (تا ۵۰۰ کاراکتر) را هم تکمیل کنید";
+      return "پیشنهاد تخصیص آماده می‌شود؛ برای فعال‌سازی، پایان دوره، مهلت سه فاز و هدف دوره مدیریت عملکرد (تا ۵۰۰ کاراکتر) را هم تکمیل کنید";
     }
     return "دامنه انتخاب شده؛ در حال آماده‌سازی پیشنهاد تخصیص در جدول بالا";
   })();
@@ -119,9 +132,13 @@ export function EvaluationCycleReadinessPanel({
         آمادگی فعال‌سازی
       </h3>
       <p className="mt-1 text-xs leading-5 text-text-secondary">
-        {relationship === "TOP_DOWN"
-          ? "برای «ارزیابی توسط مدیر» فرم جدا لازم نیست؛ تخصیص‌ها را کامل کنید و دوره را فعال کنید."
-          : "برای روش‌های دیگر، فرم ارزیابی را انتخاب کنید و تخصیص‌ها را کامل کنید، سپس دوره را فعال کنید."}
+        {enabledRelationships.length > 1
+          ? `روش‌های فعال: ${enabledRelationships
+              .map((rel) => evaluationRelationshipLabels[rel] ?? rel)
+              .join("، ")}. برای هر روش تخصیص و (در صورت نیاز) فرم جدا تنظیم کنید.`
+          : relationship === "TOP_DOWN"
+            ? "برای «ارزیابی توسط مدیر» فرم جدا لازم نیست؛ تخصیص‌ها را کامل کنید و دوره را فعال کنید."
+            : "برای روش‌های دیگر، فرم ارزیابی را انتخاب کنید و تخصیص‌ها را کامل کنید، سپس دوره را فعال کنید."}
       </p>
       <ul className="mt-4 space-y-2">
         {relationship === "TOP_DOWN" ? (
@@ -134,6 +151,16 @@ export function EvaluationCycleReadinessPanel({
           ready={localAssignmentReady}
           label={assignmentStatusLabel}
         />
+        {pendingAssignmentRelationships.length > 0
+          ? pendingAssignmentRelationships.map((rel) => (
+              <ReadinessItem
+                key={`pending-assign-${rel}`}
+                ready={false}
+                severity="error"
+                label={`روش «${evaluationRelationshipLabels[rel] ?? rel}»: تخصیص معتبر ثبت نشده — تب بالا را باز کنید`}
+              />
+            ))
+          : null}
         {localFormTemplateRelationships.length > 0
           ? localFormTemplateRelationships.map((rel) => {
               const picked = Boolean(formTemplateByRelationship[rel]);
@@ -163,6 +190,16 @@ export function EvaluationCycleReadinessPanel({
                   : "با فعال‌سازی دوره، تخصیص‌ها ثبت می‌شوند"
               }
             />
+            {(readiness.missingEnabledAssignmentRelationships ?? []).map(
+              (rel) => (
+                <ReadinessItem
+                  key={`missing-${rel}`}
+                  ready={false}
+                  severity="error"
+                  label={`برای «${evaluationRelationshipLabels[rel] ?? rel}» هنوز تخصیصی ثبت نشده است`}
+                />
+              ),
+            )}
             {readiness.requiredRelationships.map((relationship) => {
               const template = readiness.templatesByRelationship[relationship];
               const templateReady = Boolean(template?.ready);

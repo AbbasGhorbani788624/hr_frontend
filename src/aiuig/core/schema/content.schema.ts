@@ -120,6 +120,7 @@ export const formFieldSchema = z
         fieldType: z.literal("text"),
         name: z.string().min(1).max(100),
         label: z.string().min(1).max(200),
+        description: z.string().max(2000).optional(),
         required: z.boolean().optional(),
         placeholder: z.string().max(500).optional(),
         minLength: z.number().int().min(0).max(5000).optional(),
@@ -133,6 +134,7 @@ export const formFieldSchema = z
         fieldType: z.literal("email"),
         name: z.string().min(1).max(100),
         label: z.string().min(1).max(200),
+        description: z.string().max(2000).optional(),
         required: z.boolean().optional(),
         placeholder: z.string().max(500).optional(),
         defaultValue: z.string().email().max(320).optional(),
@@ -144,6 +146,7 @@ export const formFieldSchema = z
         fieldType: z.literal("number"),
         name: z.string().min(1).max(100),
         label: z.string().min(1).max(200),
+        description: z.string().max(2000).optional(),
         required: z.boolean().optional(),
         min: z.number().finite().optional(),
         max: z.number().finite().optional(),
@@ -157,6 +160,7 @@ export const formFieldSchema = z
         fieldType: z.literal("textarea"),
         name: z.string().min(1).max(100),
         label: z.string().min(1).max(200),
+        description: z.string().max(2000).optional(),
         required: z.boolean().optional(),
         placeholder: z.string().max(500).optional(),
         rows: z.number().int().min(2).max(20).optional(),
@@ -169,6 +173,7 @@ export const formFieldSchema = z
         fieldType: z.literal("select"),
         name: z.string().min(1).max(100),
         label: z.string().min(1).max(200),
+        description: z.string().max(2000).optional(),
         required: z.boolean().optional(),
         options: z
           .array(
@@ -190,8 +195,34 @@ export const formFieldSchema = z
         fieldType: z.literal("checkbox"),
         name: z.string().min(1).max(100),
         label: z.string().min(1).max(200),
+        description: z.string().max(2000).optional(),
         required: z.boolean().optional(),
         defaultValue: z.boolean().optional(),
+        visibleWhen: formConditionSchema.optional(),
+      })
+      .strict(),
+    z
+      .object({
+        fieldType: z.literal("goal_rating"),
+        name: z.string().min(1).max(100),
+        label: z.string().min(1).max(200),
+        description: z.string().max(2000).optional(),
+        successCriteria: z.string().max(2000).optional(),
+        goalTitle: z.string().max(200).optional(),
+        required: z.boolean().optional(),
+        levels: z
+          .array(
+            z
+              .object({
+                value: z.string().min(1).max(20),
+                label: z.string().min(1).max(200),
+                description: z.string().max(2000).optional(),
+              })
+              .strict(),
+          )
+          .min(2)
+          .max(10),
+        defaultValue: z.string().min(1).max(20).optional(),
         visibleWhen: formConditionSchema.optional(),
       })
       .strict(),

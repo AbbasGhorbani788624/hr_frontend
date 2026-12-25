@@ -1,7 +1,7 @@
 import { Select } from "../ui/Select";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LoaderCircle, Pencil, Plus, SquareX } from "lucide-react";
+import { LoaderCircle, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
@@ -204,22 +204,6 @@ export function AdminEmployeeAssignmentsPanel({
       setError(getApiErrorMessage(err, "عملیات پست ناموفق بود.")),
   });
 
-  const endPositionMutation = useMutation({
-    mutationFn: async (assignmentId: string) => {
-      await api.post(
-        `/companies/${encodeURIComponent(companyId)}/employees/${encodeURIComponent(employeeId)}/position-assignments/${encodeURIComponent(assignmentId)}/end`,
-        { endDate: todayIso() },
-      );
-    },
-    onSuccess: async () => {
-      toast.success("انتساب پست پایان یافت.");
-      await listQuery.refetch();
-      await invalidateOrg();
-    },
-    onError: (err) =>
-      toast.error(getApiErrorMessage(err, "پایان انتساب پست ناموفق بود.")),
-  });
-
   const openJobCreate = () => {
     setError("");
     setJobId("");
@@ -271,22 +255,6 @@ export function AdminEmployeeAssignmentsPanel({
       setError(getApiErrorMessage(err, "عملیات شغل ناموفق بود.")),
   });
 
-  const endJobMutation = useMutation({
-    mutationFn: async (assignmentId: string) => {
-      await api.post(
-        `/companies/${encodeURIComponent(companyId)}/employees/${encodeURIComponent(employeeId)}/job-assignments/${encodeURIComponent(assignmentId)}/end`,
-        { endDate: todayIso() },
-      );
-    },
-    onSuccess: async () => {
-      toast.success("انتساب شغل پایان یافت.");
-      await jobListQuery.refetch();
-      await invalidateOrg();
-    },
-    onError: (err) =>
-      toast.error(getApiErrorMessage(err, "پایان انتساب شغل ناموفق بود.")),
-  });
-
   const jobs = catalogsQuery.data?.jobs ?? [];
   const jobSelectOptions =
     jobModal?.mode === "replace"
@@ -298,6 +266,22 @@ export function AdminEmployeeAssignmentsPanel({
   const positions = catalogsQuery.data?.positions ?? [];
   const departments = catalogsQuery.data?.departments ?? [];
   const departmentNameById = new Map(departments.map((d) => [d.id, d.name]));
+
+  const positionRows = listQuery.data ?? [];
+  const jobRows = jobListQuery.data ?? [];
+
+  const { activePosition, positionHistory } = useMemo(() => {
+    const active =
+      positionRows.find((row) => row.status === "ACTIVE") ?? null;
+    const history = positionRows.filter((row) => row.id !== active?.id);
+    return { activePosition: active, positionHistory: history };
+  }, [positionRows]);
+
+  const { activeJob, jobHistory } = useMemo(() => {
+    const active = jobRows.find((row) => row.status === "ACTIVE") ?? null;
+    const history = jobRows.filter((row) => row.id !== active?.id);
+    return { activeJob: active, jobHistory: history };
+  }, [jobRows]);
 
   const workUnitLabel = (row: PositionAssignment) => {
     if (row.workDepartment?.name) return row.workDepartment.name;
@@ -318,131 +302,171 @@ export function AdminEmployeeAssignmentsPanel({
           انتساب پست و واحد سازمانی
         </h2>
         <p className="text-xs leading-5 text-text-secondary">
-          برای نمایش اطلاعات سازمانی مرتبط در پروفایل کارمند، واحد سازمانی را
-          مشخص کنید. برای تغییر پست، از «تغییر پست» استفاده کنید.
+          هر کارمند فقط یک پست فعال دارد. برای تغییر پست، سابقهٔ قبلی با تاریخ
+          پایان در سیستم باقی می‌ماند.
         </p>
-        <Button
-          type="button"
-          onClick={openPositionCreate}
-          className="h-9 gap-1 rounded-xl bg-primary px-3 text-xs text-white"
-        >
-          <Plus className="size-4" />
-          انتساب پست جدید
-        </Button>
+        {!activePosition ? (
+          <Button
+            type="button"
+            onClick={openPositionCreate}
+            className="h-9 gap-1 rounded-xl bg-primary px-3 text-xs text-white"
+          >
+            <Plus className="size-4" />
+            تعیین پست
+          </Button>
+        ) : null}
         {listQuery.isLoading ? (
           <LoaderCircle className="size-5 animate-spin" />
         ) : (
-          <ul className="space-y-2 text-sm">
-            {(listQuery.data ?? []).map((row) => (
-              <li
-                key={row.id}
-                className="rounded-xl border border-border px-3 py-2"
-              >
+          <div className="space-y-3 text-sm">
+            {activePosition ? (
+              <div className="rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
+                <div className="mb-1 text-xs font-semibold text-primary">
+                  پست فعال
+                </div>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="font-medium text-text-primary">
-                      {row.position?.title ?? row.positionId}
-                      {row.isPrimary ? " · اصلی" : ""}
+                      {activePosition.position?.title ??
+                        activePosition.positionId}
                     </div>
                     <div className="text-xs text-text-secondary">
-                      واحد سازمانی: {workUnitLabel(row)} —{" "}
-                      {formatPersianDate(row.startDate)}
-                      {row.endDate
-                        ? ` تا ${formatPersianDate(row.endDate)}`
-                        : ""}{" "}
-                      — وضعیت: {positionAssignmentStatusLabel(row.status)}
+                      واحد سازمانی: {workUnitLabel(activePosition)} — از{" "}
+                      {formatPersianDate(activePosition.startDate)} — وضعیت:{" "}
+                      {positionAssignmentStatusLabel(activePosition.status)}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1">
-                    {row.status === "ACTIVE" ? (
-                      <>
-                        <Button
-                          type="button"
-                          onClick={() => openPositionEdit(row)}
-                          className="h-8 gap-1 rounded-lg border border-border px-2 text-xs"
-                        >
-                          <Pencil className="size-3.5" />
-                          ویرایش واحد
-                        </Button>
-                        <Button
-                          type="button"
-                          onClick={() => openPositionReplace(row)}
-                          className="h-8 rounded-lg border border-border px-2 text-xs"
-                        >
-                          تغییر پست
-                        </Button>
-                        <Button
-                          type="button"
-                          onClick={() =>
-                            void endPositionMutation.mutate(row.id)
-                          }
-                          className="h-8 gap-1 rounded-lg border border-danger/30 px-2 text-xs text-danger"
-                        >
-                          <SquareX className="size-3.5" />
-                          پایان
-                        </Button>
-                      </>
-                    ) : null}
+                    <Button
+                      type="button"
+                      onClick={() => openPositionEdit(activePosition)}
+                      className="h-8 gap-1 rounded-lg border border-border px-2 text-xs"
+                    >
+                      <Pencil className="size-3.5" />
+                      ویرایش واحد
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => openPositionReplace(activePosition)}
+                      className="h-8 rounded-lg border border-border px-2 text-xs"
+                    >
+                      تغییر پست
+                    </Button>
                   </div>
                 </div>
-              </li>
-            ))}
-          </ul>
+              </div>
+            ) : (
+              <p className="text-xs text-text-secondary">
+                پست فعالی ثبت نشده است.
+              </p>
+            )}
+            {positionHistory.length > 0 ? (
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-text-secondary">
+                  تاریخچه پست
+                </div>
+                <ul className="space-y-2">
+                  {positionHistory.map((row) => (
+                    <li
+                      key={row.id}
+                      className="rounded-xl border border-border px-3 py-2"
+                    >
+                      <div className="font-medium text-text-primary">
+                        {row.position?.title ?? row.positionId}
+                      </div>
+                      <div className="text-xs text-text-secondary">
+                        واحد: {workUnitLabel(row)} —{" "}
+                        {formatPersianDate(row.startDate)}
+                        {row.endDate
+                          ? ` تا ${formatPersianDate(row.endDate)}`
+                          : ""}{" "}
+                        — {positionAssignmentStatusLabel(row.status)}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
         )}
       </div>
 
       <div className="space-y-3 rounded-2xl border border-border bg-surface p-5">
         <h2 className="text-sm font-bold text-text-primary">انتساب شغل</h2>
-        <Button
-          type="button"
-          onClick={openJobCreate}
-          className="h-9 gap-1 rounded-xl bg-primary px-3 text-xs text-white"
-        >
-          <Plus className="size-4" />
-          انتساب شغل جدید
-        </Button>
+        <p className="text-xs leading-5 text-text-secondary">
+          هر کارمند فقط یک شغل فعال دارد؛ تغییر شغل، رکورد قبلی را با تاریخ
+          مؤثر خاتمه می‌دهد.
+        </p>
+        {!activeJob ? (
+          <Button
+            type="button"
+            onClick={openJobCreate}
+            className="h-9 gap-1 rounded-xl bg-primary px-3 text-xs text-white"
+          >
+            <Plus className="size-4" />
+            تعیین شغل
+          </Button>
+        ) : null}
         {jobListQuery.isLoading ? (
           <LoaderCircle className="size-5 animate-spin" />
         ) : (
-          <ul className="space-y-2 text-sm">
-            {(jobListQuery.data ?? []).map((row) => (
-              <li
-                key={row.id}
-                className="rounded-xl border border-border px-3 py-2"
-              >
+          <div className="space-y-3 text-sm">
+            {activeJob ? (
+              <div className="rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
+                <div className="mb-1 text-xs font-semibold text-primary">
+                  شغل فعال
+                </div>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="font-medium">
-                      {row.job?.title ?? row.jobId}
-                      {row.isPrimary ? " · اصلی" : ""}
+                      {activeJob.job?.title ?? activeJob.jobId}
                     </div>
                     <div className="text-xs text-text-secondary">
-                      وضعیت: {jobAssignmentStatusLabel(row.status)}
+                      از {formatPersianDate(activeJob.startDate)} — وضعیت:{" "}
+                      {jobAssignmentStatusLabel(activeJob.status)}
                     </div>
                   </div>
-                  {row.status === "ACTIVE" ? (
-                    <div className="flex gap-1">
-                      <Button
-                        type="button"
-                        onClick={() => openJobReplace(row)}
-                        className="h-8 rounded-lg border border-border px-2 text-xs"
-                      >
-                        تغییر شغل
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={() => void endJobMutation.mutate(row.id)}
-                        className="h-8 gap-1 rounded-lg border border-danger/30 px-2 text-xs text-danger"
-                      >
-                        <SquareX className="size-3.5" />
-                        پایان
-                      </Button>
-                    </div>
-                  ) : null}
+                  <Button
+                    type="button"
+                    onClick={() => openJobReplace(activeJob)}
+                    className="h-8 rounded-lg border border-border px-2 text-xs"
+                  >
+                    تغییر شغل
+                  </Button>
                 </div>
-              </li>
-            ))}
-          </ul>
+              </div>
+            ) : (
+              <p className="text-xs text-text-secondary">
+                شغل فعالی ثبت نشده است.
+              </p>
+            )}
+            {jobHistory.length > 0 ? (
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-text-secondary">
+                  تاریخچه شغل
+                </div>
+                <ul className="space-y-2">
+                  {jobHistory.map((row) => (
+                    <li
+                      key={row.id}
+                      className="rounded-xl border border-border px-3 py-2"
+                    >
+                      <div className="font-medium">
+                        {row.job?.title ?? row.jobId}
+                      </div>
+                      <div className="text-xs text-text-secondary">
+                        {formatPersianDate(row.startDate)}
+                        {row.endDate
+                          ? ` تا ${formatPersianDate(row.endDate)}`
+                          : ""}{" "}
+                        — {jobAssignmentStatusLabel(row.status)}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
         )}
       </div>
 

@@ -60,10 +60,17 @@ export function EvaluationAssignmentEndAiSection({
     !Number.isNaN(new Date(closesAt as string).getTime()) &&
     new Date(closesAt as string).getTime() < currentTime;
 
-  const canPostAi = finalPhaseOpen && Boolean(posterRole) && isEvaluator;
+  const canPostAi =
+    finalPhaseOpen &&
+    Boolean(posterRole) &&
+    ((posterRole === "EVALUATOR" && isEvaluator) ||
+      (posterRole === "EVALUATEE" && isEvaluatee));
   const formSubmitted = finalForm?.status === "SUBMITTED";
   const hasPersistedFinalFormQuestions =
     (finalForm?.formSchema?.questions?.length ?? 0) > 0;
+  const isFormSubmitter =
+    (posterRole === "EVALUATOR" && isEvaluator) ||
+    (posterRole === "EVALUATEE" && isEvaluatee);
   const showGeneratePanel =
     isEvaluator &&
     finalPhaseOpen &&

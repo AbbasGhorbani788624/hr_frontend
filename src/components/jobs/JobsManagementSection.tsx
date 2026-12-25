@@ -1,14 +1,8 @@
 import { Select } from "../ui/Select";
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  Eye,
-  LoaderCircle,
-  Pencil,
-  Plus,
-  Power,
-  Trash2,
-} from "lucide-react";
+import { LoaderCircle, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { PaginationControls } from "../ui/PaginationControls";
@@ -45,6 +39,9 @@ type StatusFilter = "" | JobStatus;
 
 const pageSize = 10;
 
+const filterSelectClass =
+  "h-10 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+
 function isStatusFilter(value: string): value is StatusFilter {
   return value === "" || value === "ACTIVE" || value === "INACTIVE";
 }
@@ -52,13 +49,9 @@ function isStatusFilter(value: string): value is StatusFilter {
 export function JobsManagementSection({
   companyId: _companyId,
   showCareerHierarchy = false,
-  initialEditJobId,
-  onOpenJobDetail,
 }: {
   companyId: string;
   showCareerHierarchy?: boolean;
-  initialEditJobId?: string;
-  onOpenJobDetail?: (jobId: string) => void;
 }) {
   const [jobs, setJobs] = useState<JobRecord[]>([]);
   const [pagination, setPagination] = useState<
@@ -78,7 +71,30 @@ export function JobsManagementSection({
     },
   });
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
+  const [jobFamilyFilterId, setJobFamilyFilterId] = useState("");
+  const [parentJobFilterId, setParentJobFilterId] = useState("");
   const [page, setPage] = useState(1);
+
+  const jobFamiliesQuery = useQuery({
+    queryKey: ["company", "job-families", "list-filter"],
+    queryFn: async () =>
+      (
+        await api.get<{
+          success: true;
+          data: { id: string; name: string }[];
+        }>("/company/job-families")
+      ).data.data,
+  });
+
+  const parentJobOptionsQuery = useQuery({
+    queryKey: ["company", "jobs", "parent-filter-options"],
+    queryFn: async () =>
+      (
+        await api.get<JobsResponse>("/company/jobs", {
+          params: { page: 1, limit: 100, status: "ACTIVE" },
+        })
+      ).data.data,
+  });
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [activeJob, setActiveJob] = useState<JobRecord | null | undefined>(
     undefined,
@@ -90,41 +106,14 @@ export function JobsManagementSection({
   );
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
   useEffect(() => {
-    if (!initialEditJobId) {
-      return;
-    }
-    const match = jobs.find((job) => job.id === initialEditJobId);
-    if (match) {
-      setActiveJob(match);
-      return;
-    }
-    let isMounted = true;
-    api
-      .get<{ success: true; data: JobRecord }>(
-        `/company/jobs/${encodeURIComponent(initialEditJobId)}`,
-      )
-      .then(({ data }) => {
-        if (isMounted) {
-          setActiveJob(data.data);
-        }
-      })
-      .catch(() => {
-        if (isMounted) {
-          setActiveJob(undefined);
-        }
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, [initialEditJobId, jobs]);
-
-  useEffect(() => {
     let isMounted = true;
     const params = {
       page,
       limit: pageSize,
       ...(search ? { search } : {}),
       ...(statusFilter ? { status: statusFilter } : {}),
+      ...(jobFamilyFilterId ? { jobFamilyId: jobFamilyFilterId } : {}),
+      ...(parentJobFilterId ? { parentJobId: parentJobFilterId } : {}),
     };
 
     api
@@ -152,7 +141,22 @@ export function JobsManagementSection({
     return () => {
       isMounted = false;
     };
-  }, [loadAttempt, page, search, statusFilter]);
+  }, [loadAttempt, page, search, statusFilter, jobFamilyFilterId, parentJobFilterId]);
+
+  const hasListFilters =
+    Boolean(search.trim()) ||
+    Boolean(statusFilter) ||
+    Boolean(jobFamilyFilterId) ||
+    Boolean(parentJobFilterId);
+
+  const clearListFilters = () => {
+    setSearchDraft("");
+    setStatusFilter("");
+    setJobFamilyFilterId("");
+    setParentJobFilterId("");
+    setPage(1);
+    setIsLoading(true);
+  };
 
   const refreshJobs = () => {
     setLoadError("");
@@ -284,6 +288,76 @@ export function JobsManagementSection({
               <option value="INACTIVE">غیرفعال</option>
             </Select>
           </div>
+          <div className="min-w-44">
+            <label
+              htmlFor="job-family-filter"
+              className="mb-2 block text-sm font-medium text-text-primary"
+            >
+              دسته شغلی
+            </label>
+            <Select
+              id="job-family-filter"
+              value={jobFamilyFilterId}
+              onChange={(event) => {
+                setJobFamilyFilterId(event.currentTarget.value);
+                setPage(1);
+                setIsLoading(true);
+              }}
+              className={filterSelectClass}
+              aria-label="فیلتر دسته شغلی"
+            >
+              <option value="">همه</option>
+              {(jobFamiliesQuery.data ?? []).map((family) => (
+                <option key={family.id} value={family.id}>
+                  {family.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="min-w-44">
+            <label
+              htmlFor="job-parent-filter"
+              className="mb-2 block text-sm font-medium text-text-primary"
+            >
+              شغل والد
+            </label>
+            <Select
+              id="job-parent-filter"
+              value={parentJobFilterId}
+              onChange={(event) => {
+                setParentJobFilterId(event.currentTarget.value);
+                setPage(1);
+                setIsLoading(true);
+              }}
+              className={filterSelectClass}
+              aria-label="فیلتر شغل والد"
+            >
+              <option value="">همه</option>
+              {(parentJobOptionsQuery.data ?? []).map((job) => (
+                <option key={job.id} value={job.id}>
+                  {job.title}
+                  {job.code ? ` (${job.code})` : ""}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+          {pagination ? (
+            <span>
+              {toFarsiNumber(String(jobs.length))} از{" "}
+              {toFarsiNumber(String(pagination.total))} شغل
+            </span>
+          ) : null}
+          {hasListFilters ? (
+            <Button
+              type="button"
+              onClick={clearListFilters}
+              className="h-8 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-text-secondary hover:bg-surface"
+            >
+              پاک کردن فیلترها
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -309,7 +383,7 @@ export function JobsManagementSection({
         title={activeJob ? "ویرایش شغل" : "شغل جدید"}
         description={
           showCareerHierarchy
-            ? "عنوان الزامی است. برای هر ترکیب «نوع شغل + سطح» یک رکورد جدا ایجاد کنید."
+            ? "عنوان الزامی است. برای هر ترکیب «دسته شغلی + سطح» یک رکورد جدا ایجاد کنید."
             : "عنوان الزامی است."
         }
         onClose={() => setActiveJob(undefined)}
@@ -337,8 +411,19 @@ export function JobsManagementSection({
       ) : jobs.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
           <p className="text-sm font-semibold text-text-primary">
-            شغلی با این شرایط پیدا نشد.
+            {hasListFilters
+              ? "شغلی با این جستجو و فیلترها پیدا نشد"
+              : "هنوز شغلی ثبت نشده است"}
           </p>
+          {hasListFilters ? (
+            <Button
+              type="button"
+              onClick={clearListFilters}
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-semibold"
+            >
+              پاک کردن فیلترها
+            </Button>
+          ) : null}
         </div>
       ) : (
         <>
@@ -346,13 +431,12 @@ export function JobsManagementSection({
             <table className={`min-w-[76rem] ${dataTableClassName}`}>
               <thead className="border-b border-border bg-background text-xs text-text-secondary">
                 <tr>
+                  <th className={dataTableHeadCellClassName}>کد</th>
                   <th className={dataTableHeadCellClassName}>عنوان شغل</th>
                   <th className={dataTableHeadCellClassName}>وضعیت</th>
-                  <th className={dataTableHeadCellClassName}>خانواده</th>
+                  <th className={dataTableHeadCellClassName}>دسته شغلی</th>
                   <th className={dataTableHeadCellClassName}>سطح</th>
                   <th className={dataTableHeadCellClassName}>شغل والد</th>
-                  <th className={dataTableHeadCellClassName}>نوع استخدام</th>
-                  <th className={dataTableHeadCellClassName}>حداقل سابقه</th>
                   <th className={dataTableHeadCellClassName}>شرح و هدف</th>
                   <th className={dataTableHeadCellClassName}>عملیات</th>
                 </tr>
@@ -363,6 +447,15 @@ export function JobsManagementSection({
                     key={job.id}
                     className="border-b border-border last:border-b-0"
                   >
+                    <td className={dataTableBodyCellClassName}>
+                      <span
+                        dir="ltr"
+                        className="block truncate font-mono text-xs text-text-secondary"
+                        title={job.code ?? ""}
+                      >
+                        {job.code ?? "—"}
+                      </span>
+                    </td>
                     <td className={dataTableBodyCellClassName}>
                       <span className="block truncate" title={job.title}>
                         {job.title}
@@ -391,14 +484,6 @@ export function JobsManagementSection({
                         : (job.parentJob?.title ?? "—")}
                     </td>
                     <td className={dataTableBodyCellClassName}>
-                      {job.employmentCategory ?? "—"}
-                    </td>
-                    <td className={dataTableBodyCellClassName}>
-                      {job.minimumExperience == null
-                        ? "—"
-                        : `${toFarsiNumber(job.minimumExperience)} سال`}
-                    </td>
-                    <td className={dataTableBodyCellClassName}>
                       <span
                         className="block truncate"
                         title={
@@ -414,13 +499,6 @@ export function JobsManagementSection({
                       className={`${dataTableBodyCellClassName} table-actions-cell`}
                     >
                       <div className={tableActionsClassName}>
-                        {onOpenJobDetail ? (
-                          <TableActionButton
-                            icon={Eye}
-                            label="جزئیات شغل"
-                            onClick={() => onOpenJobDetail(job.id)}
-                          />
-                        ) : null}
                         <TableActionButton
                           icon={Pencil}
                           label="ویرایش شغل"

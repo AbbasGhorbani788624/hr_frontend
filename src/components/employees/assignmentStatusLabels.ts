@@ -19,9 +19,9 @@ export function jobAssignmentStatusLabel(status: string) {
 }
 
 const positionJobRequirementStatusLabels: Record<string, string> = {
-  VALID: "لینک پست–شغل تأیید شده",
-  INVALID: "لینک پست–شغل تعریف نشده",
-  NOT_APPLICABLE: "پست یا شغل فعال نیست",
+  VALID: "پست و شغل در این تاریخ هم‌پوشان هستند",
+  INVALID: "پست و شغل در این تاریخ هم‌پوشانی ندارند",
+  NOT_APPLICABLE: "پست یا شغل primary در این تاریخ نیست",
 };
 
 export function positionJobRequirementStatusLabel(status: string) {

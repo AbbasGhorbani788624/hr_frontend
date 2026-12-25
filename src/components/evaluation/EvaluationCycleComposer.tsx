@@ -8,9 +8,10 @@ import {
   Store,
   Users,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EvaluationComposeAssignmentsSection } from "./EvaluationComposeAssignmentsSection";
+import { EvaluationTopDownDelegatedEvaluatorPanel } from "./EvaluationTopDownDelegatedEvaluatorPanel";
 import { EvaluationCycleReadinessPanel } from "./EvaluationCycleReadinessPanel";
 import { EvaluationCycleFormTemplatesSection } from "./EvaluationCycleFormTemplatesSection";
 import { Button } from "../ui/Button";
@@ -56,8 +57,22 @@ import {
   loadEmployeesInTopDownScope,
   shouldShowBottomUpAllEvaluateUnitManagerOption,
 } from "../../evaluation/topDownScopeEmployees";
+import {
+  setTopDownScopeIncludeDescendants,
+  syncTopDownDepartmentScopes,
+  type TopDownDepartmentScope,
+} from "../../evaluation/topDownDepartmentScope";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
-
+import {
+  ALL_EVALUATION_RELATIONSHIPS,
+  assignmentsToComposeSnapshots,
+  countValidComposeRows,
+  emptyRelationshipComposeSnapshot,
+  normalizeEnabledRelationships,
+  type ComposeRow,
+  type RelationshipComposeSnapshot,
+  type TopDownAssignmentMode,
+} from "../../evaluation/evaluationCycleMultiRelationshipCompose";
 const fieldClassName =
   "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
@@ -102,22 +117,6 @@ const relationshipOptions: {
   },
 ];
 
-type ComposeRow = {
-  key: string;
-  evaluateeEmployeeId: string;
-  evaluateeName: string;
-  evaluateeDepartmentName: string | null;
-  evaluateePositionTitle: string | null;
-  evaluatorEmployeeId: string;
-  evaluatorName: string;
-  source: EvaluationAssignmentSource;
-  warningCode: string | null;
-  externalDisplayName: string;
-  externalEmail: string;
-  externalOrganization: string;
-  externalPhone: string;
-};
-
 type EvaluationCycleComposerProps = {
   companyId: string;
   cycle?: EvaluationCycle | null;
@@ -135,15 +134,35 @@ export function EvaluationCycleComposer({
   const [values, setValues] = useState<CycleFormValues>(
     cycle ? cycleToFormValues(cycle) : emptyCycleFormValues(),
   );
-  const [relationship, setRelationship] =
-    useState<EvaluationRelationship>("TOP_DOWN");
+  const [enabledRelationships, setEnabledRelationships] = useState<
+    EvaluationRelationship[]
+  >(() => normalizeEnabledRelationships(cycle?.enabledRelationships));
+  const [activeRelationship, setActiveRelationship] =
+    useState<EvaluationRelationship>(
+      () => normalizeEnabledRelationships(cycle?.enabledRelationships)[0],
+    );
+  const relationship = activeRelationship;
+  const composeSnapshotsRef = useRef<
+    Partial<Record<EvaluationRelationship, RelationshipComposeSnapshot>>
+  >({});
   const [departmentIds, setDepartmentIds] = useState<string[]>([]);
+  const [topDownDepartmentScopes, setTopDownDepartmentScopes] = useState<
+    TopDownDepartmentScope[]
+  >([]);
   const [employeeIds, setEmployeeIds] = useState<string[]>([]);
   const [rows, setRows] = useState<ComposeRow[]>([]);
   const [bottomUpAllEvaluateUnitManager, setBottomUpAllEvaluateUnitManager] =
     useState(false);
   const [topDownAllEvaluatedByUnitManager, setTopDownAllEvaluatedByUnitManager] =
     useState(false);
+  const [topDownAssignmentMode, setTopDownAssignmentMode] =
+    useState<TopDownAssignmentMode>("HIERARCHY");
+  const [topDownDelegatedEvaluatorEmployeeId, setTopDownDelegatedEvaluatorEmployeeId] =
+    useState("");
+  const [
+    topDownDelegatedEvaluatorDisplayName,
+    setTopDownDelegatedEvaluatorDisplayName,
+  ] = useState("");
   const [pendingTopDownMode, setPendingTopDownMode] = useState<
     boolean | null
   >(null);
@@ -160,8 +179,94 @@ export function EvaluationCycleComposer({
   const [previewAnnouncement, setPreviewAnnouncement] = useState("");
   const silentPreviewRef = useRef(false);
   const skipAutoPreviewRef = useRef(Boolean(cycle?.id));
+  const scrollRestoreYRef = useRef<number | null>(null);
   const rowsLengthRef = useRef(0);
   rowsLengthRef.current = rows.length;
+
+  const updateTopDownDepartmentSelection = (ids: string[]) => {
+    setDepartmentIds(ids);
+    setTopDownDepartmentScopes((current) =>
+      syncTopDownDepartmentScopes(ids, current, false),
+    );
+    setRows([]);
+  };
+
+  const captureComposeSnapshot = (): RelationshipComposeSnapshot => ({
+    departmentIds,
+    topDownDepartmentScopes,
+    employeeIds,
+    rows,
+    bottomUpAllEvaluateUnitManager,
+    topDownAllEvaluatedByUnitManager,
+    topDownAssignmentMode,
+    topDownDelegatedEvaluatorEmployeeId,
+    topDownDelegatedEvaluatorDisplayName,
+    seedEvaluatorEmployeeId,
+    externalContact,
+  });
+
+  const applyComposeSnapshot = (snap: RelationshipComposeSnapshot) => {
+    setDepartmentIds(snap.departmentIds);
+    setTopDownDepartmentScopes(
+      snap.topDownDepartmentScopes?.length > 0
+        ? snap.topDownDepartmentScopes.map((scope) => ({ ...scope }))
+        : syncTopDownDepartmentScopes(snap.departmentIds, [], false),
+    );
+    setEmployeeIds(snap.employeeIds);
+    setRows(snap.rows);
+    setBottomUpAllEvaluateUnitManager(snap.bottomUpAllEvaluateUnitManager);
+    setTopDownAllEvaluatedByUnitManager(snap.topDownAllEvaluatedByUnitManager);
+    setTopDownAssignmentMode(snap.topDownAssignmentMode ?? "HIERARCHY");
+    setTopDownDelegatedEvaluatorEmployeeId(
+      snap.topDownDelegatedEvaluatorEmployeeId ?? "",
+    );
+    setTopDownDelegatedEvaluatorDisplayName(
+      snap.topDownDelegatedEvaluatorDisplayName ?? "",
+    );
+    setSeedEvaluatorEmployeeId(snap.seedEvaluatorEmployeeId);
+    setExternalContact(snap.externalContact);
+  };
+
+  const switchActiveRelationship = (next: EvaluationRelationship) => {
+    if (next === activeRelationship) {
+      return;
+    }
+    scrollRestoreYRef.current = window.scrollY;
+    composeSnapshotsRef.current[activeRelationship] = captureComposeSnapshot();
+    const snap =
+      composeSnapshotsRef.current[next] ?? emptyRelationshipComposeSnapshot();
+    applyComposeSnapshot(snap);
+    setActiveRelationship(next);
+  };
+
+  const toggleEnabledRelationship = (rel: EvaluationRelationship) => {
+    setEnabledRelationships((current) => {
+      const has = current.includes(rel);
+      if (has && current.length <= 1) {
+        toast.message("حداقل یک روش ارزیابی باید فعال بماند.");
+        return current;
+      }
+      const next = has
+        ? current.filter((item) => item !== rel)
+        : [...current, rel];
+      if (has && activeRelationship === rel) {
+        scrollRestoreYRef.current = window.scrollY;
+        const fallback = next[0] ?? "TOP_DOWN";
+        composeSnapshotsRef.current[rel] = captureComposeSnapshot();
+        const snap =
+          composeSnapshotsRef.current[fallback] ??
+          emptyRelationshipComposeSnapshot();
+        applyComposeSnapshot(snap);
+        setActiveRelationship(fallback);
+      }
+      if (!has) {
+        composeSnapshotsRef.current[rel] =
+          composeSnapshotsRef.current[rel] ??
+          emptyRelationshipComposeSnapshot();
+      }
+      return next;
+    });
+  };
 
   const departmentsQuery = useQuery({
     queryKey: ["evaluation", companyId, "departments"],
@@ -222,28 +327,55 @@ export function EvaluationCycleComposer({
 
   useEffect(() => {
     if (!cycle?.id || !existingAssignmentsQuery.data?.length) return;
-    setRows(
-      existingAssignmentsQuery.data.map((a, index) => ({
-        key: a.id ?? `load-${index}`,
-        evaluateeEmployeeId: a.evaluateeEmployeeId,
-        evaluateeName: a.evaluatee?.name ?? a.evaluateeEmployeeId.slice(0, 8),
-        evaluateeDepartmentName: null,
-        evaluateePositionTitle: null,
-        evaluatorEmployeeId: a.evaluatorEmployeeId ?? "",
-        evaluatorName: a.evaluatorEmployee?.name ?? "",
-        source: (a.orgSnapshot?.assignmentSource as EvaluationAssignmentSource) ?? "MANUAL",
-        warningCode: a.evaluatorEmployeeId ? null : "EVALUATOR_REQUIRED",
-        externalDisplayName: "",
-        externalEmail: "",
-        externalOrganization: "",
-        externalPhone: "",
-      })),
+    const byRelationship = assignmentsToComposeSnapshots(
+      existingAssignmentsQuery.data,
     );
+    composeSnapshotsRef.current = {
+      ...composeSnapshotsRef.current,
+      ...byRelationship,
+    };
+    const relsFromAssignments = Object.keys(
+      byRelationship,
+    ) as EvaluationRelationship[];
+    if (relsFromAssignments.length) {
+      setEnabledRelationships((current) => {
+        const merged = normalizeEnabledRelationships([
+          ...current,
+          ...relsFromAssignments,
+        ]);
+        return merged;
+      });
+    }
+    const active =
+      activeRelationship in byRelationship
+        ? activeRelationship
+        : relsFromAssignments[0];
+    if (active && byRelationship[active]) {
+      applyComposeSnapshot(byRelationship[active]!);
+      setActiveRelationship(active);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per assignment fetch
   }, [cycle?.id, existingAssignmentsQuery.data]);
+
+  useEffect(() => {
+    if (!cycle?.enabledRelationships?.length) {
+      return;
+    }
+    setEnabledRelationships(normalizeEnabledRelationships(cycle.enabledRelationships));
+  }, [cycle?.id, cycle?.enabledRelationships]);
 
   useEffect(() => {
     setFormTemplateByRelationship(cycle?.formTemplateByRelationship ?? {});
   }, [cycle?.id, cycle?.formTemplateByRelationship]);
+
+  useLayoutEffect(() => {
+    if (scrollRestoreYRef.current === null) {
+      return;
+    }
+    const y = scrollRestoreYRef.current;
+    scrollRestoreYRef.current = null;
+    window.scrollTo({ top: y, left: 0, behavior: "instant" });
+  }, [activeRelationship]);
 
   const readinessQuery = useQuery({
     queryKey: ["evaluation", companyId, "cycles", cycle?.id, "readiness"],
@@ -251,15 +383,18 @@ export function EvaluationCycleComposer({
     queryFn: () => getEvaluationCycleReadiness(companyId, cycle!.id),
   });
 
+  const topDownUsesDelegated =
+    relationship === "TOP_DOWN" && topDownAssignmentMode === "UNIT_DELEGATED";
+
   const scopeReady = isScopeReady(
     relationship,
     departmentIds,
     employeeIds,
     salesDepartmentId,
     seedEvaluatorEmployeeId,
+    topDownAssignmentMode,
+    topDownDelegatedEvaluatorEmployeeId,
   );
-
-  const scopeDepartmentIds = departmentIds;
 
   const scopeEmployeesQuery = useQuery({
     queryKey: [
@@ -267,56 +402,58 @@ export function EvaluationCycleComposer({
       companyId,
       "compose-scope-employees",
       relationship,
-      scopeDepartmentIds,
+      departmentIds,
       employeeIds,
+      topDownAssignmentMode,
+      topDownDepartmentScopes,
     ],
     enabled: Boolean(companyId) && scopeReady,
     queryFn: () =>
       loadEmployeesInTopDownScope(
         companyId,
-        scopeDepartmentIds,
+        topDownDepartmentScopes,
+        departments,
         employeeIds,
-        false,
       ).then((map) => [...map.values()]),
   });
+
   const scopeEmployees = scopeEmployeesQuery.data ?? [];
 
   const previewMutation = useMutation({
     mutationFn: async () => {
       const bottomUpUseExplicitEmployees =
         relationship === "BOTTOM_UP" && employeeIds.length > 0;
-      const base = {
+      const selection = {
         relationship,
         departmentIds: bottomUpUseExplicitEmployees ? [] : departmentIds,
-        employeeIds,
-        includeDescendants: false,
-        startDate: values.startDate,
-      };
-      const selection = {
-        relationship: base.relationship,
-        departmentIds: base.departmentIds,
-        employeeIds: base.employeeIds,
-        includeDescendants: base.includeDescendants,
-        bottomUpAllEvaluateUnitManager:
-          relationship === "BOTTOM_UP"
-            ? bottomUpAllEvaluateUnitManager
+        employeeIds:
+          relationship === "TOP_DOWN" && topDownUsesDelegated ? [] : employeeIds,
+        topDownDepartmentScopes:
+          relationship === "TOP_DOWN" && topDownDepartmentScopes.length > 0
+            ? topDownDepartmentScopes
             : undefined,
+        bottomUpAllEvaluateUnitManager:
+          relationship === "BOTTOM_UP" ? bottomUpAllEvaluateUnitManager : undefined,
         topDownAllEvaluatedByUnitManager:
-          relationship === "TOP_DOWN"
+          relationship === "TOP_DOWN" && topDownAssignmentMode === "HIERARCHY"
             ? topDownAllEvaluatedByUnitManager
+            : undefined,
+        topDownDelegatedEvaluatorEmployeeId:
+          relationship === "TOP_DOWN" && topDownUsesDelegated
+            ? topDownDelegatedEvaluatorEmployeeId
             : undefined,
       };
       const preview = cycle?.id
         ? await previewEvaluationParticipants(companyId, cycle.id, selection)
         : await previewEvaluationParticipantsDraft(companyId, {
             ...selection,
-            startDate: base.startDate,
+            startDate: values.startDate,
           });
       const employeeById = await loadEmployeesInTopDownScope(
         companyId,
-        departmentIds,
+        topDownDepartmentScopes,
+        departments,
         employeeIds,
-        false,
       );
       return { preview, employeeById };
     },
@@ -387,43 +524,74 @@ export function EvaluationCycleComposer({
         toast.success(message);
       }
       silentPreviewRef.current = false;
-      if (rowsLengthRef.current === 0) {
-        document
-          .getElementById("compose-assign")
-          ?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
     },
     onError: (e) =>
       toast.error(getEvaluationErrorMessage(e, "محاسبهٔ تخصیص‌ها ناموفق بود")),
   });
 
-  const { incompleteCount, validRowCount } = useMemo(() => {
-    const duplicateKeys = new Set<string>();
-    let valid = 0;
-    for (const row of rows) {
-      const complete = Boolean(
-        row.evaluatorEmployeeId &&
-          row.evaluatorEmployeeId !== row.evaluateeEmployeeId,
-      );
-      const key = `${row.evaluateeEmployeeId}:${row.evaluatorEmployeeId}`;
-      if (!complete || duplicateKeys.has(key)) {
-        continue;
+  const { incomplete: incompleteCount, valid: validRowCount } = useMemo(
+    () => countValidComposeRows(rows, relationship),
+    [rows, relationship],
+  );
+
+  const assignmentReadiness = useMemo(() => {
+    const snapshotForRelationship = (
+      rel: EvaluationRelationship,
+    ): RelationshipComposeSnapshot => {
+      if (rel === activeRelationship) {
+        return captureComposeSnapshot();
       }
-      duplicateKeys.add(key);
-      valid += 1;
+      return (
+        composeSnapshotsRef.current[rel] ?? emptyRelationshipComposeSnapshot()
+      );
+    };
+    const byRelationship: Partial<
+      Record<
+        EvaluationRelationship,
+        { valid: number; incomplete: number; ready: boolean }
+      >
+    > = {};
+    let totalValid = 0;
+    let allReady = enabledRelationships.length > 0;
+    const pendingRelationships: EvaluationRelationship[] = [];
+    for (const rel of enabledRelationships) {
+      const { valid, incomplete } = countValidComposeRows(
+        snapshotForRelationship(rel).rows,
+        rel,
+      );
+      const ready = valid > 0 && incomplete === 0;
+      byRelationship[rel] = { valid, incomplete, ready };
+      totalValid += valid;
+      if (!ready) {
+        allReady = false;
+        pendingRelationships.push(rel);
+      }
     }
-    return { incompleteCount: rows.length - valid, validRowCount: valid };
-  }, [rows, relationship]);
+    return { byRelationship, allReady, totalValid, pendingRelationships };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- captureComposeSnapshot uses live compose state
+  }, [
+    activeRelationship,
+    enabledRelationships,
+    rows,
+    departmentIds,
+    employeeIds,
+    bottomUpAllEvaluateUnitManager,
+    topDownAllEvaluatedByUnitManager,
+    topDownAssignmentMode,
+    topDownDelegatedEvaluatorEmployeeId,
+    topDownDepartmentScopes,
+    seedEvaluatorEmployeeId,
+    externalContact,
+  ]);
+
+  const localValidCountAllMethods = assignmentReadiness.totalValid;
 
   const formTemplateRelationships = useMemo(() => {
-    if (cycle?.id && readinessQuery.data) {
+    if (cycle?.id && readinessQuery.data?.requiredRelationships?.length) {
       return readinessQuery.data.requiredRelationships ?? [];
     }
-    if (relationship !== "TOP_DOWN") {
-      return [relationship];
-    }
-    return [];
-  }, [cycle?.id, readinessQuery.data, relationship]);
+    return enabledRelationships.filter((rel) => rel !== "TOP_DOWN");
+  }, [cycle?.id, readinessQuery.data, enabledRelationships]);
 
   const localFormTemplatesReady = useMemo(() => {
     if (formTemplateRelationships.length === 0) {
@@ -456,6 +624,7 @@ export function EvaluationCycleComposer({
         Object.keys(formTemplateByRelationship).length > 0
           ? formTemplateByRelationship
           : undefined,
+      enabledRelationships,
     };
     if (cycle?.id) {
       return updateEvaluationCycle(companyId, cycle.id, input);
@@ -464,23 +633,32 @@ export function EvaluationCycleComposer({
   };
 
   const persistAssignments = async (cycleId: string) => {
-    await syncEvaluationParticipants(companyId, cycleId, {
-      relationship,
-      departmentIds,
-      topDownAllEvaluatedByUnitManager:
-        relationship === "TOP_DOWN"
-          ? topDownAllEvaluatedByUnitManager
-          : undefined,
-      bottomUpAllEvaluateUnitManager:
-        relationship === "BOTTOM_UP"
-          ? bottomUpAllEvaluateUnitManager
-          : undefined,
-      assignments: rows.map((row) => ({
-        evaluateeEmployeeId: row.evaluateeEmployeeId,
-        source: row.source,
-        evaluatorEmployeeId: row.evaluatorEmployeeId,
-      })),
-    });
+    composeSnapshotsRef.current[activeRelationship] = captureComposeSnapshot();
+  for (const rel of enabledRelationships) {
+      const snap =
+        composeSnapshotsRef.current[rel] ?? emptyRelationshipComposeSnapshot();
+      const validRows = snap.rows.filter(
+        (row) =>
+          row.evaluatorEmployeeId &&
+          row.evaluatorEmployeeId !== row.evaluateeEmployeeId,
+      );
+      if (validRows.length === 0) {
+        continue;
+      }
+      await syncEvaluationParticipants(companyId, cycleId, {
+        relationship: rel,
+        departmentIds: snap.departmentIds,
+        topDownAllEvaluatedByUnitManager:
+          rel === "TOP_DOWN" ? snap.topDownAllEvaluatedByUnitManager : undefined,
+        bottomUpAllEvaluateUnitManager:
+          rel === "BOTTOM_UP" ? snap.bottomUpAllEvaluateUnitManager : undefined,
+        assignments: validRows.map((row) => ({
+          evaluateeEmployeeId: row.evaluateeEmployeeId,
+          source: row.source,
+          evaluatorEmployeeId: row.evaluatorEmployeeId,
+        })),
+      });
+    }
   };
 
   const activateMutation = useMutation({
@@ -499,6 +677,12 @@ export function EvaluationCycleComposer({
         }
         if (readiness.missingRelationshipCount > 0) {
           problems.push("نوع روش بعضی تخصیص‌ها نامشخص است");
+        }
+        for (const rel of readiness.missingEnabledAssignmentRelationships ??
+          []) {
+          problems.push(
+            `برای روش «${evaluationRelationshipLabels[rel] ?? rel}» هنوز تخصیصی ثبت نشده است`,
+          );
         }
         for (const rel of readiness.requiredRelationships) {
           if (!readiness.templatesByRelationship[rel]?.ready) {
@@ -532,7 +716,7 @@ export function EvaluationCycleComposer({
   const canCalculate =
     cycleFormValidForAssignmentPreview(values) && scopeReady;
   const canSave =
-    cycleFormValid(values) && validRowCount > 0 && incompleteCount === 0;
+    cycleFormValid(values) && assignmentReadiness.allReady;
   const busy = activateMutation.isPending || previewMutation.isPending;
   const showFormSelectionError =
     relationship !== "TOP_DOWN" &&
@@ -540,7 +724,7 @@ export function EvaluationCycleComposer({
     canSave;
 
   const localAssignmentReady =
-    validRowCount > 0 && incompleteCount === 0 && cycleFormValid(values);
+    assignmentReadiness.allReady && cycleFormValid(values);
 
   const autoPreviewKey = useMemo(
     () =>
@@ -550,6 +734,9 @@ export function EvaluationCycleComposer({
         employeeIds,
         bottomUpAllEvaluateUnitManager,
         topDownAllEvaluatedByUnitManager,
+        topDownAssignmentMode,
+        topDownDelegatedEvaluatorEmployeeId,
+        topDownDepartmentScopes,
         seedEvaluatorEmployeeId,
         externalContact,
         startDate: values.startDate,
@@ -560,6 +747,9 @@ export function EvaluationCycleComposer({
       employeeIds,
       bottomUpAllEvaluateUnitManager,
       topDownAllEvaluatedByUnitManager,
+      topDownAssignmentMode,
+      topDownDelegatedEvaluatorEmployeeId,
+      topDownDepartmentScopes,
       seedEvaluatorEmployeeId,
       externalContact,
       values.startDate,
@@ -603,12 +793,21 @@ export function EvaluationCycleComposer({
     }
     if (!cycleFormValid(values)) {
       toast.error(
-        "نام دوره، هدف (تا ۵۰۰ کاراکتر) و همهٔ تاریخ‌ها را تکمیل کنید.",
+        "نام دوره مدیریت عملکرد، هدف دوره مدیریت عملکرد (تا ۵۰۰ کاراکتر) و همهٔ تاریخ‌ها را تکمیل کنید.",
       );
       return;
     }
     if (!canSave) {
-      toast.error("تخصیص‌ها را کامل کنید.");
+      if (assignmentReadiness.pendingRelationships.length > 0) {
+        const labels = assignmentReadiness.pendingRelationships
+          .map((rel) => evaluationRelationshipLabels[rel] ?? rel)
+          .join("، ");
+        toast.error(
+          `برای هر روش فعال باید تخصیص معتبر داشته باشید. هنوز کامل نشده: ${labels}`,
+        );
+      } else {
+        toast.error("تخصیص‌ها را کامل کنید.");
+      }
       return;
     }
     setIsActivateModalOpen(true);
@@ -743,7 +942,7 @@ export function EvaluationCycleComposer({
             · {toFarsiNumber(String(validRowCount))} تخصیص معتبر در فرم ذخیره
             می‌شود.
           </li>
-          <li>· نام دوره: {values.name || "—"}</li>
+          <li>· نام دوره مدیریت عملکرد: {values.name || "—"}</li>
           {!localFormTemplatesReady ? (
             <li className="text-danger">
               · برای روش‌های غیر از «بالا به پایین» انتخاب فرم الزامی است.
@@ -762,13 +961,13 @@ export function EvaluationCycleComposer({
             id="compose-cycle"
             className="scroll-mt-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
           >
-            <h3 className="text-sm font-bold text-text-primary">مشخصات ارزیابی</h3>
+            <h3 className="text-sm font-bold text-text-primary">مشخصات دوره مدیریت عملکرد</h3>
             <div
               id="compose-cycle-fields"
               className="relative z-20 mt-4 space-y-3"
             >
               <label className="block text-xs font-semibold text-text-secondary">
-                نام ارزیابی
+                نام دوره مدیریت عملکرد
                 <Input
                   value={values.name}
                   onChange={(e) => {
@@ -779,7 +978,7 @@ export function EvaluationCycleComposer({
                 />
               </label>
               <label className="block text-xs font-semibold text-text-secondary">
-                هدف ارزیابی
+                هدف دوره مدیریت عملکرد
                 <Textarea
                   value={values.purpose}
                   maxLength={CYCLE_PURPOSE_MAX_LENGTH}
@@ -869,89 +1068,241 @@ export function EvaluationCycleComposer({
             className="scroll-mt-4 space-y-5 rounded-2xl border border-border bg-surface p-4 sm:p-5"
           >
             <div>
-            <h3 className="text-sm font-bold text-text-primary">روش ارزیابی</h3>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {relationshipOptions.map(({ value, title, hint, icon: Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={relationship === value}
-                  onClick={() => {
-                    setRelationship(value);
-                    setDepartmentIds([]);
-                    setEmployeeIds([]);
-                    setSeedEvaluatorEmployeeId("");
-                    setRows([]);
-                    setTopDownAllEvaluatedByUnitManager(false);
-                    setBottomUpAllEvaluateUnitManager(false);
-                    if (value === "EXTERNAL_CUSTOMER") {
-                      setDepartmentIds([]);
-                    }
-                  }}
-                  className={`rounded-xl border p-3 text-right transition ${
-                    relationship === value
-                      ? "border-primary bg-primary-light/20"
-                      : "border-border hover:border-primary/30"
-                  }`}
-                >
-                  <span className="flex items-center gap-2 text-sm font-bold">
-                    <Icon className="size-4 text-primary" aria-hidden="true" />
-                    {title}
-                  </span>
-                  <span className="mt-1 block text-[11px] leading-5 text-text-secondary">
-                    {hint}
-                  </span>
-                </button>
-              ))}
-            </div>
+              <h3 className="text-sm font-bold text-text-primary">روش‌های ارزیابی</h3>
+              <p className="mt-1 text-xs leading-5 text-text-secondary">
+                می‌توانید چند روش را هم‌زمان فعال کنید. برای هر روش، تب زیر را باز
+                کنید و دامنه و تخصیص‌های همان روش را جدا تنظیم کنید.
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {relationshipOptions.map(({ value, title, hint, icon: Icon }) => {
+                  const enabled = enabledRelationships.includes(value);
+                  const isActiveTab = activeRelationship === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={enabled}
+                      onClick={() => {
+                        if (!enabled) {
+                          toggleEnabledRelationship(value);
+                          switchActiveRelationship(value);
+                          return;
+                        }
+                        if (isActiveTab) {
+                          toggleEnabledRelationship(value);
+                          return;
+                        }
+                        switchActiveRelationship(value);
+                      }}
+                      className={`rounded-xl border p-3 text-right transition ${
+                        enabled
+                          ? isActiveTab
+                            ? "border-primary bg-primary-light/25 ring-2 ring-primary/20"
+                            : "border-primary/50 bg-primary-light/10"
+                          : "border-border hover:border-primary/30"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-2 text-sm font-bold">
+                        <span className="flex items-center gap-2">
+                          <Icon className="size-4 text-primary" aria-hidden="true" />
+                          {title}
+                        </span>
+                        {enabled ? (
+                          <Check
+                            className="size-4 shrink-0 text-success"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </span>
+                      <span className="mt-1 block text-[11px] leading-5 text-text-secondary">
+                        {hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {enabledRelationships.length > 1 ? (
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+                  {enabledRelationships.map((rel) => (
+                    <button
+                      key={rel}
+                      type="button"
+                      onClick={() => switchActiveRelationship(rel)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                        activeRelationship === rel
+                          ? "bg-primary text-white"
+                          : "bg-background text-text-secondary hover:bg-primary-light/20"
+                      }`}
+                    >
+                      {evaluationRelationshipLabels[rel] ?? rel}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <div>
-            <h3 className="text-sm font-bold text-text-primary">دامنه در سازمان</h3>
-            <p className="mt-1 text-xs text-text-secondary">
-              واحدها را در درخت زیر تیک بزنید؛ اعضای همان واحد خودکار انتخاب
-              می‌شوند.
-            </p>
-            <EvaluationParticipantScopePanel
-              companyId={companyId}
-              relationship={relationship}
-              departments={departments}
-              departmentsLoading={departmentsQuery.isLoading}
-              departmentsError={departmentsQuery.error}
-              departmentIds={departmentIds}
-              onDepartmentIdsChange={(ids) => {
-                setDepartmentIds(ids);
-                setRows([]);
-              }}
-              employeeIds={employeeIds}
-              onEmployeeIdsChange={(ids) => {
-                setEmployeeIds(ids);
-                setRows([]);
-              }}
-              seedEvaluatorEmployeeId={seedEvaluatorEmployeeId}
-              onSeedEvaluatorEmployeeIdChange={setSeedEvaluatorEmployeeId}
-              externalContact={externalContact}
-              onExternalContactChange={(value) => {
-                setExternalContact(value);
-                setRows([]);
-              }}
-              excludeEvaluateeEmployeeIds={
-                relationship === "TOP_DOWN"
-                  ? companyAdmins.map((admin) => admin.id)
-                  : []
-              }
-              bottomUpAllEvaluateUnitManager={bottomUpAllEvaluateUnitManager}
-              onBottomUpAllEvaluateUnitManagerChange={(value) => {
-                setBottomUpAllEvaluateUnitManager(value);
-                setRows([]);
-              }}
-            />
+              <h3 className="text-sm font-bold text-text-primary">دامنه در سازمان</h3>
+              {relationship === "TOP_DOWN" ? (
+                <fieldset className="mt-2 mb-4 space-y-2 rounded-xl border border-border bg-background/50 p-3">
+                  <legend className="px-1 text-xs font-bold text-text-primary">
+                    نحوه تعیین ارزیاب (ارزیابی توسط مدیر)
+                  </legend>
+                  <label className="flex cursor-pointer items-start gap-2 text-xs">
+                    <input
+                      type="radio"
+                      name="top-down-scope-mode"
+                      className="mt-0.5 size-4"
+                      checked={topDownAssignmentMode === "HIERARCHY"}
+                      onChange={() => {
+                        if (topDownAssignmentMode === "HIERARCHY") return;
+                        setTopDownAssignmentMode("HIERARCHY");
+                        setTopDownDepartmentScopes((current) =>
+                          syncTopDownDepartmentScopes(
+                            departmentIds,
+                            current,
+                            false,
+                          ),
+                        );
+                        setRows([]);
+                      }}
+                    />
+                    <span>
+                      <span className="font-semibold text-text-primary">
+                        بر اساس ساختار سازمانی
+                      </span>
+                      <span className="mt-1 block text-[11px] leading-5 text-text-secondary">
+                        دامنه را از درخت انتخاب کنید؛ ارزیاب هر فرد از خط مدیریت
+                        یا مدیر واحد پیشنهاد می‌شود.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2 text-xs">
+                    <input
+                      type="radio"
+                      name="top-down-scope-mode"
+                      className="mt-0.5 size-4"
+                      checked={topDownAssignmentMode === "UNIT_DELEGATED"}
+                      onChange={() => {
+                        if (topDownAssignmentMode === "UNIT_DELEGATED") return;
+                        setTopDownAssignmentMode("UNIT_DELEGATED");
+                        setEmployeeIds([]);
+                        setTopDownAllEvaluatedByUnitManager(false);
+                        setTopDownDepartmentScopes((current) =>
+                          syncTopDownDepartmentScopes(
+                            departmentIds,
+                            current,
+                            false,
+                          ),
+                        );
+                        setRows([]);
+                      }}
+                    />
+                    <span>
+                      <span className="font-semibold text-text-primary">
+                        ارزیاب ثابت برای واحدهای انتخابی
+                      </span>
+                      <span className="mt-1 block text-[11px] leading-5 text-text-secondary">
+                        یک ارزیاب و چند واحد را مشخص کنید؛ همه کارکنان آن واحدها
+                        توسط همان نفر ارزیابی می‌شوند.
+                      </span>
+                    </span>
+                  </label>
+                  <p className="text-[11px] leading-5 text-text-secondary">
+                    در هر لحظه فقط یکی از این دو روش برای «ارزیابی توسط مدیر»
+                    فعال است؛ نمی‌توانید هم‌زمان هم ساختار سازمانی و هم ارزیاب
+                    ثابت را برای همان پیش‌نمایش/ثبت تخصیص TOP_DOWN ترکیب کنید.
+                  </p>
+                </fieldset>
+              ) : null}
+              {topDownUsesDelegated ? (
+                <EvaluationTopDownDelegatedEvaluatorPanel
+                  companyId={companyId}
+                  departments={departments}
+                  departmentScopes={topDownDepartmentScopes}
+                  onDepartmentScopesChange={(scopes) => {
+                    setTopDownDepartmentScopes(scopes);
+                    setDepartmentIds(scopes.map((scope) => scope.departmentId));
+                    setRows([]);
+                  }}
+                  evaluatorEmployeeId={topDownDelegatedEvaluatorEmployeeId}
+                  evaluatorDisplayName={topDownDelegatedEvaluatorDisplayName}
+                  onEvaluatorChange={(id, name) => {
+                    setTopDownDelegatedEvaluatorEmployeeId(id);
+                    setTopDownDelegatedEvaluatorDisplayName(name);
+                    setRows([]);
+                  }}
+                  employeeLabel={employeeLabel}
+                />
+              ) : (
+                <>
+              <p className="mt-1 mb-2 text-xs text-text-secondary">
+                واحدها را در درخت زیر تیک بزنید؛ اعضای همان واحد خودکار انتخاب
+                می‌شوند.
+              </p>
+              <EvaluationParticipantScopePanel
+                companyId={companyId}
+                relationship={relationship}
+                departments={departments}
+                departmentsLoading={departmentsQuery.isLoading}
+                departmentsError={departmentsQuery.error}
+                departmentIds={departmentIds}
+                onDepartmentIdsChange={
+                  relationship === "TOP_DOWN"
+                    ? updateTopDownDepartmentSelection
+                    : (ids) => {
+                        setDepartmentIds(ids);
+                        setRows([]);
+                      }
+                }
+                topDownDepartmentScopes={topDownDepartmentScopes}
+                onTopDownDepartmentIncludeDescendantsChange={(
+                  departmentId,
+                  includeDescendants,
+                ) => {
+                  setTopDownDepartmentScopes((current) =>
+                    setTopDownScopeIncludeDescendants(
+                      current,
+                      departmentId,
+                      includeDescendants,
+                    ),
+                  );
+                  setRows([]);
+                }}
+                employeeIds={employeeIds}
+                onEmployeeIdsChange={(ids) => {
+                  setEmployeeIds(ids);
+                  setRows([]);
+                }}
+                seedEvaluatorEmployeeId={seedEvaluatorEmployeeId}
+                onSeedEvaluatorEmployeeIdChange={setSeedEvaluatorEmployeeId}
+                externalContact={externalContact}
+                onExternalContactChange={(value) => {
+                  setExternalContact(value);
+                  setRows([]);
+                }}
+                excludeEvaluateeEmployeeIds={
+                  relationship === "TOP_DOWN"
+                    ? companyAdmins.map((admin) => admin.id)
+                    : []
+                }
+                bottomUpAllEvaluateUnitManager={bottomUpAllEvaluateUnitManager}
+                onBottomUpAllEvaluateUnitManagerChange={(value) => {
+                  setBottomUpAllEvaluateUnitManager(value);
+                  setRows([]);
+                }}
+              />
+                </>
+              )}
             </div>
           </section>
 
-          {formTemplateRelationships.length > 0 ? (
+          {formTemplateRelationships.length > 0 &&
+          activeRelationship !== "TOP_DOWN" ? (
             <EvaluationCycleFormTemplatesSection
               companyId={companyId}
-              requiredRelationships={formTemplateRelationships}
+              requiredRelationships={formTemplateRelationships.filter(
+                (rel) => rel === activeRelationship,
+              )}
               formTemplateByRelationship={formTemplateByRelationship}
               onChange={(next) => {
                 setFormTemplateByRelationship(next);
@@ -972,7 +1323,9 @@ export function EvaluationCycleComposer({
             departmentIds={departmentIds}
             startDate={values.startDate}
             rows={rows}
-            onRowsChange={setRows}
+            onRowsChange={(updater) =>
+              setRows((current) => updater(current))
+            }
             scopeEmployees={scopeEmployees}
             companyAdmins={companyAdmins}
             fallbackReviewers={fallbackReviewers}
@@ -985,12 +1338,17 @@ export function EvaluationCycleComposer({
             }}
             topDownAllEvaluatedByUnitManager={topDownAllEvaluatedByUnitManager}
             onTopDownAllEvaluatedByUnitManagerChange={requestTopDownModeChange}
+            topDownAssignmentMode={topDownAssignmentMode}
           />
 
           <EvaluationCycleReadinessPanel
             cycleId={cycle?.id}
             localAssignmentReady={localAssignmentReady}
-            localValidCount={validRowCount}
+            localValidCount={localValidCountAllMethods}
+            enabledRelationships={enabledRelationships}
+            pendingAssignmentRelationships={
+              assignmentReadiness.pendingRelationships
+            }
             localIncompleteCount={incompleteCount}
             readiness={readinessQuery.data}
             readinessLoading={readinessQuery.isLoading}
