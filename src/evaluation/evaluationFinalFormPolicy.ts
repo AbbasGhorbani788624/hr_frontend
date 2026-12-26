@@ -23,10 +23,35 @@ export function usesGoalDerivedFinalChat(
   );
 }
 
+/** گفتگوی یکپارچه فاز پایان برای ارزیاب داخلی (همه روش‌ها به‌جز ارزیاب خارجی). */
+export function usesUnifiedFinalChat(
+  assignment: Pick<
+    EvaluationAssignment,
+    | "relationship"
+    | "orgSnapshot"
+    | "evaluatorEmployeeId"
+    | "evaluatorExternalContactId"
+  >,
+): boolean {
+  const externalOnly =
+    Boolean(assignment.evaluatorExternalContactId) &&
+    !assignment.evaluatorEmployeeId;
+  return Boolean(assignment.evaluatorEmployeeId) && !externalOnly;
+}
+
+export function isGoalDerivedFinalFormStrategy(
+  assignment: Pick<EvaluationAssignment, "relationship">,
+): boolean {
+  return assignment.relationship === "TOP_DOWN";
+}
+
 export type FinalFormSubmitterRole = "EVALUATEE" | "EVALUATOR";
 
 export function getFinalFormSubmitterRole(
-  assignment: Pick<EvaluationAssignment, "relationship" | "orgSnapshot">,
+  assignment: Pick<
+    EvaluationAssignment,
+    "relationship" | "orgSnapshot" | "evaluatorEmployeeId"
+  >,
 ): FinalFormSubmitterRole {
   if (assignment.relationship === "TOP_DOWN") {
     return assignment.evaluatorEmployeeId ? "EVALUATOR" : "EVALUATEE";
@@ -41,7 +66,7 @@ export function resolveFinalChatPosterRole(
   >,
   options: { isEvaluatee: boolean; isEvaluator: boolean },
 ): "EVALUATEE" | "EVALUATOR" | null {
-  if (!usesGoalDerivedFinalChat(assignment)) {
+  if (!usesUnifiedFinalChat(assignment)) {
     return null;
   }
   const submitter = getFinalFormSubmitterRole(assignment);

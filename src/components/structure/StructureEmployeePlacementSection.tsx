@@ -1,8 +1,8 @@
 import { Select } from "../ui/Select";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { LoaderCircle, MapPin } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
@@ -26,6 +26,8 @@ import {
   DebouncedSearchField,
   useDebouncedSearch,
 } from "../../hooks/useDebouncedSearch";
+import { SearchableCompanyCatalogSelect } from "../filters/SearchableCompanyCatalogSelect";
+import { SearchableDepartmentParentSelect } from "../organization/SearchableDepartmentParentSelect";
 
 type EmployeeRow = {
   id: string;
@@ -57,6 +59,7 @@ type JobAssignment = {
   jobId: string;
   status: string;
   startDate: string;
+  endDate?: string | null;
   isPrimary: boolean;
 };
 
@@ -354,6 +357,29 @@ export function StructureEmployeePlacementSection({
   const jobs = catalogsQuery.data?.jobs ?? [];
   const positions = catalogsQuery.data?.positions ?? [];
   const departments = catalogsQuery.data?.departments ?? [];
+  const selectedJobLabel = useMemo(
+    () =>
+      jobs.find((job) => job.id === form.jobId || job.id === filterJobId)
+        ?.title,
+    [jobs, form.jobId, filterJobId],
+  );
+  const selectedPositionLabel = useMemo(
+    () =>
+      positions.find(
+        (position) =>
+          position.id === form.positionId || position.id === filterPositionId,
+      )?.title,
+    [positions, form.positionId, filterPositionId],
+  );
+  const selectedDepartmentLabel = useMemo(
+    () =>
+      departments.find(
+        (department) =>
+          department.id === form.workDepartmentId ||
+          department.id === filterWorkDepartmentId,
+      )?.name,
+    [departments, form.workDepartmentId, filterWorkDepartmentId],
+  );
   const pagination = employeesQuery.data?.pagination;
   const totalPages = Math.max(1, pagination?.totalPages ?? 1);
 
@@ -375,23 +401,7 @@ export function StructureEmployeePlacementSection({
 
   return (
     <section className="space-y-4">
-      <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
-        <h2 className="text-base font-bold text-text-primary">
-          انتساب پست و شغل به کارکنان
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">
-          پس از تعریف واحد، شغل و پست، برای هر کارمند موجود پست، شغل و واحد سازمانی را
-          مشخص کنید. رابطه پست–شغل با همین انتساب شکل می‌گیرد. برای ثبت کارمند جدید به{" "}
-          <Link to={`/people/new?companyId=${encodeURIComponent(companyId)}`} className="font-semibold text-primary hover:underline">
-            افزودن کارمند
-          </Link>{" "}
-          بروید؛ مدیریت کامل در{" "}
-          <Link to="/people" className="font-semibold text-primary hover:underline">
-            کارکنان
-          </Link>
-          .
-        </p>
-      </div>
+    
 
       <div className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-sm">
         <DebouncedSearchField
@@ -423,60 +433,53 @@ export function StructureEmployeePlacementSection({
           </label>
           <label className="block text-xs font-semibold text-text-secondary">
             واحد کاری
-            <Select
-              value={filterWorkDepartmentId}
-              onChange={(event) => {
-                setFilterWorkDepartmentId(event.target.value);
-                setPage(1);
-              }}
-              className={`${filterSelectClass} mt-1`}
-              aria-label="فیلتر واحد کاری"
-            >
-              <option value="">همه واحدها</option>
-              {departments.map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                </option>
-              ))}
-            </Select>
+            <div className="mt-1">
+              <SearchableDepartmentParentSelect
+                companyId={companyId}
+                value={filterWorkDepartmentId}
+                selectedLabel={selectedDepartmentLabel}
+                emptyLabel="همه واحدها"
+                className={filterSelectClass}
+                onChange={(id) => {
+                  setFilterWorkDepartmentId(id);
+                  setPage(1);
+                }}
+              />
+            </div>
           </label>
           <label className="block text-xs font-semibold text-text-secondary">
             پست
-            <Select
-              value={filterPositionId}
-              onChange={(event) => {
-                setFilterPositionId(event.target.value);
-                setPage(1);
-              }}
-              className={`${filterSelectClass} mt-1`}
-              aria-label="فیلتر پست"
-            >
-              <option value="">همه پست‌ها</option>
-              {positions.map((position) => (
-                <option key={position.id} value={position.id}>
-                  {position.title}
-                </option>
-              ))}
-            </Select>
+            <div className="mt-1">
+              <SearchableCompanyCatalogSelect
+                kind="position"
+                value={filterPositionId}
+                selectedLabel={selectedPositionLabel}
+                emptyLabel="همه پست‌ها"
+                searchPlaceholder="جستجو نام پست…"
+                className={filterSelectClass}
+                onChange={(id) => {
+                  setFilterPositionId(id);
+                  setPage(1);
+                }}
+              />
+            </div>
           </label>
           <label className="block text-xs font-semibold text-text-secondary">
             شغل
-            <Select
-              value={filterJobId}
-              onChange={(event) => {
-                setFilterJobId(event.target.value);
-                setPage(1);
-              }}
-              className={`${filterSelectClass} mt-1`}
-              aria-label="فیلتر شغل"
-            >
-              <option value="">همه مشاغل</option>
-              {jobs.map((job) => (
-                <option key={job.id} value={job.id}>
-                  {job.title}
-                </option>
-              ))}
-            </Select>
+            <div className="mt-1">
+              <SearchableCompanyCatalogSelect
+                kind="job"
+                value={filterJobId}
+                selectedLabel={selectedJobLabel}
+                emptyLabel="همه مشاغل"
+                searchPlaceholder="جستجو نام شغل…"
+                className={filterSelectClass}
+                onChange={(id) => {
+                  setFilterJobId(id);
+                  setPage(1);
+                }}
+              />
+            </div>
           </label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
@@ -643,61 +646,57 @@ export function StructureEmployeePlacementSection({
             ) : null}
             <label className="block text-sm font-medium text-text-primary">
               شغل
-              <Select
-                value={form.jobId}
-                onChange={(e) =>
-                  setForm((current) => ({ ...current, jobId: e.target.value }))
-                }
-                className={selectClass}
-              >
-                <option value="">انتخاب شغل…</option>
-                {jobs.map((job) => (
-                  <option key={job.id} value={job.id}>
-                    {job.title}
-                  </option>
-                ))}
-              </Select>
+              <div className="mt-2">
+                <SearchableCompanyCatalogSelect
+                  kind="job"
+                  value={form.jobId}
+                  selectedLabel={selectedJobLabel}
+                  emptyLabel="انتخاب شغل…"
+                  searchPlaceholder="جستجو نام شغل…"
+                  className="h-11"
+                  onChange={(id) =>
+                    setForm((current) => ({ ...current, jobId: id }))
+                  }
+                />
+              </div>
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-medium text-text-primary">
                 پست سازمانی
-                <Select
-                  value={form.positionId}
-                  onChange={(e) =>
-                    setForm((current) => ({
-                      ...current,
-                      positionId: e.target.value,
-                    }))
-                  }
-                  className={selectClass}
-                >
-                  <option value="">انتخاب پست…</option>
-                  {positions.map((position) => (
-                    <option key={position.id} value={position.id}>
-                      {position.title}
-                    </option>
-                  ))}
-                </Select>
+                <div className="mt-2">
+                  <SearchableCompanyCatalogSelect
+                    kind="position"
+                    value={form.positionId}
+                    selectedLabel={selectedPositionLabel}
+                    emptyLabel="انتخاب پست…"
+                    searchPlaceholder="جستجو نام پست…"
+                    className="h-11"
+                    onChange={(id) =>
+                      setForm((current) => ({
+                        ...current,
+                        positionId: id,
+                      }))
+                    }
+                  />
+                </div>
               </label>
               <label className="block text-sm font-medium text-text-primary">
                 واحد سازمانی
-                <Select
-                  value={form.workDepartmentId}
-                  onChange={(e) =>
-                    setForm((current) => ({
-                      ...current,
-                      workDepartmentId: e.target.value,
-                    }))
-                  }
-                  className={selectClass}
-                >
-                  <option value="">انتخاب واحد…</option>
-                  {departments.map((department) => (
-                    <option key={department.id} value={department.id}>
-                      {department.name}
-                    </option>
-                  ))}
-                </Select>
+                <div className="mt-2">
+                  <SearchableDepartmentParentSelect
+                    companyId={companyId}
+                    value={form.workDepartmentId}
+                    selectedLabel={selectedDepartmentLabel}
+                    emptyLabel="انتخاب واحد…"
+                    className="h-11"
+                    onChange={(id) =>
+                      setForm((current) => ({
+                        ...current,
+                        workDepartmentId: id,
+                      }))
+                    }
+                  />
+                </div>
                 <span className="mt-1 block text-xs text-text-secondary">
                   خالی = واحد ساختاری پست
                 </span>

@@ -1,6 +1,5 @@
 import { CheckCircle2, LoaderCircle } from "lucide-react";
 import { Button } from "../ui/Button";
-import { Link } from "react-router";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import type { StructureStepCompletion } from "../../hooks/useStructureStepCompletion";
 import type { StructureStepId } from "./structureStepSearchParams";

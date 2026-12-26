@@ -19,6 +19,7 @@ const nodeTypes = { orgCard: OrgPlacementFlowNode };
 type OrgPlacementFlowCanvasProps = {
   nodes: OrgFlowNode[];
   edges: Edge[];
+  minHeight?: number;
   emptyMessage?: string;
   onToggleCollapse?: (nodeId: string) => void;
   adminEmployeeLinks?: boolean;
@@ -28,6 +29,7 @@ type OrgPlacementFlowCanvasProps = {
 function FlowInner({
   nodes,
   edges,
+  minHeight,
   emptyMessage,
   onToggleCollapse,
   adminEmployeeLinks,
@@ -69,7 +71,10 @@ function FlowInner({
 
   return (
     <>
-      <div className="h-[min(28rem,62vh)] min-h-[16rem] w-full overflow-hidden rounded-xl border border-border bg-background">
+      <div
+        className="h-[min(28rem,62vh)] w-full overflow-hidden rounded-xl border border-border bg-background"
+        style={{ minHeight: minHeight ?? "16rem" }}
+      >
         <ReactFlow
           nodes={nodes}
           edges={edges}

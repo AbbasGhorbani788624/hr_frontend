@@ -1,10 +1,7 @@
 import { useMemo, useState } from "react";
-import { Button } from "../ui/Button";
-import { Input } from "../ui/Input";
 import { PaginationControls } from "../ui/PaginationControls";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import type {
-  EvaluationAssignmentSource,
   EvaluationDepartment,
   EvaluationEmployee,
   EvaluationRelationship,
@@ -15,25 +12,13 @@ import {
   resolveUnitManagerIdsForSelectedDepartments,
   shouldShowBottomUpAllEvaluateUnitManagerOption,
 } from "../../evaluation/topDownScopeEmployees";
-import type { TopDownAssignmentMode } from "../../evaluation/evaluationCycleMultiRelationshipCompose";
+import {
+  type ComposeRow,
+  type TopDownAssignmentMode,
+} from "../../evaluation/evaluationCycleMultiRelationshipCompose";
 import { EvaluationEvaluatorPicker } from "./EvaluationEvaluatorPicker";
 
-const fieldClassName =
-  "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
-
-export type ComposeAssignmentRow = {
-  key: string;
-  evaluateeEmployeeId: string;
-  evaluateeName: string;
-  evaluateeDepartmentName: string | null;
-  evaluateePositionTitle?: string | null;
-  evaluatorEmployeeId: string;
-  evaluatorName: string;
-  source: EvaluationAssignmentSource;
-  warningCode: string | null;
-  externalDisplayName: string;
-  externalEmail: string;
-};
+export type ComposeAssignmentRow = ComposeRow;
 
 type EvaluationComposeAssignmentsSectionProps = {
   companyId: string;
@@ -69,10 +54,7 @@ function EvaluatorReadOnly({ evaluatorName }: { evaluatorName: string }) {
   );
 }
 
-function rowIsValid(
-  row: ComposeAssignmentRow,
-  relationship: EvaluationRelationship,
-) {
+function rowIsValid(row: ComposeAssignmentRow) {
   return Boolean(
     row.evaluatorEmployeeId &&
       row.evaluatorEmployeeId !== row.evaluateeEmployeeId,
@@ -136,7 +118,7 @@ export function EvaluationComposeAssignmentsSection({
   );
 
   const incompleteCount = rows.filter(
-    (row) => !rowIsValid(row, relationship),
+    (row) => !rowIsValid(row),
   ).length;
 
   const hideBottomUpAssignmentTable =
@@ -282,7 +264,7 @@ export function EvaluationComposeAssignmentsSection({
               </thead>
               <tbody>
                 {pageRows.map((row) => {
-                  const valid = rowIsValid(row, relationship);
+                  const valid = rowIsValid(row);
                   const useEvaluatorSearchPicker =
                     relationship === "TOP_DOWN" ||
                     relationship === "BOTTOM_UP" ||

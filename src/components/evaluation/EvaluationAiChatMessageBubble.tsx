@@ -1,5 +1,7 @@
-import { memo } from "react";
-import { Bot, RefreshCw, UserRound } from "lucide-react";
+import { memo, useCallback } from "react";
+import { Bot, Copy, RefreshCw, UserRound } from "lucide-react";
+import { useClipboard } from "@/core/utils/use-clipboard";
+import { buildEvaluationAiMessageCopyText } from "../../evaluation/evaluationAiMessageCopyText";
 import type { FormSubmission } from "@/core/forms/types";
 import type { EvaluationAssignmentAiMessage } from "../../evaluation/api";
 import type { AssignmentAiPosterRole } from "../../evaluation/evaluationAssignmentAiFormOwnership";
@@ -13,7 +15,10 @@ import {
   canRetryEvaluationAiAssistantMessage,
   canRetryEvaluationAiForHuman,
 } from "../../evaluation/evaluationAiRetry";
-import { resolveEvaluationGenerativeUiResponse } from "../../evaluation/evaluationAiResponseBlocks";
+import {
+  messageHasCollectableAiForm,
+  shouldHideSelfAssessmentFormOnlyAiBubble,
+} from "../../evaluation/evaluationAssignmentAiFormOwnership";
 import { Button } from "../ui/Button";
 import { EvaluationAiGenerativeUiContent } from "./EvaluationAiGenerativeUiContent";
 
@@ -42,6 +47,8 @@ type Props = {
     submission: FormSubmission,
   ) => Promise<boolean>;
   onRetryHumanMessage?: (humanMessageId: string) => void;
+  suppressSelfAssessmentAiForm?: boolean;
+  suppressFinalEvaluationAiForm?: boolean;
 };
 
 function EvaluationAiChatMessageBubbleComponent({
@@ -52,6 +59,8 @@ function EvaluationAiChatMessageBubbleComponent({
   posterRole = null,
   onFormSubmitReply,
   onRetryHumanMessage,
+  suppressSelfAssessmentAiForm = false,
+  suppressFinalEvaluationAiForm = false,
 }: Props) {
   const isAi = message.senderRole === "AI";
   const roleLabel = ROLE_LABEL[message.senderRole] ?? message.senderRole;
@@ -66,9 +75,6 @@ function EvaluationAiChatMessageBubbleComponent({
   const providerErrorContextLine = isProviderError
     ? formatProviderErrorContextLine(message, allMessages)
     : null;
-  const generative =
-    isAi && !isPending ? resolveEvaluationGenerativeUiResponse(message) : null;
-  const hasGenerativeBlocks = Boolean(generative && generative.blocks.length > 0);
   const showPlainText =
     !isAi || isPending || isProviderError;
   const showRetryOnAssistant =
@@ -91,15 +97,44 @@ function EvaluationAiChatMessageBubbleComponent({
       posterRole,
     );
   const showRetry = showRetryOnAssistant || showRetryOnHuman;
+  const hideFormOnlySelfAssessmentBubble =
+    isAi &&
+    shouldHideSelfAssessmentFormOnlyAiBubble(message, {
+      suppressSelfAssessmentAiForm,
+      posterRole,
+    }) &&
+    !isProviderError &&
+    !isPending;
+  const hideFormOnlyFinalEvaluationBubble =
+    isAi &&
+    suppressFinalEvaluationAiForm &&
+    messageHasCollectableAiForm(message) &&
+    !isProviderError &&
+    !isPending;
+  const hideFormOnlyBubble =
+    hideFormOnlySelfAssessmentBubble || hideFormOnlyFinalEvaluationBubble;
   const retryHumanTargetId = showRetryOnAssistant
     ? message.humanMessageId
     : showRetryOnHuman
       ? message.id
       : null;
 
+  const { status: copyStatus, copy } = useClipboard("evaluation-ai-chat");
+  const copyableText = buildEvaluationAiMessageCopyText(message);
+  const canCopy = !isPending && copyableText.length > 0;
+
+  const handleCopy = useCallback(async () => {
+    if (!canCopy) return;
+    await copy(copyableText);
+  }, [canCopy, copy, copyableText]);
+
+  if (hideFormOnlyBubble && !showPlainText && !showRetry) {
+    return null;
+  }
+
   return (
     <article
-      className={`rounded-2xl border p-3.5 shadow-sm sm:p-4 ${borderStyle} ${
+      className={`group/message rounded-2xl border p-3.5 shadow-sm sm:p-4 ${borderStyle} ${
         isPending ? "opacity-80" : ""
       }`}
       aria-busy={isPending}
@@ -138,7 +173,23 @@ function EvaluationAiChatMessageBubbleComponent({
             ) : null}
           </p>
         </div>
+        {canCopy ? (
+          <Button
+            type="button"
+            aria-label={copyStatus === "success" ? "کپی شد" : "کپی پیام"}
+            title={copyStatus === "success" ? "کپی شد" : "کپی پیام"}
+            className="size-8 shrink-0 rounded-lg border border-transparent text-text-secondary opacity-100 transition-opacity hover:border-border hover:bg-background hover:text-text-primary sm:opacity-0 sm:group-hover/message:opacity-100 sm:group-focus-within/message:opacity-100"
+            onClick={() => void handleCopy()}
+          >
+            <Copy className="size-3.5" aria-hidden="true" />
+          </Button>
+        ) : null}
       </header>
+      {copyStatus === "success" ? (
+        <span className="sr-only" role="status">
+          متن پیام کپی شد
+        </span>
+      ) : null}
       {showPlainText && displayContent ? (
         <div className="mt-3 space-y-2">
           {providerErrorContextLine ? (
@@ -176,6 +227,8 @@ function EvaluationAiChatMessageBubbleComponent({
           posterRole={posterRole}
           isChatBusy={isChatBusy}
           onFormSubmitReply={onFormSubmitReply}
+          suppressSelfAssessmentAiForm={suppressSelfAssessmentAiForm}
+          suppressFinalEvaluationAiForm={suppressFinalEvaluationAiForm}
         />
       ) : null}
     </article>

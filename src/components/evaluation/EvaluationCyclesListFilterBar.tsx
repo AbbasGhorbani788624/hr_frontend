@@ -1,22 +1,19 @@
 import { useMemo } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { X } from "lucide-react";
 import { DebouncedSearchField } from "../../hooks/useDebouncedSearch";
-import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { Button } from "../ui/Button";
-
-/** فقط وضعیت‌های قابل فیلتر در فهرست (پیش‌نویس با «همه» دیده می‌شود). */
 export type EvaluationCycleStatusFilter = "" | "ACTIVE" | "COMPLETED";
 
 const statusOptions: { id: EvaluationCycleStatusFilter; label: string }[] = [
   { id: "", label: "همه" },
   { id: "ACTIVE", label: "فعال" },
-  { id: "COMPLETED", label: "پایان دوره" },
+  { id: "COMPLETED", label: "پایان‌یافته" },
 ];
 
 const statusChipLabels: Record<Exclude<EvaluationCycleStatusFilter, "">, string> =
   {
     ACTIVE: "وضعیت: فعال",
-    COMPLETED: "وضعیت: پایان دوره",
+    COMPLETED: "وضعیت: پایان‌یافته",
   };
 
 function RemovableFilterChip({
@@ -49,7 +46,6 @@ type EvaluationCyclesListFilterBarProps = {
   statusFilter: EvaluationCycleStatusFilter;
   onStatusFilterChange: (value: EvaluationCycleStatusFilter) => void;
   onClearAll: () => void;
-  filteredCount?: number;
   isRefreshing?: boolean;
 };
 
@@ -59,16 +55,12 @@ export function EvaluationCyclesListFilterBar({
   statusFilter,
   onStatusFilterChange,
   onClearAll,
-  filteredCount,
   isRefreshing,
 }: EvaluationCyclesListFilterBarProps) {
   const hasActiveFilters = useMemo(
     () => Boolean(searchDraft.trim()) || Boolean(statusFilter),
     [searchDraft, statusFilter],
   );
-
-  const activeFilterCount =
-    (searchDraft.trim() ? 1 : 0) + (statusFilter ? 1 : 0);
 
   const activeChips = useMemo(() => {
     const chips: { key: string; label: string; onRemove: () => void }[] = [];
@@ -88,83 +80,65 @@ export function EvaluationCyclesListFilterBar({
       });
     }
     return chips;
-  }, [
-    searchDraft,
-    statusFilter,
-    onSearchDraftChange,
-    onStatusFilterChange,
-  ]);
+  }, [searchDraft, statusFilter, onSearchDraftChange, onStatusFilterChange]);
 
   return (
     <section
       aria-label="جستجو و فیلتر دوره‌های مدیریت عملکرد"
-      className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5"
+      className="space-y-2"
     >
-      <DebouncedSearchField
-        label="جست‌وجوی دوره"
-        value={searchDraft}
-        onChange={onSearchDraftChange}
-        placeholder="نام، هدف یا کد دوره (مثلاً PMO-0001)…"
-        maxLength={120}
-        wrapperClassName="min-w-0 w-full"
-        inputClassName="h-11 w-full rounded-xl border border-border bg-background py-2 pr-10 pl-3 text-sm text-text-primary placeholder:text-text-secondary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-      />
-      <p className="sr-only">
-        جست‌وجو در نام، هدف و کد دوره؛ فیلتر وضعیت فقط بین فعال و پایان دوره است.
-        دوره‌های پیش‌نویس با انتخاب «همه» نمایش داده می‌شوند.
-      </p>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-4">
+        <DebouncedSearchField
+          label="جست‌وجوی دوره"
+          value={searchDraft}
+          onChange={onSearchDraftChange}
+          placeholder="نام، هدف یا کد دوره (مثلاً PMO-0001)…"
+          maxLength={120}
+          wrapperClassName="min-w-0 w-full lg:max-w-md lg:flex-1"
+          inputClassName="h-10 w-full rounded-xl border border-border bg-background py-2 pe-10 ps-3 text-sm text-text-primary placeholder:text-text-secondary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+        />
 
-      <div className="rounded-xl border border-border/80 bg-background/60 p-3 sm:p-4">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <SlidersHorizontal
-            className="size-4 shrink-0 text-text-secondary"
-            aria-hidden="true"
-          />
-          <span className="text-xs font-semibold text-text-primary">
+        <div className="min-w-0 lg:shrink-0">
+          <p className="mb-1.5 text-xs font-semibold text-text-secondary">
             وضعیت دوره
-          </span>
-          {hasActiveFilters ? (
-            <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary">
-              {toFarsiNumber(String(activeFilterCount))} فیلتر
-            </span>
-          ) : (
-            <span className="text-[11px] text-text-secondary">
-              همه وضعیت‌ها از جمله پیش‌نویس
-            </span>
-          )}
-        </div>
-
-        <div
-          className="flex flex-wrap gap-1 rounded-xl border border-border bg-background p-1"
-          role="group"
-          aria-label="فیلتر وضعیت دوره"
-        >
-          {statusOptions.map((chip) => {
-            const active = statusFilter === chip.id;
-            const isNeutralAll = chip.id === "";
-            return (
-              <button
-                key={chip.id || "all"}
-                type="button"
-                onClick={() => onStatusFilterChange(chip.id)}
-                className={`min-h-9 flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:flex-none sm:px-4 ${
-                  active
-                    ? isNeutralAll
-                      ? "bg-surface text-text-primary shadow-sm ring-1 ring-border"
-                      : "bg-primary text-white shadow-sm"
-                    : "text-text-secondary hover:bg-surface/90"
-                }`}
-                aria-pressed={active}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
+          </p>
+          <div
+            className="flex flex-wrap gap-1 rounded-xl border border-border bg-background p-1"
+            role="group"
+            aria-label="فیلتر وضعیت دوره"
+          >
+            {statusOptions.map((chip) => {
+              const active = statusFilter === chip.id;
+              const isNeutralAll = chip.id === "";
+              return (
+                <button
+                  key={chip.id || "all"}
+                  type="button"
+                  onClick={() => onStatusFilterChange(chip.id)}
+                  className={`min-h-9 min-w-[4.5rem] flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:flex-none sm:px-3 ${
+                    active
+                      ? isNeutralAll
+                        ? "bg-surface text-text-primary shadow-sm ring-1 ring-border"
+                        : "bg-primary text-white shadow-sm"
+                      : "text-text-secondary hover:bg-surface/90"
+                  }`}
+                  aria-pressed={active}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
+      <p className="sr-only">
+        جست‌وجو در نام، هدف و کد دوره؛ فیلتر وضعیت بین فعال و پایان‌یافته است.
+        با انتخاب «همه» تمام دوره‌ها نمایش داده می‌شوند.
+      </p>
+
       {hasActiveFilters ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div
             className="flex min-w-0 flex-1 flex-wrap gap-2"
             role="list"
@@ -179,38 +153,26 @@ export function EvaluationCyclesListFilterBar({
               </span>
             ))}
           </div>
-          <Button
-            type="button"
-            onClick={onClearAll}
-            className="h-9 shrink-0 self-start rounded-xl border border-border bg-background px-3 text-xs font-semibold text-text-secondary hover:border-danger/40 hover:text-danger"
-          >
-            پاک کردن همه
-          </Button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {isRefreshing ? (
+              <span className="text-[11px] text-text-secondary" role="status">
+                در حال به‌روزرسانی…
+              </span>
+            ) : null}
+            <Button
+              type="button"
+              onClick={onClearAll}
+              className="h-9 rounded-xl border border-border bg-background px-3 text-xs font-semibold text-text-secondary hover:border-danger/40 hover:text-danger"
+            >
+              پاک کردن فیلترها
+            </Button>
+          </div>
         </div>
+      ) : isRefreshing ? (
+        <p className="text-[11px] text-text-secondary" role="status">
+          در حال به‌روزرسانی فهرست دوره‌ها…
+        </p>
       ) : null}
-
-      <p
-        className="border-t border-border/60 pt-3 text-xs text-text-secondary"
-        role="status"
-        aria-live="polite"
-      >
-        {isRefreshing ? (
-          "در حال به‌روزرسانی فهرست دوره‌ها…"
-        ) : filteredCount != null ? (
-          hasActiveFilters ? (
-            <>
-              <span className="font-semibold text-text-primary">
-                {toFarsiNumber(String(filteredCount))} دوره
-              </span>{" "}
-              با این جستجو و فیلتر
-            </>
-          ) : (
-            <>
-              {toFarsiNumber(String(filteredCount))} دوره در فهرست
-            </>
-          )
-        ) : null}
-      </p>
     </section>
   );
 }

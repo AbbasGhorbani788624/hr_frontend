@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { getEvaluationSelfAssessment } from "../api";
 import { evaluationSelfAssessmentKey } from "../evaluationAiChatKeys";
 
@@ -9,7 +9,6 @@ export function useEvaluationSelfAssessment(
   assignmentId: string,
   enabled = true,
 ) {
-  const queryClient = useQueryClient();
   const key = evaluationSelfAssessmentKey(companyId, assignmentId);
 
   return useQuery({
@@ -18,13 +17,18 @@ export function useEvaluationSelfAssessment(
     queryFn: () => getEvaluationSelfAssessment(companyId, assignmentId),
     staleTime: 0,
     refetchOnMount: "always",
-    refetchInterval: (query) =>
-      query.state.data?.analysisPending ? ANALYSIS_POLL_MS : false,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data?.analysisPending || data?.analysisChatPending) {
+        return ANALYSIS_POLL_MS;
+      }
+      return false;
+    },
   });
 }
 
 export function patchEvaluationSelfAssessmentCache(
-  queryClient: ReturnType<typeof useQueryClient>,
+  queryClient: QueryClient,
   companyId: string,
   assignmentId: string,
   data: Awaited<ReturnType<typeof getEvaluationSelfAssessment>>,

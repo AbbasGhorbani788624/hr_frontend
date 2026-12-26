@@ -1,12 +1,14 @@
 import { Textarea } from "../ui/Textarea";
 import { Select } from "../ui/Select";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import * as yup from "yup";
 import { LoaderCircle, Save, X } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { jobSchema, type JobFormValues, type JobPayload } from "./jobSchema";
+import { SearchableCompanyCatalogSelect } from "../filters/SearchableCompanyCatalogSelect";
+import { SearchableListSelect } from "../ui/SearchableListSelect";
 
 type JobReference = {
   id: string;
@@ -294,6 +296,43 @@ export function JobForm({
       hasActiveParentChain(candidate, parentJobs),
   );
   const parentOptions = [...parentCandidates];
+
+  const parentJobExcludeIds = useMemo(() => {
+    if (!job) {
+      return undefined;
+    }
+    return new Set([job.id, ...descendants]);
+  }, [job, descendants]);
+
+  const jobFamilyOptions = useMemo(
+    () =>
+      jobFamilies.map((family) => ({
+        id: family.id,
+        label: family.name,
+      })),
+    [jobFamilies],
+  );
+  const jobLevelOptions = useMemo(
+    () =>
+      jobLevels.map((level) => ({
+        id: level.id,
+        label: level.name,
+      })),
+    [jobLevels],
+  );
+  const selectedJobFamilyLabel = useMemo(
+    () => jobFamilies.find((family) => family.id === values.jobFamilyId)?.name,
+    [jobFamilies, values.jobFamilyId],
+  );
+  const selectedJobLevelLabel = useMemo(
+    () => jobLevels.find((level) => level.id === values.jobLevelId)?.name,
+    [jobLevels, values.jobLevelId],
+  );
+  const selectedParentJobLabel = useMemo(
+    () =>
+      parentOptions.find((parent) => parent.id === values.parentJobId)?.title,
+    [parentOptions, values.parentJobId],
+  );
   if (
     job?.parentJob &&
     !parentOptions.some(({ id }) => id === job.parentJob?.id)
@@ -406,41 +445,31 @@ export function JobForm({
               <label className="mb-2 block text-sm font-medium text-text-primary">
                 دسته شغلی
               </label>
-              <Select
+              <SearchableListSelect
+                options={jobFamilyOptions}
                 value={values.jobFamilyId}
-                onChange={(event) =>
-                  updateValue("jobFamilyId", event.currentTarget.value)
-                }
+                selectedLabel={selectedJobFamilyLabel}
+                emptyLabel="انتخاب دسته شغلی…"
+                searchPlaceholder="جستجو نام دسته…"
                 disabled={isLoadingParents || Boolean(parentLoadError)}
                 className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
-              >
-                <option value="">انتخاب دسته شغلی…</option>
-                {jobFamilies.map((family) => (
-                  <option key={family.id} value={family.id}>
-                    {family.name}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => updateValue("jobFamilyId", id)}
+              />
             </div>
             <div>
               <label className="mb-2 block text-sm font-medium text-text-primary">
                 سطح (هم‌رده — افقی)
               </label>
-              <Select
+              <SearchableListSelect
+                options={jobLevelOptions}
                 value={values.jobLevelId}
-                onChange={(event) =>
-                  updateValue("jobLevelId", event.currentTarget.value)
-                }
+                selectedLabel={selectedJobLevelLabel}
+                emptyLabel="انتخاب سطح…"
+                searchPlaceholder="جستجو نام سطح…"
                 disabled={isLoadingParents || Boolean(parentLoadError)}
                 className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
-              >
-                <option value="">انتخاب سطح…</option>
-                {jobLevels.map((level) => (
-                  <option key={level.id} value={level.id}>
-                    {level.name}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => updateValue("jobLevelId", id)}
+              />
               <p className="mt-1.5 text-xs leading-5 text-text-secondary">
                 سطح‌ها هم‌رده‌اند؛ برای هر ترکیب دسته شغلی + سطح یک شغل جدا ثبت کنید.
               </p>
@@ -454,23 +483,17 @@ export function JobForm({
             >
               شغل والد
             </label>
-            <Select
-              id="job-parent"
+            <SearchableCompanyCatalogSelect
+              kind="job"
               value={values.parentJobId}
-              onChange={(event) =>
-                updateValue("parentJobId", event.currentTarget.value)
-              }
+              selectedLabel={selectedParentJobLabel}
+              excludeIds={parentJobExcludeIds}
+              emptyLabel="بدون والد"
+              searchPlaceholder="جستجو نام شغل…"
               disabled={isLoadingParents || Boolean(parentLoadError)}
-              aria-invalid={Boolean(fieldErrors.parentJobId)}
-              className={`${inputClassName} disabled:cursor-not-allowed disabled:opacity-60`}
-            >
-              <option value="">بدون والد</option>
-              {parentOptions.map((parent) => (
-                <option key={parent.id} value={parent.id}>
-                  {parent.title}
-                </option>
-              ))}
-            </Select>
+              className={`${inputClassName} h-11 disabled:cursor-not-allowed disabled:opacity-60`}
+              onChange={(id) => updateValue("parentJobId", id)}
+            />
             {fieldErrors.parentJobId && (
               <p className="mt-1.5 text-xs text-danger" role="alert">
                 {fieldErrors.parentJobId}

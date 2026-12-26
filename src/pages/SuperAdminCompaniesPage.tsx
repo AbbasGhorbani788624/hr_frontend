@@ -13,7 +13,6 @@ import {
   Users,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../lib/api";
 import { Button } from "../components/ui/Button";

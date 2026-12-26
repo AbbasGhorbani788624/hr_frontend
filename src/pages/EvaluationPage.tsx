@@ -8,7 +8,6 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
-  Check,
   ChevronDown,
   ChevronLeft,
   Eye,
@@ -19,7 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { useCompany } from "../company/CompanyContext";
 import { CompanyAdminPage } from "../components/company/CompanyAdminPage";
 import { Button } from "../components/ui/Button";
@@ -43,27 +42,25 @@ import { TopDownDepartmentScopePicker } from "../evaluation/TopDownDepartmentSco
 import { EvaluationHubNav } from "../components/evaluation/EvaluationHubNav";
 import { EvaluationCycleAssignmentOverviewPanel } from "../components/evaluation/EvaluationCycleAssignmentOverviewPanel";
 import {
-  EvaluationCycleEnabledMethods,
   EvaluationCycleInfoPanel,
   EvaluationCyclePurposeLine,
   EvaluationCycleStatusBadge,
 } from "../components/evaluation/EvaluationCycleInfoPanel";
 import { EvaluationCycleComposer } from "../components/evaluation/EvaluationCycleComposer";
 import { EvaluationCycleAssignmentsTable } from "../components/evaluation/EvaluationCycleAssignmentsTable";
+import { EvaluationCycleOperationalStatus } from "../components/evaluation/EvaluationCycleOperationalStatus";
 import { formatCycleEnabledRelationships } from "../evaluation/evaluationCycleDisplay";
 import { EvaluationEmployeeSearchPicker } from "../evaluation/EvaluationEmployeeSearchPicker";
 import {
-  createEvaluationCycle,
   deleteEvaluationCycle,
   getEvaluationCycle,
+  getEvaluationCycleAssignmentOverview,
   listEvaluationAssignments,
   listEvaluationCycles,
   listEvaluationDepartments,
   listAllEvaluationEmployees,
   listEvaluationEmployees,
   syncEvaluationParticipants,
-  updateEvaluationCycle,
-  type EvaluationAssignment,
   type EvaluationCycle,
   type EvaluationCycleInput,
   type EvaluationDepartment,
@@ -72,6 +69,7 @@ import {
 } from "../evaluation/api";
 import { sortEmployeesByManagerHierarchy } from "../evaluation/evaluationEmployeeOrder";
 import { formatEvaluationCycleCode } from "../evaluation/evaluationCycleCode";
+import { resolveEvaluationCycleOperationalDisplayForCycle } from "../evaluation/evaluationCycleOperationalDisplay";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
 import {
   EvaluationCyclesListFilterBar,
@@ -113,14 +111,9 @@ type CycleCreationRequest = {
   participants: ParticipantSelection;
 };
 
-type CycleCreationResult = {
-  cycle: EvaluationCycle;
-  participants: ParticipantSelection;
-};
-
 const CYCLES_PAGE_SIZE = 10;
 
-const relationshipLabels: Record<string, string> = {
+export const relationshipLabels: Record<string, string> = {
   TOP_DOWN: "ارزیابی توسط مدیر",
   BOTTOM_UP: "ارزیابی توسط کارکنان",
   PEER: "همکار",
@@ -155,7 +148,7 @@ function toLocalDateTimeInput(value: string) {
   return localDate.toISOString().slice(0, 16);
 }
 
-function cycleToFormValues(cycle: EvaluationCycle): CycleFormValues {
+export function cycleToFormValues(cycle: EvaluationCycle): CycleFormValues {
   return {
     name: cycle.name,
     description: cycle.description ?? "",
@@ -394,6 +387,13 @@ export function EvaluationPage() {
       }),
   });
 
+  const allCyclesQuery = useQuery({
+    queryKey: ["evaluation", companyId, "cycles", "catalog-total"],
+    enabled: Boolean(companyId),
+    queryFn: () => listEvaluationCycles(companyId),
+    staleTime: 30_000,
+  });
+
   useEffect(() => {
     const selectCycleId = (location.state as EvaluationPageLocationState | null)
       ?.selectCycleId;
@@ -404,35 +404,6 @@ export function EvaluationPage() {
     setStatusFilter("");
     navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
-  const createMutation = useMutation({
-    mutationFn: async ({
-      input,
-      participants,
-    }: CycleCreationRequest): Promise<CycleCreationResult> => {
-      const cycle = await createEvaluationCycle(companyId, input);
-      return { cycle, participants };
-    },
-    onSuccess: async ({ cycle, participants }) => {
-      toast.success("دوره ایجاد شد.");
-      setInitialAssignmentSelection(participants);
-      setIsCreateOpen(false);
-      setSelectedCycleId("");
-      setStatusFilter("");
-      queryClient.setQueryData<EvaluationCycle[]>(
-        ["evaluation", companyId, "cycles", ""],
-        (current) => [
-          cycle,
-          ...(current ?? []).filter((item) => item.id !== cycle.id),
-        ],
-      );
-      await queryClient.invalidateQueries({
-        queryKey: ["evaluation", companyId, "cycles"],
-      });
-    },
-    onError: (error) =>
-      toast.error(getApiErrorMessage(error, "ایجاد دوره انجام نشد.")),
-  });
-
   const cycles = cyclesQuery.data ?? [];
   const visibleSelectedCycleId = cycles.some(
     (cycle) => cycle.id === selectedCycleId,
@@ -444,11 +415,7 @@ export function EvaluationPage() {
   );
 
   return (
-    <CompanyAdminPage
-      title="مدیریت عملکرد"
-      subtitle="مرکز مدیریت دوره‌های مدیریت عملکرد — قالب‌ها از تب «قالب‌های ارزیابی» در دسترس است."
-      guide=""
-    >
+    <CompanyAdminPage title="" subtitle="" hidePageHeader>
       {!companyId ? (
         <p
           className="rounded-xl border border-warning/30 bg-surface p-5 text-sm text-text-secondary"
@@ -459,7 +426,7 @@ export function EvaluationPage() {
       ) : (
         <>
           <EvaluationHubNav />
-          <div className="mt-5">
+          <div className="mt-3">
             {visibleSelectedCycleId && selectedCycle ? (
               <CycleDetail
                 key={selectedCycleId}
@@ -487,11 +454,16 @@ export function EvaluationPage() {
                   await queryClient.invalidateQueries({
                     queryKey: ["evaluation", companyId, "cycles"],
                   });
+                  await queryClient.invalidateQueries({
+                    queryKey: ["evaluation", companyId, "cycles", "catalog-total"],
+                  });
                 }}
               />
             ) : (
               <CycleList
                 cycles={cycles}
+                totalCycleCount={allCyclesQuery.data?.length ?? 0}
+                isTotalCountReady={allCyclesQuery.isSuccess}
                 isLoading={cyclesQuery.isLoading}
                 isRefreshing={
                   cyclesQuery.isFetching && !cyclesQuery.isLoading
@@ -522,7 +494,7 @@ export function EvaluationPage() {
   );
 }
 
-function CycleCreationForm({
+export function CycleCreationForm({
   companyId,
   isSaving,
   onCancel,
@@ -1355,6 +1327,8 @@ function EmployeePagination({
 
 function CycleList({
   cycles,
+  totalCycleCount,
+  isTotalCountReady,
   isLoading,
   isRefreshing,
   error,
@@ -1367,6 +1341,8 @@ function CycleList({
   onCreate,
 }: {
   cycles: EvaluationCycle[];
+  totalCycleCount: number;
+  isTotalCountReady: boolean;
   isLoading: boolean;
   isRefreshing?: boolean;
   error: unknown;
@@ -1398,6 +1374,17 @@ function CycleList({
   const hasListFilters =
     Boolean(cycleSearchDraft.trim()) || Boolean(statusFilter);
 
+  const showNoCyclesEver =
+    isTotalCountReady && totalCycleCount === 0 && !isLoading && !error;
+  const showNoFilterResults =
+    isTotalCountReady &&
+    totalCycleCount > 0 &&
+    sortedCycles.length === 0 &&
+    !isLoading &&
+    !error;
+  const showCatalogLoading =
+    !isLoading && !error && sortedCycles.length === 0 && !isTotalCountReady;
+
   useEffect(() => {
     setPage(1);
   }, [statusFilter, cycleSearchDraft]);
@@ -1408,36 +1395,54 @@ function CycleList({
     }
   }, [page, totalPages]);
 
+  const createCycleButton = (
+    <Button
+      type="button"
+      onClick={onCreate}
+      className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90"
+    >
+      <Plus className="size-4 shrink-0" aria-hidden="true" />
+      دوره جدید
+    </Button>
+  );
+
   return (
-    <section className="space-y-4 p-4 sm:p-5" dir="rtl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-bold text-text-primary">دوره‌های مدیریت عملکرد</h2>
+    <section
+      className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"
+      dir="rtl"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h2 className="text-base font-bold text-text-primary">دوره‌ها</h2>
+          {isTotalCountReady ? (
+            <span className="inline-flex rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
+              {toFarsiNumber(String(totalCycleCount))}
+            </span>
+          ) : null}
+          {hasListFilters && sortedCycles.length !== totalCycleCount ? (
+            <span className="text-[11px] text-text-secondary" role="status">
+              {toFarsiNumber(String(sortedCycles.length))} نتیجه
+            </span>
+          ) : null}
         </div>
-        <Button
-          type="button"
-          onClick={onCreate}
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-white hover:bg-primary/90"
-        >
-                  دوره مدیریت عملکرد جدید
+        {createCycleButton}
+      </header>
 
-          <Plus className="size-4" aria-hidden="true" />
-        </Button>
+      <div className="border-b border-border px-4 py-3 sm:px-5">
+        <EvaluationCyclesListFilterBar
+          searchDraft={cycleSearchDraft}
+          onSearchDraftChange={onCycleSearchChange}
+          statusFilter={statusFilter}
+          onStatusFilterChange={onStatusChange}
+          onClearAll={onClearFilters}
+          isRefreshing={isRefreshing}
+        />
       </div>
-      <EvaluationCyclesListFilterBar
-        searchDraft={cycleSearchDraft}
-        onSearchDraftChange={onCycleSearchChange}
-        statusFilter={statusFilter}
-        onStatusFilterChange={onStatusChange}
-        onClearAll={onClearFilters}
-        filteredCount={sortedCycles.length}
-        isRefreshing={isRefreshing}
-      />
 
-      <div className="overflow-x-auto rounded-2xl border border-border bg-surface p-4 shadow-sm">
+      <div className="px-4 py-4 sm:px-5 sm:py-5">
         {isLoading ? (
           <div
-            className="flex min-h-48 items-center justify-center gap-2 text-sm text-text-secondary"
+            className="flex min-h-36 items-center justify-center gap-2 text-sm text-text-secondary"
             role="status"
           >
             <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
@@ -1445,48 +1450,66 @@ function CycleList({
           </div>
         ) : error ? (
           <QueryError error={error} fallback="دریافت دوره‌ها انجام نشد." />
-        ) : sortedCycles.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-background/40 p-10 text-center">
+        ) : showCatalogLoading ? (
+          <div
+            className="flex min-h-24 items-center justify-center gap-2 text-sm text-text-secondary"
+            role="status"
+          >
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+            در حال بارگذاری فهرست…
+          </div>
+        ) : showNoCyclesEver ? (
+          <div className="py-4 text-center sm:py-6">
             <CalendarDays
-              className="mx-auto size-10 text-text-secondary/70"
+              className="mx-auto size-8 text-text-secondary/80"
               aria-hidden="true"
             />
             <p className="mt-3 text-sm font-semibold text-text-primary">
-              {hasListFilters
-                ? "دوره‌ای با این جستجو و فیلتر پیدا نشد"
-                : "هنوز دوره‌ای ثبت نشده است"}
+              هنوز دوره‌ای ایجاد نشده است
             </p>
-            <p className="mt-1 text-xs leading-5 text-text-secondary">
-              {hasListFilters
-                ? "عبارت جستجو را تغییر دهید یا فیلترها را پاک کنید."
-                : "با ایجاد پیش‌نویس دوره، فرایند را شروع کنید."}
+            <p className="mx-auto mt-1 max-w-md text-xs leading-6 text-text-secondary">
+              برای شروع، اولین دوره مدیریت عملکرد شرکت را ایجاد کنید.
             </p>
-            {hasListFilters ? (
-              <Button
-                type="button"
-                onClick={onClearFilters}
-                className="mt-4 h-10 rounded-xl border border-border bg-background px-4 text-sm font-semibold text-text-secondary"
-              >
-                پاک کردن فیلترها
-              </Button>
-            ) : (
+            <div className="mt-4 flex justify-center">
               <Button
                 type="button"
                 onClick={onCreate}
-                className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90"
               >
-                <Plus className="size-4" aria-hidden="true" />
-                دوره جدید
+                <Plus className="size-4 shrink-0" aria-hidden="true" />
+                ایجاد دوره جدید
               </Button>
-            )}
+            </div>
+            <ol className="mx-auto mt-6 max-w-md space-y-1.5 text-start text-[11px] leading-5 text-text-secondary">
+              <li>۱. در صورت نیاز، از تب «قالب‌های ارزیابی» فرم‌ها را بسازید.</li>
+              <li>۲. دوره را ایجاد و تنظیمات را تکمیل کنید.</li>
+              <li>۳. پس از آماده‌سازی، دوره را فعال کنید.</li>
+            </ol>
+          </div>
+        ) : showNoFilterResults ? (
+          <div className="py-6 text-center">
+            <p className="text-sm font-semibold text-text-primary">
+              نتیجه‌ای یافت نشد
+            </p>
+            <p className="mt-1 text-xs leading-5 text-text-secondary">
+              با جستجو یا فیلتر وضعیت فعلی هیچ دوره‌ای نمایش داده نمی‌شود. عبارت
+              را تغییر دهید یا فیلترها را پاک کنید.
+            </p>
+            <Button
+              type="button"
+              onClick={onClearFilters}
+              className="mt-4 h-10 rounded-xl border border-border bg-background px-4 text-sm font-semibold text-text-secondary"
+            >
+              پاک کردن فیلترها
+            </Button>
           </div>
         ) : (
           <>
-           
+            <div className="overflow-x-auto">
             <table className={dataTableClassName}>
               <thead>
                 <tr className="border-b border-border text-text-secondary">
-                  <th className={dataTableHeadCellClassName}>نام دوره مدیریت عملکرد</th>
+                  <th className={dataTableHeadCellClassName}>نام دوره</th>
                   <th className={dataTableHeadCellClassName}>هدف</th>
                   <th className={dataTableHeadCellClassName}>کد</th>
                   <th className={dataTableHeadCellClassName}>شروع</th>
@@ -1530,8 +1553,22 @@ function CycleList({
                         ? toFarsiNumber(String(cycle.assignmentCount))
                         : "—"}
                     </td>
-                    <td className={dataTableBodyCellClassName}>
+                    <td className={`${dataTableBodyCellClassName} min-w-[10rem] text-start`}>
                       <EvaluationCycleStatusBadge status={cycle.status} />
+                      {cycle.status === "ACTIVE" ? (
+                        (() => {
+                          const operational =
+                            resolveEvaluationCycleOperationalDisplayForCycle(
+                              cycle,
+                            );
+                          return operational ? (
+                            <EvaluationCycleOperationalStatus
+                              display={operational}
+                              compact
+                            />
+                          ) : null;
+                        })()
+                      ) : null}
                     </td>
                     <td className={dataTableBodyCellClassName}>
                       <div className={tableActionsClassName}>
@@ -1556,6 +1593,7 @@ function CycleList({
                 ))}
               </tbody>
             </table>
+            </div>
             <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
               <p className="text-xs text-text-secondary" role="status">
                 صفحه {toFarsiNumber(String(safePage))} از{" "}
@@ -1584,7 +1622,7 @@ function CycleDetail({
   companyId,
   cycleId,
   fallbackCycle,
-  initialSelection,
+  initialSelection: _initialSelection,
   onAssignmentsCommitted,
   onBack,
 }: {
@@ -1595,8 +1633,8 @@ function CycleDetail({
   onAssignmentsCommitted: () => void;
   onBack: () => void;
 }) {
+  void _initialSelection;
   const queryClient = useQueryClient();
-  const [isEditing, setIsEditing] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [syncRelationship, setSyncRelationship] =
     useState<ParticipantSelection["relationship"]>("TOP_DOWN");
@@ -1622,6 +1660,11 @@ function CycleDetail({
     queryKey: ["evaluation", companyId, "cycles", cycleId, "assignments"],
     enabled: Boolean(companyId && cycleId),
     queryFn: () => listEvaluationAssignments(companyId, cycleId),
+  });
+  const overviewQuery = useQuery({
+    queryKey: ["evaluation", companyId, "cycles", cycleId, "assignment-overview"],
+    enabled: Boolean(companyId && cycleId),
+    queryFn: () => getEvaluationCycleAssignmentOverview(companyId, cycleId),
   });
   const departmentsQuery = useQuery({
     queryKey: ["evaluation", companyId, "departments"],
@@ -1658,6 +1701,15 @@ function CycleDetail({
 
   const cycle = cycleQuery.data ?? fallbackCycle;
   const assignments = assignmentsQuery.data ?? [];
+  const operationalDisplay = useMemo(() => {
+    const overview = overviewQuery.data;
+    return resolveEvaluationCycleOperationalDisplayForCycle(cycle, overview
+      ? {
+          operational: overview.operational,
+          totals: overview.totals,
+        }
+      : undefined);
+  }, [cycle, overviewQuery.data]);
   const activeEmployees = useMemo(
     () =>
       (employeesQuery.data?.data ?? []).filter(
@@ -1683,17 +1735,6 @@ function CycleDetail({
     ]);
   };
 
-  const updateCycleMutation = useMutation({
-    mutationFn: (input: Partial<EvaluationCycleInput>) =>
-      updateEvaluationCycle(companyId, cycleId, input),
-    onSuccess: async () => {
-      toast.success("اطلاعات دوره به‌روزرسانی شد.");
-      setIsEditing(false);
-      await refreshCycleData();
-    },
-    onError: (error) =>
-      toast.error(getApiErrorMessage(error, "ویرایش دوره انجام نشد.")),
-  });
   const deleteCycleMutation = useMutation({
     mutationFn: () => deleteEvaluationCycle(companyId, cycleId),
     onSuccess: async () => {
@@ -1724,7 +1765,7 @@ function CycleDetail({
       toast.success(
         `${toFarsiNumber(String(result.addedCount))} تخصیص جدید ایجاد شد؛ ${toFarsiNumber(String(result.skippedExistingCount))} مورد تکراری بود.`,
       );
-      if (result.skippedNoValidEvaluatorCount > 0) {
+      if ((result.skippedNoValidEvaluatorCount ?? 0) > 0) {
         toast.warning(
           `${toFarsiNumber(
             String(result.skippedNoValidEvaluatorCount),
@@ -1779,15 +1820,7 @@ function CycleDetail({
     <section className="space-y-5 p-4 sm:p-6" dir="rtl">
       {canEdit ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              type="button"
-              onClick={onBack}
-              className="inline-flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary hover:bg-background"
-            >
-              <ChevronLeft className="size-4" aria-hidden="true" />
-              بازگشت به فهرست
-            </Button>
+          <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
             <Button
               type="button"
               onClick={() => setIsDeleteModalOpen(true)}
@@ -1822,6 +1855,7 @@ function CycleDetail({
               cycle={cycle}
               formatDate={(value) => formatCycleDate(value ?? "", true)}
               showPhaseDeadlines
+              operationalDisplay={operationalDisplay}
             />
           </header>
         </>
@@ -2155,7 +2189,7 @@ function CycleDetail({
   );
 }
 
-function CycleDeadline({ label, value }: { label: string; value: string }) {
+export function CycleDeadline({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-background p-3">
       <dt className="text-xs text-text-secondary">{label}</dt>
@@ -2220,7 +2254,7 @@ function findDepartmentManager(
         departmentId: current.id,
       };
     }
-    const parentId = current.parentId;
+    const parentId: string | null = current.parentId;
     current = parentId
       ? departments.find((item) => item.id === parentId)
       : undefined;

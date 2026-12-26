@@ -14,6 +14,7 @@ import {
   dataTableHeadCellClassName,
 } from "../ui/tableStyles";
 import { Input } from "../ui/Input";
+import { SearchableListSelect } from "../ui/SearchableListSelect";
 import { Textarea } from "../ui/Textarea";
 import {
   DebouncedSearchField,
@@ -510,6 +511,22 @@ export function DepartmentsSection({
     return merged;
   }, [positionsQuery.data, extraPositions]);
   const levels = levelsQuery.data ?? [];
+  const levelOptions = useMemo(
+    () =>
+      levels.map((level) => ({
+        id: level.id,
+        label: level.name,
+      })),
+    [levels],
+  );
+  const levelFilterLabel = useMemo(
+    () => levels.find((level) => level.id === levelFilterId)?.name,
+    [levels, levelFilterId],
+  );
+  const organizationalLevelLabel = useMemo(
+    () => levels.find((level) => level.id === organizationalLevelId)?.name,
+    [levels, organizationalLevelId],
+  );
 
   const handleQuickPositionCreated = async (created: QuickCreatedPosition) => {
     const pickRow: ManagerPickPosition = {
@@ -561,7 +578,7 @@ export function DepartmentsSection({
           <DebouncedSearchField
             value={searchDraft}
             onChange={setSearchDraft}
-            placeholder="جستجو نام یا کد واحد…"
+            placeholder="جستجو نام"
             aria-label="جستجو در واحدهای سازمانی"
             wrapperClassName="min-w-0 flex-1 sm:max-w-md"
           />
@@ -609,22 +626,20 @@ export function DepartmentsSection({
           </label>
           <label className="block text-xs font-semibold text-text-secondary">
             رده سازمانی
-            <Select
-              value={levelFilterId}
-              onChange={(event) => {
-                setLevelFilterId(event.target.value);
-                setPage(1);
-              }}
-              className={`${filterSelectClass} mt-1`}
-              aria-label="فیلتر رده سازمانی"
-            >
-              <option value="">همه</option>
-              {levels.map((level) => (
-                <option key={level.id} value={level.id}>
-                  {level.name}
-                </option>
-              ))}
-            </Select>
+            <div className="mt-1">
+              <SearchableListSelect
+                options={levelOptions}
+                value={levelFilterId}
+                selectedLabel={levelFilterLabel}
+                emptyLabel="همه"
+                searchPlaceholder="جستجو نام رده…"
+                className={filterSelectClass}
+                onChange={(id) => {
+                  setLevelFilterId(id);
+                  setPage(1);
+                }}
+              />
+            </div>
           </label>
           <label className="block text-xs font-semibold text-text-secondary">
             نوع واحد
@@ -955,18 +970,15 @@ export function DepartmentsSection({
           </fieldset>
           <label className="block text-sm font-medium text-text-primary">
             رده سازمانی
-            <Select
+            <SearchableListSelect
+              options={levelOptions}
               value={organizationalLevelId}
-              onChange={(event) => setOrganizationalLevelId(event.target.value)}
-              className={fieldClass}
-            >
-              <option value="">بدون رده</option>
-              {levels.map((level) => (
-                <option key={level.id} value={level.id}>
-                  {level.name}
-                </option>
-              ))}
-            </Select>
+              selectedLabel={organizationalLevelLabel}
+              emptyLabel="بدون رده"
+              searchPlaceholder="جستجو نام رده…"
+              className={`${fieldClass} mt-2`}
+              onChange={(id) => setOrganizationalLevelId(id)}
+            />
           </label>
           {assignManagerPosition ? (
             <>
@@ -1010,10 +1022,7 @@ export function DepartmentsSection({
               </p>
             </>
           ) : (
-            <p className="rounded-xl border border-border bg-background px-3 py-2 text-xs leading-5 text-text-secondary">
-              در این گام فقط خود واحد تعریف می‌شود. اتصال پست به واحد را در گام
-              «پست‌ها» انجام دهید.
-            </p>
+            <></>
           )}
           <label className="block text-sm font-medium text-text-primary">
             شرح واحد

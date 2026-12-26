@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type FocusEvent,
   type ReactElement,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -173,7 +174,7 @@ export const Select = forwardRef<HTMLInputElement, SelectProps>(function Select(
       onBlur?.({
         target: { value: selectedValue, name: name ?? "" },
         currentTarget: { value: selectedValue, name: name ?? "" },
-      } as ChangeEvent<HTMLSelectElement>);
+      } as unknown as FocusEvent<HTMLSelectElement>);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -235,7 +236,7 @@ export const Select = forwardRef<HTMLInputElement, SelectProps>(function Select(
                       onBlur?.({
                         target: { value: option.value, name: name ?? "" },
                         currentTarget: { value: option.value, name: name ?? "" },
-                      } as ChangeEvent<HTMLSelectElement>);
+                      } as unknown as FocusEvent<HTMLSelectElement>);
                       triggerRef.current?.focus();
                     }}
                   >

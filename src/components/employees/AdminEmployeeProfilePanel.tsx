@@ -195,7 +195,7 @@ export function AdminEmployeeProfilePanel({
           email: values.user.email,
           password: "",
         },
-        employee: values.employee,
+        employee: { ...values.employee, description: "" },
         organizationAssignment: {
           jobId: "",
           positionId: "",

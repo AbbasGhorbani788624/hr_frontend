@@ -13,6 +13,7 @@ import {
   submitExternalEvaluationFinalForm,
   type EvaluationFormQuestion,
 } from "../evaluation/api";
+import { coerceChoiceOptions } from "../components/evaluation/EvaluationSelfAssessmentQuestions";
 
 const SESSION_TOKEN_KEY = "hr.evaluation.externalToken";
 
@@ -423,7 +424,7 @@ function ExternalQuestion({
         </div>
       ) : question.questionType === "SINGLE_CHOICE" ? (
         <div className="mt-3 space-y-2">
-          {(question.config.options ?? []).map((option) => (
+          {coerceChoiceOptions(question.config.options).map((option) => (
             <label
               key={option.id ?? option.label}
               className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"
@@ -439,7 +440,7 @@ function ExternalQuestion({
         </div>
       ) : question.questionType === "MULTIPLE_CHOICE" ? (
         <div className="mt-3 space-y-2">
-          {(question.config.options ?? []).map((option) => (
+          {coerceChoiceOptions(question.config.options).map((option) => (
             <label
               key={option.id ?? option.label}
               className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"
@@ -513,8 +514,9 @@ function formatExternalAnswer(
   }
   if (question.questionType === "SINGLE_CHOICE") {
     return (
-      (question.config.options ?? []).find((option) => option.id === value)
-        ?.label ?? String(value)
+      coerceChoiceOptions(question.config.options).find(
+        (option) => option.id === value,
+      )?.label ?? String(value)
     );
   }
   if (question.questionType === "MULTIPLE_CHOICE") {
@@ -522,8 +524,8 @@ function formatExternalAnswer(
       ? value.filter((item): item is string => typeof item === "string")
       : [];
     return (
-      (question.config.options ?? [])
-        .filter((option) => option.id && selected.includes(option.id))
+      coerceChoiceOptions(question.config.options)
+        .filter((option) => selected.includes(option.id))
         .map((option) => option.label)
         .join("، ") || "پاسخ ثبت نشده است."
     );

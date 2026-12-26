@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, LoaderCircle, Eye } from "lucide-react";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
+import { Button } from "../ui/Button";
 import { TableActionButton } from "../ui/TableActionButton";
 import {
   dataTableBodyCellClassName,

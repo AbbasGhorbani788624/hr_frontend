@@ -21,11 +21,12 @@ export function CompetencyProfilesTab({
       companyName={companyName}
       scope={scope}
       entityId={entityId}
-      onScopeChange={(next) => {
-        setScope(next);
-        setEntityId(next === "COMPANY" ? companyId : "");
+      onEntityChange={(id) => {
+        setEntityId(id);
+        if (id && id !== companyId) {
+          setScope("EMPLOYEE");
+        }
       }}
-      onEntityChange={setEntityId}
     />
   );
 }

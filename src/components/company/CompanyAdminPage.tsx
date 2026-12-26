@@ -14,6 +14,8 @@ type CompanyAdminPageProps = {
   headerActions?: ReactNode;
   /** بدون سربرگ صفحه؛ محتوا از بالا شروع می‌شود */
   hidePageHeader?: boolean;
+  /** سربرگ فشرده‌تر با padding کمتر */
+  compactHeader?: boolean;
 };
 
 export function CompanyAdminPage({
@@ -23,6 +25,7 @@ export function CompanyAdminPage({
   guide,
   headerActions,
   hidePageHeader = false,
+  compactHeader = false,
 }: CompanyAdminPageProps) {
   const {
     adminCompanies,
@@ -80,7 +83,7 @@ export function CompanyAdminPage({
 
   return (
     <PageShell
-      className={`mx-auto max-w-6xl pb-8 ${hidePageHeader ? "space-y-3" : "space-y-5"}`}
+      className={`mx-auto max-w-6xl pb-8 ${hidePageHeader || compactHeader ? "space-y-3" : "space-y-5"}`}
       dir="rtl"
     >
       {hidePageHeader ? (
@@ -93,6 +96,7 @@ export function CompanyAdminPage({
           title={title}
           description={subtitle}
           actions={headerSlot}
+          variant={compactHeader ? "compact" : "default"}
         />
       )}
       {guide ? (

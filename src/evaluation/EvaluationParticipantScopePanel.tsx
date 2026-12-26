@@ -1,15 +1,9 @@
-import { useMemo } from "react";
 import { Link } from "react-router";
-import { Input } from "../components/ui/Input";
 import type { EvaluationDepartment, EvaluationRelationship } from "./api";
 import { getEvaluationErrorMessage } from "./evaluationErrorCopy";
 import { EvaluationOrgUnitScopeTree } from "./EvaluationOrgUnitScopeTree";
 import { getDepartmentSubtreeIds } from "./orgDepartmentTree";
-import { shouldShowBottomUpAllEvaluateUnitManagerOption } from "./topDownScopeEmployees";
 import type { TopDownDepartmentScope } from "./topDownDepartmentScope";
-
-const fieldClassName =
-  "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 export type EvaluationParticipantScopePanelProps = {
   companyId: string;
@@ -25,8 +19,6 @@ export type EvaluationParticipantScopePanelProps = {
   onSeedEvaluatorEmployeeIdChange: (id: string) => void;
   externalContact: { displayName: string; email: string };
   onExternalContactChange: (value: { displayName: string; email: string }) => void;
-  bottomUpAllEvaluateUnitManager?: boolean;
-  onBottomUpAllEvaluateUnitManagerChange?: (value: boolean) => void;
   excludeEvaluateeEmployeeIds?: readonly string[];
   topDownDepartmentScopes?: TopDownDepartmentScope[];
   onTopDownDepartmentIncludeDescendantsChange?: (
@@ -45,28 +37,19 @@ export function EvaluationParticipantScopePanel({
   onDepartmentIdsChange,
   employeeIds,
   onEmployeeIdsChange,
-  seedEvaluatorEmployeeId,
-  onSeedEvaluatorEmployeeIdChange,
-  externalContact,
-  onExternalContactChange,
-  bottomUpAllEvaluateUnitManager = false,
-  onBottomUpAllEvaluateUnitManagerChange,
+  seedEvaluatorEmployeeId: _seedEvaluatorEmployeeId,
+  onSeedEvaluatorEmployeeIdChange: _onSeedEvaluatorEmployeeIdChange,
+  externalContact: _externalContact,
+  onExternalContactChange: _onExternalContactChange,
   excludeEvaluateeEmployeeIds = [],
   topDownDepartmentScopes = [],
   onTopDownDepartmentIncludeDescendantsChange,
 }: EvaluationParticipantScopePanelProps) {
+  void _seedEvaluatorEmployeeId;
+  void _onSeedEvaluatorEmployeeIdChange;
+  void _externalContact;
+  void _onExternalContactChange;
   const salesDepartmentId = departments.find((d) => d.isSalesUnit)?.id;
-
-  const showBottomUpAllEvaluateUnitManagerOption = useMemo(
-    () =>
-      relationship === "BOTTOM_UP" &&
-      shouldShowBottomUpAllEvaluateUnitManagerOption(
-        departmentIds,
-        employeeIds,
-        departments,
-      ),
-    [relationship, departmentIds, employeeIds, departments],
-  );
 
   if (departmentsLoading) {
     return (
@@ -115,30 +98,6 @@ export function EvaluationParticipantScopePanel({
 
   return (
     <div className="space-y-3">
-      {relationship === "BOTTOM_UP" &&
-      showBottomUpAllEvaluateUnitManagerOption &&
-      onBottomUpAllEvaluateUnitManagerChange ? (
-        <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-border bg-background/50 p-3 text-xs text-text-primary">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4 rounded border-border"
-            checked={bottomUpAllEvaluateUnitManager}
-            onChange={(e) =>
-              onBottomUpAllEvaluateUnitManagerChange(e.currentTarget.checked)
-            }
-          />
-          <span>
-            <span className="font-semibold">
-              همه ارزیابِ مدیر واحد باشند
-            </span>
-            <span className="mt-1 block text-[11px] leading-5 text-text-secondary">
-              برای مدیر واحد انتخاب‌شده: هر عضو همان واحد (نه فقط زیردست
-              مستقیم) او را ارزیابی می‌کند. در انتخاب واحد، رفتار قبلی حفظ
-              می‌شود.
-            </span>
-          </span>
-        </label>
-      ) : null}
       <EvaluationOrgUnitScopeTree
         companyId={companyId}
         departments={departments}
@@ -169,7 +128,7 @@ export function isScopeReady(
   departmentIds: string[],
   employeeIds: string[],
   salesDepartmentId?: string,
-  seedEvaluatorEmployeeId?: string,
+  _seedEvaluatorEmployeeId?: string,
   topDownAssignmentMode?: "HIERARCHY" | "UNIT_DELEGATED",
   topDownDelegatedEvaluatorEmployeeId?: string,
 ) {

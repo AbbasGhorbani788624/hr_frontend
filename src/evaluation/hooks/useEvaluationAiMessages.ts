@@ -18,6 +18,7 @@ export function useEvaluationAiMessages(
   companyId: string,
   assignmentId: string,
   enabled = true,
+  pollIntervalMs: number | false = false,
 ) {
   const queryClient = useQueryClient();
   const baseEnabled = Boolean(companyId && assignmentId && enabled);
@@ -37,6 +38,7 @@ export function useEvaluationAiMessages(
       listEvaluationAssignmentAiMessages(companyId, assignmentId, {
         limit: PAGE_SIZE,
       }),
+    refetchInterval: pollIntervalMs || false,
   });
 
   useEffect(() => {

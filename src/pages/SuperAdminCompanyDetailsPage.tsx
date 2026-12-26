@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Building2, LoaderCircle, Users } from "lucide-react";
 import { api, getApiErrorMessage } from "../lib/api";
-import { Button } from "../components/ui/Button";
 import { PaginationControls } from "../components/ui/PaginationControls";
 import {
   dataTableBodyCellClassName,

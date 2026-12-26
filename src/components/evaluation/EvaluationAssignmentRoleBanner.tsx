@@ -20,7 +20,7 @@ export function EvaluationAssignmentRoleBanner({
   isCompanyAdmin,
   evaluateeName,
   evaluatorName,
-  cycleId,
+  cycleId: _cycleId,
   backTo,
   backLabel,
   backState,
@@ -43,10 +43,7 @@ export function EvaluationAssignmentRoleBanner({
     detail = "شما در این تخصیص نقش ارزیاب یا ارزیابی‌شونده ندارید.";
   }
 
-  const participationBackTo = cycleId
-    ? `/evaluation/participation/cycles/${encodeURIComponent(cycleId)}`
-    : "/evaluation/participation";
-  const linkTo = backTo ?? participationBackTo;
+  const linkTo = backTo ?? "/evaluation/participation";
   const linkLabel = backLabel ?? "بازگشت به کارتابل";
 
   return (

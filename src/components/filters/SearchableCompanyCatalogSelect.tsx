@@ -52,6 +52,7 @@ type Props = {
   className?: string;
   emptyLabel?: string;
   searchPlaceholder?: string;
+  excludeIds?: Set<string>;
 };
 
 const kindConfig: Record<
@@ -79,6 +80,7 @@ export function SearchableCompanyCatalogSelect({
   className,
   emptyLabel: emptyLabelProp,
   searchPlaceholder: searchPlaceholderProp,
+  excludeIds,
 }: Props) {
   const config = kindConfig[kind];
   const emptyLabel = emptyLabelProp ?? config.emptyLabel;
@@ -132,12 +134,14 @@ export function SearchableCompanyCatalogSelect({
   });
 
   const options = useMemo(() => {
-    const items = query.data?.items ?? [];
+    let items = (query.data?.items ?? []).filter(
+      (item) => !excludeIds?.has(item.id),
+    );
     if (value && selectedLabel && !items.some((item) => item.id === value)) {
-      return [{ id: value, label: selectedLabel }, ...items];
+      items = [{ id: value, label: selectedLabel }, ...items];
     }
     return items;
-  }, [query.data, value, selectedLabel]);
+  }, [query.data, value, selectedLabel, excludeIds]);
 
   const totalPages = query.data?.totalPages ?? 1;
 

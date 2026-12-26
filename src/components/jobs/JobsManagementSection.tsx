@@ -1,5 +1,5 @@
 import { Select } from "../ui/Select";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LoaderCircle, Pencil, Plus, Power, Trash2 } from "lucide-react";
@@ -21,6 +21,8 @@ import {
 } from "../../hooks/useDebouncedSearch";
 import type { JobPayload, JobStatus } from "./jobSchema";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
+import { SearchableCompanyCatalogSelect } from "../filters/SearchableCompanyCatalogSelect";
+import { SearchableListSelect } from "../ui/SearchableListSelect";
 
 type JobsResponse = {
   success: true;
@@ -232,6 +234,27 @@ export function JobsManagementSection({
 
   const currentPageCount = Math.max(pagination?.totalPages ?? 1, 1);
 
+  const jobFamilyOptions = useMemo(
+    () =>
+      (jobFamiliesQuery.data ?? []).map((family) => ({
+        id: family.id,
+        label: family.name,
+      })),
+    [jobFamiliesQuery.data],
+  );
+  const selectedJobFamilyLabel = useMemo(
+    () =>
+      jobFamilyOptions.find((family) => family.id === jobFamilyFilterId)?.label,
+    [jobFamilyOptions, jobFamilyFilterId],
+  );
+  const selectedParentJobFilterLabel = useMemo(
+    () =>
+      (parentJobOptionsQuery.data ?? []).find(
+        (job) => job.id === parentJobFilterId,
+      )?.title,
+    [parentJobOptionsQuery.data, parentJobFilterId],
+  );
+
   return (
     <section className="space-y-5">
       <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
@@ -295,24 +318,19 @@ export function JobsManagementSection({
             >
               دسته شغلی
             </label>
-            <Select
-              id="job-family-filter"
+            <SearchableListSelect
+              options={jobFamilyOptions}
               value={jobFamilyFilterId}
-              onChange={(event) => {
-                setJobFamilyFilterId(event.currentTarget.value);
+              selectedLabel={selectedJobFamilyLabel}
+              emptyLabel="همه"
+              searchPlaceholder="جستجو نام دسته…"
+              className={filterSelectClass}
+              onChange={(id) => {
+                setJobFamilyFilterId(id);
                 setPage(1);
                 setIsLoading(true);
               }}
-              className={filterSelectClass}
-              aria-label="فیلتر دسته شغلی"
-            >
-              <option value="">همه</option>
-              {(jobFamiliesQuery.data ?? []).map((family) => (
-                <option key={family.id} value={family.id}>
-                  {family.name}
-                </option>
-              ))}
-            </Select>
+            />
           </div>
           <div className="min-w-44">
             <label
@@ -321,25 +339,19 @@ export function JobsManagementSection({
             >
               شغل والد
             </label>
-            <Select
-              id="job-parent-filter"
+            <SearchableCompanyCatalogSelect
+              kind="job"
               value={parentJobFilterId}
-              onChange={(event) => {
-                setParentJobFilterId(event.currentTarget.value);
+              selectedLabel={selectedParentJobFilterLabel}
+              emptyLabel="همه"
+              searchPlaceholder="جستجو نام شغل…"
+              className={filterSelectClass}
+              onChange={(id) => {
+                setParentJobFilterId(id);
                 setPage(1);
                 setIsLoading(true);
               }}
-              className={filterSelectClass}
-              aria-label="فیلتر شغل والد"
-            >
-              <option value="">همه</option>
-              {(parentJobOptionsQuery.data ?? []).map((job) => (
-                <option key={job.id} value={job.id}>
-                  {job.title}
-                  {job.code ? ` (${job.code})` : ""}
-                </option>
-              ))}
-            </Select>
+            />
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">

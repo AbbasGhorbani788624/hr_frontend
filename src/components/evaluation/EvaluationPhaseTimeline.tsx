@@ -6,7 +6,7 @@ import {
   isTimelinePhaseNavigable,
 } from "./evaluationAssignmentWorkspace";
 import {
-  evaluationPhaseDisplayStatusLabel,
+  evaluationPhaseTimelineStatusLabel,
   evaluationPhaseLabel,
   formatPersianDateTime,
   formatRemainingDuration,
@@ -80,7 +80,7 @@ export function EvaluationPhaseTimeline({
               <span
                 className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${phaseStatusBadgeClass(visualStatus)}`}
               >
-                {evaluationPhaseDisplayStatusLabel(visualStatus)}
+                {evaluationPhaseTimelineStatusLabel(phase, visualStatus)}
               </span>
             </div>
             {visualStatus === "OPEN" && remaining ? (
@@ -203,7 +203,7 @@ function CompactPhaseRow({
           <span
             className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${phaseStatusBadgeClass(visualStatus)}`}
           >
-            {evaluationPhaseDisplayStatusLabel(visualStatus)}
+            {evaluationPhaseTimelineStatusLabel(phase, visualStatus)}
           </span>
         </div>
         {visualStatus === "OPEN" && remaining ? (

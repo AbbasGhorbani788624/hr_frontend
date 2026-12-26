@@ -223,7 +223,7 @@ function FieldControl({
               id={id}
               field={field}
               disabled={disabled}
-              value={registration.value as string | undefined}
+              value={undefined}
               onSelect={(next) => {
                 registration.onChange({ target: { name: field.name, value: next } });
                 onChange();

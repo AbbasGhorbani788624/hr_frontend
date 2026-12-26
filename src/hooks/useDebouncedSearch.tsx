@@ -76,7 +76,7 @@ export function DebouncedSearchField({
   const control = (
     <div className="relative">
       <Search
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-text-secondary"
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-secondary"
         aria-hidden="true"
       />
       <Input

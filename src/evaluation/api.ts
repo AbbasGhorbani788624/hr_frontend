@@ -29,6 +29,16 @@ export type EvaluationCycle = {
   formTemplateByRelationship?: Record<string, string>;
   enabledRelationships?: EvaluationRelationship[];
   assignmentCount?: number;
+  /** Batch summary on list cycles API (ACTIVE cycles only). */
+  operationalSummary?: EvaluationCycleOperationalSummary | null;
+};
+
+export type EvaluationCycleOperationalSummary = {
+  openAssignmentCount: number;
+  terminalAssignmentCount: number;
+  awaitingPublishCount: number;
+  allPhaseDeadlinesPassed: boolean;
+  allAssignmentsTerminal: boolean;
 };
 
 export type EvaluationAssignmentCloseReason =
@@ -52,6 +62,8 @@ export type EvaluationPhaseTimelineItem = {
   closesAt: string | null;
   closedAt: string | null;
   remainingMs: number | null;
+  /** Next phase time reached but DB transition not applied yet (scheduler pending). */
+  awaitingSchedule?: boolean;
   expiredReason: string | null;
 };
 
@@ -90,6 +102,10 @@ export type EvaluationAssignment = {
     displayName: string;
     email: string | null;
   };
+  goalsSubmittedForAgreementAt?: string | null;
+  evaluateeGoalsApprovedAt?: string | null;
+  evaluatorGoalsApprovedAt?: string | null;
+  companyAdminGoalsApprovedAt?: string | null;
 };
 
 export type EvaluationAssignmentSnapshot = {
@@ -270,7 +286,23 @@ export type SelfAssessmentDisplayStatus =
   | "SUBMITTED"
   | "ANALYZED";
 
-export type EvaluationParticipationAssignment = EvaluationAssignment & {
+export type ParticipationGoalCounts = Partial<
+  Record<EvaluationGoalStatus, number>
+>;
+
+/** Cartable metadata from participation workbench (no sensitive result body). */
+export type ParticipationCartableMeta = {
+  goalCounts?: ParticipationGoalCounts;
+  hasAiSuggestion?: boolean;
+  finalFormStatus?: "DRAFT" | "SUBMITTED" | null;
+  /** ISO timestamp; only when viewer is evaluatee and result is PUBLISHED. */
+  resultPublishedAt?: string | null;
+  /** Present only when a caller supplies result status; workbench currently omits it. */
+  resultStatus?: "DRAFT" | "PUBLISHED" | null;
+};
+
+export type EvaluationParticipationAssignment = EvaluationAssignment &
+  ParticipationCartableMeta & {
   participationRole: "EVALUATEE" | "EVALUATOR" | null;
   phaseOverdue: boolean;
   currentPhaseRemainingMs?: number | null;
@@ -313,6 +345,9 @@ export type EvaluationCycleAssignmentOverview = {
     name: string;
     cycleNumber: number;
     status: EvaluationCycleStatus;
+    initialEndsAt?: string | null;
+    duringEndsAt?: string | null;
+    finalEndsAt?: string | null;
   };
   totals: {
     active: number;
@@ -321,6 +356,7 @@ export type EvaluationCycleAssignmentOverview = {
     incomplete: number;
     assignmentCount: number;
   };
+  operational?: EvaluationCycleOperationalSummary;
   stoppedByPhase: Record<string, number>;
   topStoppedPhase: string | null;
   closedAssignments: {
@@ -361,7 +397,7 @@ export type EvaluationFormQuestionType =
   | "RATING_SCALE";
 
 export type EvaluationFormQuestionConfig = {
-  options?: { id?: string; label: string }[];
+  options?: (string | { id?: string; label: string })[];
   min?: number;
   max?: number;
   minLabel?: string;
@@ -512,6 +548,9 @@ export type EvaluationSelfAssessment = {
   analysis?: EvaluationSelfAssessmentAnalysis | null;
   analysisError?: string | null;
   analysisPending?: boolean;
+  analysisChatPending?: boolean;
+  analysisChatPostError?: string | null;
+  analysisChatPostedAt?: string | null;
   formSchema?: {
     title?: string;
     aiRunId?: string;
@@ -714,6 +753,18 @@ export async function getEvaluationParticipationWorkbench(companyId: string) {
   const { data } = await api.get<
     ApiEnvelope<EvaluationParticipationWorkbench>
   >(`${companyPath(companyId)}/evaluation/participation-workbench`);
+  return data.data;
+}
+
+export type ParticipationAdminGoalApprovalsPayload = {
+  generatedAt: string;
+  items: EvaluationParticipationAssignment[];
+};
+
+export async function getParticipationAdminGoalApprovals(companyId: string) {
+  const { data } = await api.get<
+    ApiEnvelope<ParticipationAdminGoalApprovalsPayload>
+  >(`${companyPath(companyId)}/evaluation/participation-admin-goal-approvals`);
   return data.data;
 }
 
@@ -1442,9 +1493,11 @@ export async function postEvaluationAssignmentAiMessage(
       240,
     ),
     aiHasFormBlock: Boolean(
-      data.data.aiMessage?.aiResponse?.blocks?.some(
-        (block) => block?.type === "form",
-      ),
+      (
+        data.data.aiMessage?.aiResponse as
+          | { blocks?: { type?: string }[] }
+          | undefined
+      )?.blocks?.some((block) => block?.type === "form"),
     ),
   });
   return data.data;
@@ -1613,6 +1666,19 @@ export async function submitEvaluationFinalForm(
   const { data } = await api.post<ApiEnvelope<EvaluationFinalForm>>(
     `${assignmentPath(companyId, assignmentId)}/final-form/submit`,
     responses ? { responses } : {},
+  );
+  return data.data;
+}
+
+/** اگر تحلیل نهایی آماده است ولی پیام چت نیامده، تحویل idempotent به گفتگو. */
+export async function syncEvaluationFinalAnalysisChat(
+  companyId: string,
+  assignmentId: string,
+) {
+  const { data } = await api.post<
+    ApiEnvelope<{ phase: string; messageId?: string | null }>
+  >(
+    `${assignmentPath(companyId, assignmentId)}/final-form/sync-analysis-chat`,
   );
   return data.data;
 }

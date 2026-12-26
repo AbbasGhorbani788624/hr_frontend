@@ -83,10 +83,10 @@ export function SelfAssessmentAnalysisArtifact({
         {analysis.summary}
       </p>
       {analysis.strengths.length > 0 ? (
-        <motionList title="نقاط قوت" items={analysis.strengths} />
+        <MotionList title="نقاط قوت" items={analysis.strengths} />
       ) : null}
       {analysis.growthAreas.length > 0 ? (
-        <motionList title="زمینه‌های قابل بهبود" items={analysis.growthAreas} />
+        <MotionList title="زمینه‌های قابل بهبود" items={analysis.growthAreas} />
       ) : null}
       {analysis.goalAlignmentNotes ? (
         <p className="mt-3 rounded-xl bg-background/80 p-3 text-xs leading-6 text-text-secondary">
@@ -98,7 +98,7 @@ export function SelfAssessmentAnalysisArtifact({
   );
 }
 
-function motionList({ title, items }: { title: string; items: string[] }) {
+function MotionList({ title, items }: { title: string; items: string[] }) {
   return (
     <div className="mt-3">
       <p className="text-xs font-semibold text-text-primary">{title}</p>

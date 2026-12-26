@@ -239,9 +239,9 @@ export function UsersPage() {
 
   return (
     <CompanyAdminPage
-      title="کارکنان"
-      subtitle="فهرست کارکنان، انتساب پست و شغل، و مشاهدهٔ پروفایل سازمانی."
-      guide=""
+      title=""
+      subtitle=""
+      hidePageHeader
       headerActions={
         companyId ? (
           <Link

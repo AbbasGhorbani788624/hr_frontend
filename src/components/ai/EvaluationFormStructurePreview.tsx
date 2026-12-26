@@ -1,4 +1,5 @@
 import type { EvaluationFormQuestion } from "../../evaluation/api";
+import { coerceChoiceOptions } from "../evaluation/EvaluationSelfAssessmentQuestions";
 import { evaluationQuestionTypes } from "../evaluation/evaluationTemplateFormShared";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 
@@ -54,7 +55,7 @@ export function EvaluationFormStructurePreview({
             </div>
             {question.config?.options?.length ? (
               <ul className="mt-2 flex flex-wrap gap-1.5">
-                {question.config.options.map((option) => (
+                {coerceChoiceOptions(question.config.options).map((option) => (
                   <li
                     key={option.id ?? option.label}
                     className="rounded-lg border border-border/80 bg-surface px-2 py-0.5 text-[11px] text-text-secondary"

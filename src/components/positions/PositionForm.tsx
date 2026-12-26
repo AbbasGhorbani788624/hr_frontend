@@ -1,6 +1,6 @@
 import { Textarea } from "../ui/Textarea";
 import { Select } from "../ui/Select";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import * as yup from "yup";
 import { LoaderCircle, Save, X } from "lucide-react";
 import { getApiErrorMessage } from "../../lib/api";
@@ -16,6 +16,8 @@ import {
   type PositionRecord,
   type PositionType,
 } from "./positionSchema";
+import { SearchableCompanyCatalogSelect } from "../filters/SearchableCompanyCatalogSelect";
+import { SearchableListSelect } from "../ui/SearchableListSelect";
 
 type FieldErrors = Partial<Record<keyof PositionFormValues, string>>;
 
@@ -101,6 +103,7 @@ export function PositionForm({
   inModal = false,
   position,
   departments = [],
+  departmentsLoading = false,
   parentOptions = [],
   initialParentPositionId = "",
   showDepartmentField = false,
@@ -113,6 +116,7 @@ export function PositionForm({
   inModal?: boolean;
   position?: PositionRecord;
   departments?: { id: string; name: string }[];
+  departmentsLoading?: boolean;
   parentOptions?: { id: string; title: string }[];
   initialParentPositionId?: string;
   showDepartmentField?: boolean;
@@ -136,6 +140,27 @@ export function PositionForm({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [requestError, setRequestError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+
+  const departmentOptions = useMemo(
+    () =>
+      departments.map((department) => ({
+        id: department.id,
+        label: department.name,
+      })),
+    [departments],
+  );
+  const selectedDepartmentLabel = useMemo(
+    () =>
+      departments.find((department) => department.id === values.departmentId)
+        ?.name,
+    [departments, values.departmentId],
+  );
+  const selectedParentPositionLabel = useMemo(
+    () =>
+      parentOptions.find((option) => option.id === values.parentPositionId)
+        ?.title,
+    [parentOptions, values.parentPositionId],
+  );
 
   const updateValue = <K extends keyof PositionFormValues>(
     field: K,
@@ -199,26 +224,22 @@ export function PositionForm({
           <label className="mb-2 block text-sm font-medium text-text-primary">
             پست بالادست (سلسله‌مراتب مدیریتی)
           </label>
-          <Select
+          <SearchableCompanyCatalogSelect
+            kind="position"
             value={values.parentPositionId}
-            onChange={(event) => updateValue("parentPositionId", event.target.value)}
-            className={inputClassName}
-          >
-            <option value="">بدون بالادست (ریشه)</option>
-            {parentOptions
-              .filter((option) => !excludedParentPositionIds.has(option.id))
-              .map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.title}
-                </option>
-              ))}
-          </Select>
+            selectedLabel={selectedParentPositionLabel}
+            excludeIds={excludedParentPositionIds}
+            emptyLabel="بدون بالادست (ریشه)"
+            searchPlaceholder="جستجو نام پست…"
+            className={`${inputClassName} h-11`}
+            onChange={(id) => updateValue("parentPositionId", id)}
+          />
           <p className="mt-1 text-xs leading-5 text-text-secondary">
             پستی را انتخاب کنید که این جایگاه مستقیماً به آن گزارش می‌دهد. برای
             بالاترین جایگاه مدیریتی شرکت، گزینهٔ بدون بالادست را انتخاب کنید.
           </p>
           <label className="mb-2 mt-4 block text-sm font-medium text-text-primary">
-            تاریخ مؤثر رابطه با بالادست
+            تاریخ شروع رابطه با بالادست
           </label>
           <PersianDatePicker
             required
@@ -227,8 +248,8 @@ export function PositionForm({
             className={inputClassName}
           />
           <p className="mt-1 text-xs leading-5 text-text-secondary">
-            از این تاریخ بالادست جدید اعمال می‌شود؛ رابطهٔ قبلی یک روز قبل پایان
-            می‌یابد.
+            از این تاریخ، پست انتخاب‌شده به بالادست تعیین‌شده گزارش می‌دهد. در
+            صورت تغییر بالادست، رابطهٔ قبلی به‌صورت خودکار پایان می‌یابد.
           </p>
           {hierarchyHistory.length > 0 ? (
             <div className="mt-4 rounded-xl border border-border bg-background p-3 text-xs">
@@ -257,24 +278,26 @@ export function PositionForm({
           <label className="mb-2 block text-sm font-medium text-text-primary">
             واحد سازمانی
           </label>
-          {departments.length === 0 ? (
+          {departmentsLoading ? (
+            <p className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs text-text-secondary">
+              <LoaderCircle className="size-4 animate-spin" aria-hidden />
+              در حال بارگذاری واحدها…
+            </p>
+          ) : departments.length === 0 ? (
             <p className="rounded-xl border border-warning/40 bg-warning/5 px-3 py-2 text-xs leading-5 text-text-secondary">
               واحد فعالی برای انتخاب نیست. ابتدا در گام «واحدهای سازمانی» حداقل یک
               واحد بسازید.
             </p>
           ) : (
-            <Select
+            <SearchableListSelect
+              options={departmentOptions}
               value={values.departmentId}
-              onChange={(event) => updateValue("departmentId", event.target.value)}
-              className={inputClassName}
-            >
-              <option value="">انتخاب واحد…</option>
-              {departments.map((dept) => (
-                <option key={dept.id} value={dept.id}>
-                  {dept.name}
-                </option>
-              ))}
-            </Select>
+              selectedLabel={selectedDepartmentLabel}
+              emptyLabel="انتخاب واحد…"
+              searchPlaceholder="جستجو نام واحد…"
+              className={`${inputClassName} h-11`}
+              onChange={(id) => updateValue("departmentId", id)}
+            />
           )}
           {fieldErrors.departmentId ? (
             <p className="mt-1 text-xs text-danger">{fieldErrors.departmentId}</p>

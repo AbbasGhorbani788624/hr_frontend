@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { EvaluationCycle } from "../../evaluation/api";
 import { cyclePurposeText } from "../../evaluation/evaluationCycleDisplay";
+import type { EvaluationCycleOperationalDisplay } from "../../evaluation/evaluationCycleOperationalDisplay";
+import { EvaluationCycleOperationalStatus } from "./EvaluationCycleOperationalStatus";
 import {
   evaluationCycleStatusBadgeClass,
   evaluationCycleStatusLabel,
@@ -15,6 +17,7 @@ type Props = {
   cycle: EvaluationCycle;
   formatDate: (value: string | null | undefined) => string;
   showPhaseDeadlines?: boolean;
+  operationalDisplay?: EvaluationCycleOperationalDisplay | null;
 };
 
 export function EvaluationCycleStatusBadge({
@@ -72,6 +75,7 @@ export function EvaluationCycleInfoPanel({
   cycle,
   formatDate,
   showPhaseDeadlines = false,
+  operationalDisplay = null,
 }: Props) {
   const purpose = cyclePurposeText(cycle);
 
@@ -83,6 +87,9 @@ export function EvaluationCycleInfoPanel({
             <h2 className="text-lg font-bold text-text-primary">{cycle.name}</h2>
             <EvaluationCycleStatusBadge status={cycle.status} />
           </div>
+          {operationalDisplay ? (
+            <EvaluationCycleOperationalStatus display={operationalDisplay} />
+          ) : null}
           <p className="text-sm text-text-secondary">
             دوره مدیریت عملکرد {toFarsiNumber(String(cycle.cycleNumber))} · شروع{" "}
             {formatDate(cycle.startDate)} · پایان {formatDate(cycle.endDate)}

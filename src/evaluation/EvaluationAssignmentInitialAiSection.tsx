@@ -1,17 +1,17 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { SelfAssessmentAnalysisArtifact } from "../components/evaluation/SelfAssessmentAnalysisArtifact";
 import {
   postEvaluationAssignmentAiMessage,
   retryEvaluationSelfAssessmentAnalysis,
+  submitEvaluationSelfAssessment,
+  patchEvaluationSelfAssessmentResponses,
   type EvaluationGoal,
   type EvaluationSelfAssessment,
 } from "./api";
 import { EvaluationAiChatFullscreenHost } from "../components/ai/EvaluationAiChatFullscreenHost";
-import { EvaluationFormStructurePreview } from "../components/ai/EvaluationFormStructurePreview";
 import { EvaluationAssignmentSharedAiChat } from "./EvaluationAssignmentSharedAiChat";
 import {
   buildSelfAssessmentFormRequestMessage,
@@ -35,8 +35,18 @@ import {
 } from "./hooks/useEvaluationSelfAssessment";
 import { formatEvaluationAiMessageTime } from "./evaluationAiChatFormat";
 import { evaluationSelfAssessmentKey } from "./evaluationAiChatKeys";
-import { EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL } from "./evaluationFormBuilderLabels";
+import {
+  isSelfAssessmentAnalysisReadyForGoalChat,
+  listLockedGoalsForChat,
+  selfAssessmentGoalChatBlockedReason,
+  SELF_ASSESSMENT_SUPPLEMENTARY_NOTE_QUESTION_ID,
+} from "./evaluationGoalContextChat";
 import { SELF_ASSESSMENT_CHAT_HASH } from "../components/evaluation/SelfAssessmentHubCard";
+import {
+  EvaluationAssignmentWorkspaceProgress,
+  type WorkspaceProgressStep,
+} from "../components/evaluation/EvaluationAssignmentWorkspaceProgress";
+import { useEvaluationAiMessages } from "./hooks/useEvaluationAiMessages";
 import "@/ai-studio.css";
 
 type Props = {
@@ -56,6 +66,7 @@ type Props = {
   /** INITIAL phase past deadline while assignment is still active. */
   initialPhaseExpiredArchive?: boolean;
   lockedGoals?: EvaluationGoal[];
+  evaluateeDisplayName?: string | null;
 };
 
 export function EvaluationAssignmentInitialAiSection({
@@ -73,11 +84,13 @@ export function EvaluationAssignmentInitialAiSection({
   allowClosedHistory = false,
   initialPhaseExpiredArchive = false,
   lockedGoals = [],
+  evaluateeDisplayName = null,
 }: Props) {
   const queryClient = useQueryClient();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [requestChatOpen, setRequestChatOpen] = useState(false);
+  const [selfAssessmentUiStarted, setSelfAssessmentUiStarted] = useState(false);
   const [currentTime] = useState(() => Date.now());
 
   const assessmentQuery = useEvaluationSelfAssessment(
@@ -118,7 +131,8 @@ export function EvaluationAssignmentInitialAiSection({
         (fresh.formSchema?.questions?.length ?? 0) > 0;
 
       if (hasPersistedDraft) {
-        toast.success("فرم خودارزیابی آماده شد.");
+        setSelfAssessmentUiStarted(true);
+        toast.success("اهداف خودارزیابی آماده شد.");
         return;
       }
 
@@ -150,16 +164,76 @@ export function EvaluationAssignmentInitialAiSection({
   const retryAnalysisMutation = useMutation({
     mutationFn: () =>
       retryEvaluationSelfAssessmentAnalysis(companyId, assignmentId),
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       patchEvaluationSelfAssessmentCache(
         queryClient,
         companyId,
         assignmentId,
         data,
       );
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: evaluationAiMessagesKey(companyId, assignmentId),
+        }),
+        queryClient.refetchQueries({
+          queryKey: evaluationAiMessagesKey(companyId, assignmentId),
+        }),
+      ]);
     },
     onError: (error) =>
       toast.error(getEvaluationErrorMessage(error, "تحلیل مجدد انجام نشد.")),
+  });
+
+  const [formResponses, setFormResponses] = useState<Record<string, unknown>>(
+    {},
+  );
+
+  useEffect(() => {
+    if (assessment?.responses) {
+      setFormResponses(assessment.responses);
+    }
+  }, [assessment?.id, assessment?.responses]);
+
+  const submitSelfAssessmentMutation = useMutation({
+    mutationFn: () =>
+      submitEvaluationSelfAssessment(companyId, assignmentId, formResponses),
+    onSuccess: async (data) => {
+      patchEvaluationSelfAssessmentCache(
+        queryClient,
+        companyId,
+        assignmentId,
+        data,
+      );
+      toast.success("خودارزیابی ارسال شد؛ تحلیل دستیار در گفتگو نمایش داده می‌شود.");
+      setSelfAssessmentUiStarted(false);
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: evaluationSelfAssessmentKey(companyId, assignmentId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: evaluationAiMessagesKey(companyId, assignmentId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: evaluationAiConversationKey(companyId, assignmentId),
+        }),
+      ]);
+    },
+    onError: (error) =>
+      toast.error(
+        getEvaluationErrorMessage(error, "ارسال خودارزیابی انجام نشد."),
+      ),
+  });
+
+  const patchResponsesMutation = useMutation({
+    mutationFn: (responses: Record<string, unknown>) =>
+      patchEvaluationSelfAssessmentResponses(
+        companyId,
+        assignmentId,
+        responses,
+      ),
+    onSuccess: (data) => {
+      patchEvaluationSelfAssessmentCache(queryClient, companyId, assignmentId, data);
+    },
   });
 
   useEffect(() => {
@@ -191,6 +265,138 @@ export function EvaluationAssignmentInitialAiSection({
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }, [location.hash]);
+
+  const initialMessagesQuery = useEvaluationAiMessages(
+    companyId,
+    assignmentId,
+    goalsAgreed,
+  );
+  const initialChatPreview = useMemo(() => {
+    const last = initialMessagesQuery.messages.at(-1);
+    if (!last?.content?.trim()) {
+      return undefined;
+    }
+    const text = last.content.trim().replace(/\s+/g, " ");
+    return text.length > 120 ? `${text.slice(0, 117)}…` : text;
+  }, [initialMessagesQuery.messages]);
+
+  const workspaceProgressSteps = useMemo((): WorkspaceProgressStep[] => {
+    const evaluateeSelfAssessmentSubmitted =
+      assessment?.displayStatus === "SUBMITTED" ||
+      assessment?.displayStatus === "ANALYZED";
+
+    const hasPersistedForm =
+      Boolean(assessment?.id) &&
+      assessment?.displayStatus !== "NOT_STARTED" &&
+      (assessment?.formSchema?.questions?.length ?? 0) > 0;
+
+    const selfAssessmentIncomplete =
+      assessment?.displayStatus !== "SUBMITTED" &&
+      assessment?.displayStatus !== "ANALYZED";
+
+    const canEditSelfAssessmentForm =
+      isEvaluatee &&
+      canPostAi &&
+      selfAssessmentIncomplete &&
+      hasPersistedForm;
+
+    const lockedForBoard = listLockedGoalsForChat(lockedGoals);
+    const boardGoals =
+      lockedForBoard.length > 0
+        ? lockedForBoard
+        : goalsAgreed && lockedGoals.length > 0
+          ? lockedGoals
+          : [];
+
+    const goalCriterionChatReady =
+      isSelfAssessmentAnalysisReadyForGoalChat(assessment);
+
+    const showEditableInlineSelfAssessmentInChat =
+      isEvaluatee &&
+      selfAssessmentUiStarted &&
+      hasPersistedForm &&
+      canEditSelfAssessmentForm &&
+      boardGoals.length > 0;
+
+    const initialGoalChatBlockedReason = isEvaluatee
+      ? showEditableInlineSelfAssessmentInChat
+        ? "ابتدا خودارزیابی را در همین گفتگو تکمیل و ارسال کنید؛ سپس گفتگوی معیارمحور فعال می‌شود."
+        : selfAssessmentGoalChatBlockedReason(assessment)
+      : undefined;
+
+    const initialCriterionChatEnabled = isEvaluator
+      ? canPostAi && initialPhaseOpen && boardGoals.length > 0
+      : goalCriterionChatReady &&
+        !showEditableInlineSelfAssessmentInChat &&
+        boardGoals.length > 0;
+
+    const agreementStep: WorkspaceProgressStep = {
+      id: "goals-agreement",
+      label: "توافق اهداف",
+      state: goalsAgreed ? "done" : "current",
+      hint: goalsAgreed
+        ? undefined
+        : "تا تکمیل توافق سه‌طرفه، خودارزیابی و چت معیار فعال نمی‌شود.",
+    };
+
+    let selfState: WorkspaceProgressStep["state"] = "upcoming";
+    let selfHint: string | undefined;
+    if (goalsAgreed) {
+      if (evaluateeSelfAssessmentSubmitted) {
+        selfState = "done";
+      } else if (isEvaluatee) {
+        selfState = "current";
+        selfHint =
+          "خودارزیابی را داخل گفتگوی تمام‌صفحه تکمیل و ارسال کنید.";
+      } else if (isEvaluator) {
+        selfState = "current";
+        selfHint = "منتظر تکمیل خودارزیابی توسط ارزیابی‌شونده.";
+      } else {
+        selfState = "current";
+      }
+    }
+    const selfStep: WorkspaceProgressStep = {
+      id: "self-assessment",
+      label: isEvaluator ? "خودارزیابی ارزیابی‌شونده" : "خودارزیابی",
+      state: selfState,
+      hint: selfHint,
+    };
+
+    let chatState: WorkspaceProgressStep["state"] = "upcoming";
+    let chatHint: string | undefined;
+    if (goalsAgreed) {
+      if (initialCriterionChatEnabled) {
+        chatState = "current";
+        chatHint =
+          "هدف را از پنل کناری انتخاب کنید و در محیط تمام‌صفحه با دستیار گفتگو کنید.";
+      } else if (evaluateeSelfAssessmentSubmitted && isEvaluator) {
+        chatState = "current";
+      } else if (initialGoalChatBlockedReason) {
+        chatState = "upcoming";
+        chatHint = initialGoalChatBlockedReason;
+      }
+    }
+    const chatStep: WorkspaceProgressStep = {
+      id: "criterion-chat",
+      label: "گفتگوی معیارها",
+      state: chatState,
+      hint: chatHint,
+    };
+
+    return [agreementStep, selfStep, chatStep];
+  }, [
+    assessment,
+    canPostAi,
+    goalsAgreed,
+    initialPhaseOpen,
+    isEvaluatee,
+    isEvaluator,
+    lockedGoals,
+    selfAssessmentUiStarted,
+  ]);
+
+  const initialLauncherDescription =
+    "با «ورود به گفتگو» محیط تمام‌صفحه باز می‌شود؛ خودارزیابی و گفتگوی معیارمحور همان‌جا انجام می‌شود.";
 
   if (!isEvaluatee && !isEvaluator) {
     return null;
@@ -247,12 +453,116 @@ export function EvaluationAssignmentInitialAiSection({
     assessment?.displayStatus !== "SUBMITTED" &&
     assessment?.displayStatus !== "ANALYZED";
 
+  const canEditSelfAssessmentForm =
+    isEvaluatee && canPostAi && selfAssessmentIncomplete && hasPersistedForm;
+
+  const lockedForBoard = listLockedGoalsForChat(lockedGoals);
+  const boardGoals =
+    lockedForBoard.length > 0
+      ? lockedForBoard
+      : goalsAgreed && lockedGoals.length > 0
+        ? lockedGoals
+        : [];
+
+  const goalCriterionChatReady =
+    isSelfAssessmentAnalysisReadyForGoalChat(assessment);
+
+  const evaluateeSelfAssessmentSubmitted =
+    assessment?.displayStatus === "SUBMITTED" ||
+    assessment?.displayStatus === "ANALYZED";
+
+  const showEditableInlineSelfAssessmentInChat =
+    isEvaluatee &&
+    selfAssessmentUiStarted &&
+    hasPersistedForm &&
+    canEditSelfAssessmentForm &&
+    boardGoals.length > 0;
+
+  const showReadonlyInlineSelfAssessmentInChat =
+    boardGoals.length > 0 &&
+    hasPersistedForm &&
+    evaluateeSelfAssessmentSubmitted;
+
+  const showInlineSelfAssessmentInChat =
+    showEditableInlineSelfAssessmentInChat ||
+    showReadonlyInlineSelfAssessmentInChat;
+
+  const showSelfAssessmentStartInChat =
+    isEvaluatee &&
+    canPostAi &&
+    selfAssessmentIncomplete &&
+    boardGoals.length > 0 &&
+    !showInlineSelfAssessmentInChat;
+
+  const trackSelfAssessmentFlowInChat =
+    isEvaluatee &&
+    boardGoals.length > 0 &&
+    (showSelfAssessmentStartInChat ||
+      showInlineSelfAssessmentInChat ||
+      selfAssessmentIncomplete ||
+      evaluateeSelfAssessmentSubmitted ||
+      Boolean(assessment?.analysisPending) ||
+      Boolean(assessment?.analysisChatPending) ||
+      Boolean(assessment?.analysisError) ||
+      Boolean(assessment?.analysisChatPostError));
+
+  const showEvaluatorSelfAssessmentInChat =
+    isEvaluator && goalsAgreed && boardGoals.length > 0;
+
+  const initialGoalChatBlockedReason = isEvaluatee
+    ? showEditableInlineSelfAssessmentInChat
+      ? "ابتدا خودارزیابی را در همین گفتگو تکمیل و ارسال کنید؛ سپس گفتگوی معیارمحور فعال می‌شود."
+      : selfAssessmentGoalChatBlockedReason(assessment)
+    : undefined;
+  const initialCriterionChatEnabled = isEvaluator
+    ? canPostAi && initialPhaseOpen && boardGoals.length > 0
+    : goalCriterionChatReady &&
+      !showEditableInlineSelfAssessmentInChat &&
+      boardGoals.length > 0;
+  const initialGoalAnchoredChat =
+    goalsAgreed && boardGoals.length > 0
+      ? {
+          goals: boardGoals,
+          showCriteriaBoard: true,
+          criterionChatEnabled: initialCriterionChatEnabled,
+          goalChatBlockedReason: initialGoalChatBlockedReason,
+          selfAssessmentResponses: isEvaluatee
+            ? formResponses
+            : (assessment?.responses ?? {}),
+        }
+      : undefined;
+
+  const selfAssessmentAuthorName =
+    posterName ?? evaluateeDisplayName ?? null;
+  const selfAssessmentMessageTimestamp =
+    assessment?.submittedAt ?? assessment?.updatedAt ?? null;
+
+  const handleStartSelfAssessmentInChat = () => {
+    if (hasPersistedForm) {
+      setSelfAssessmentUiStarted(true);
+      return;
+    }
+    startFormMutation.mutate(buildSelfAssessmentFormRequestMessage());
+  };
+
+  const patchFormResponses = (next: Record<string, unknown>) => {
+    setFormResponses(next);
+    if (canEditSelfAssessmentForm) {
+      patchResponsesMutation.mutate(next);
+    }
+  };
+
   return (
     <section
       id="self-assessment-chat"
       className="mt-6 scroll-mt-24 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5"
     >
-      <h2 className="font-bold text-text-primary">خودارزیابی</h2>
+      <h2 className="font-bold text-text-primary">گفتگو، خودارزیابی و معیارها</h2>
+      <p className="mt-1 text-xs leading-5 text-text-secondary">
+        چت آزاد نیست: پس از توافق اهداف، ارزیابی‌شونده خودارزیابی را در همین
+        گفتگو انجام می‌دهد؛ ارزیاب و ارزیابی‌شونده (پس از تحلیل خودارزیابی)
+        با انتخاب هدف و معیار با دستیار گفتگو می‌کنند.
+      </p>
       {closesAt ? (
         <p
           className={`mt-2 text-xs ${
@@ -303,41 +613,28 @@ export function EvaluationAssignmentInitialAiSection({
         </p>
       ) : null}
 
-      {isEvaluator && hasPersistedForm && assessment?.formSchema?.questions?.length ? (
-        <div className="mt-4">
-          <EvaluationFormStructurePreview
-            title={assessment.formSchema.title}
-            description="پیش‌نمایش ساختار فرم؛ تکمیل فقط در چت توسط ارزیابی‌شونده."
-            questions={assessment.formSchema.questions}
-            className="mb-3"
-          />
-        </div>
-      ) : null}
-
-      {assessment?.analysisError ? (
-        <div className="mt-3">
-          <SelfAssessmentAnalysisArtifact
-            assessment={assessment}
-            onRetry={() => retryAnalysisMutation.mutate()}
-            isRetrying={retryAnalysisMutation.isPending}
-          />
-        </div>
-      ) : null}
+      <EvaluationAssignmentWorkspaceProgress
+        className="mt-4"
+        steps={workspaceProgressSteps}
+      />
 
       <div className="mt-5">
-        {!initialPhaseOpen && !canPostAi ? (
+        {!initialPhaseOpen &&
+        !canPostAi &&
+        !initialPhaseExpiredArchive ? (
           <p className="mb-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-xs leading-5 text-danger">
             مهلت مرحله اولیه به پایان رسیده است؛ ارسال پیام جدید ممکن نیست.
           </p>
         ) : null}
         <EvaluationAiChatFullscreenHost
           title="دستیار هوشمند"
-          workspaceTitle="خودارزیابی"
-          description="گفتگو با دستیار"
+          workspaceTitle="گفتگو، خودارزیابی و معیارها"
+          description="پس از توافق اهداف، خودارزیابی و گفتگوی معیارمحور در این فضا انجام می‌شود."
           isProcessing={startFormMutation.isPending}
           requestOpen={requestChatOpen}
           launcherLabel="ورود به گفتگو"
-          launcherDescription=""
+          launcherDescription={initialLauncherDescription}
+          messagePreview={initialChatPreview}
         >
           <EvaluationAssignmentSharedAiChat
             companyId={companyId}
@@ -345,6 +642,9 @@ export function EvaluationAssignmentInitialAiSection({
             canPost={canPostAi}
             posterRole={posterRole}
             posterName={posterName}
+            suppressSelfAssessmentAiForm={
+              isEvaluator || (isEvaluatee && boardGoals.length > 0)
+            }
             composerDisabledReason={
               composerDisabledReason ??
               (!initialPhaseOpen
@@ -357,28 +657,68 @@ export function EvaluationAssignmentInitialAiSection({
               evaluationSelfAssessmentKey(companyId, assignmentId),
               ["evaluation", companyId, "participation-workbench"],
             ]}
-            goalAnchoredChat={
-              goalsAgreed && lockedGoals.length > 0
-                ? { goals: lockedGoals }
-                : undefined
-            }
-            formBuilder={
-              isEvaluatee &&
-              canPostAi &&
-              selfAssessmentIncomplete &&
-              !hasPersistedForm
+            goalAnchoredChat={initialGoalAnchoredChat}
+            selfAssessmentChat={
+              trackSelfAssessmentFlowInChat
                 ? {
-                    enabled: true,
-                    directAction: true,
-                    buttonLabel: EVALUATION_SELF_ASSESSMENT_FORM_BUTTON_LABEL,
-                    isGenerating: startFormMutation.isPending,
-                    onGenerate: () => {
-                      startFormMutation.mutate(
-                        buildSelfAssessmentFormRequestMessage(),
-                      );
+                    audience: "evaluatee" as const,
+                    goals: boardGoals,
+                    showStartCta: showSelfAssessmentStartInChat,
+                    showInlineForm: showInlineSelfAssessmentInChat,
+                    onStart: handleStartSelfAssessmentInChat,
+                    isStarting: startFormMutation.isPending,
+                    startHint:
+                      "پس از شروع، اهداف عملکردی و گزینه‌های ارزیابی در همین گفتگو نمایش داده می‌شوند.",
+                    analysisPending: Boolean(assessment?.analysisPending),
+                    analysisChatPending: Boolean(assessment?.analysisChatPending),
+                    analysisError: assessment?.analysisError ?? null,
+                    analysisChatPostError:
+                      assessment?.analysisChatPostError ?? null,
+                    onRetryAnalysis: () => retryAnalysisMutation.mutate(),
+                    isRetryingAnalysis: retryAnalysisMutation.isPending,
+                    authorName: selfAssessmentAuthorName,
+                    submittedAt: selfAssessmentMessageTimestamp,
+                    fill: {
+                      responses: formResponses,
+                      canEdit: canEditSelfAssessmentForm,
+                      onRateGoal: (goalId, levelScore) => {
+                        patchFormResponses({
+                          ...formResponses,
+                          [goalId]: levelScore,
+                        });
+                      },
+                      onSupplementaryNoteChange: (value) => {
+                        patchFormResponses({
+                          ...formResponses,
+                          [SELF_ASSESSMENT_SUPPLEMENTARY_NOTE_QUESTION_ID]:
+                            value,
+                        });
+                      },
+                      onSubmit: () => submitSelfAssessmentMutation.mutate(),
+                      isSubmitting: submitSelfAssessmentMutation.isPending,
                     },
                   }
-                : undefined
+                : showEvaluatorSelfAssessmentInChat
+                  ? {
+                      audience: "evaluator" as const,
+                      goals: boardGoals,
+                      showStartCta: false,
+                      showInlineForm: showReadonlyInlineSelfAssessmentInChat,
+                      onStart: () => {},
+                      isStarting: false,
+                      fill: {
+                        responses: assessment?.responses ?? {},
+                        canEdit: false,
+                        onRateGoal: () => {},
+                        onSupplementaryNoteChange: () => {},
+                        onSubmit: () => {},
+                        isSubmitting: false,
+                      },
+                      evaluateeSubmitted: evaluateeSelfAssessmentSubmitted,
+                      authorName: evaluateeDisplayName,
+                      submittedAt: selfAssessmentMessageTimestamp,
+                    }
+                  : undefined
             }
           />
         </EvaluationAiChatFullscreenHost>

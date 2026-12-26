@@ -1,0 +1,87 @@
+﻿src/aiuig/chat/ChatConversation.tsx(85,26): error TS2322: Type '{ mockMode: boolean; }' is not assignable to type 'IntrinsicAttributes'.
+  Property 'mockMode' does not exist on type 'IntrinsicAttributes'.
+src/aiuig/chat/use-chat-session.ts(385,15): error TS2367: This comparison appears to be unintentional because the types '"none"' and '"timeout"' have no overlap.
+src/aiuig/chat/use-chat-session.ts(440,11): error TS2367: This comparison appears to be unintentional because the types '"none"' and '"timeout"' have no overlap.
+src/aiuig/core/renderer/FormRenderer.tsx(226,35): error TS2339: Property 'value' does not exist on type 'UseFormRegisterReturn<string>'.
+src/aiuig/layout/ChatSidebar.tsx(5,3): error TS6133: 'LibraryBig' is declared but its value is never read.
+src/aiuig/layout/ChatSidebar.tsx(6,3): error TS6133: 'MessageSquareText' is declared but its value is never read.
+src/aiuig/layout/ChatSidebar.tsx(9,3): error TS6133: 'Pin' is declared but its value is never read.
+src/aiuig/layout/ChatSidebar.tsx(10,3): error TS6133: 'Search' is declared but its value is never read.
+src/aiuig/lib/adapters/chat-response.adapter.ts(118,30): error TS2345: Argument of type '(block: { id: string; type: string; status: "error" | "pending" | "complete" | "streaming" | "cancelled"; content: unknown; metadata: Record<string, unknown>; error?: { code: string; message: string; retryable: boolean; details?: Record<...> | undefined; } | undefined; }, options?: LegacyBlockOptions | undefined) =>...' is not assignable to parameter of type '(value: { id: string; type: string; status: "error" | "pending" | "complete" | "streaming" | "cancelled"; content: unknown; metadata: Record<string, unknown>; error?: { code: string; message: string; retryable: boolean; details?: Record<...> | undefined; } | undefined; }, index: number, array: { ...; }[]) => unknown'.
+  Types of parameters 'options' and 'index' are incompatible.
+    Type 'number' has no properties in common with type 'LegacyBlockOptions'.
+src/aiuig/lib/adapters/chat-response.adapter.ts(518,3): error TS6133: 'fallbackType' is declared but its value is never read.
+src/aiuig/lib/adapters/chat-response.adapter.ts(717,7): error TS2698: Spread types may only be created from object types.
+src/aiuig/lib/adapters/chat-response.adapter.ts(849,47): error TS2339: Property 'diagnostics' does not exist on type 'ContentBlock'.
+src/components/competency-requirements/CompetencyRequirementRow.tsx(6,1): error TS6133: 'Button' is declared but its value is never read.
+src/components/employees/AdminEmployeeProfilePanel.tsx(190,9): error TS2322: Type '{ person: { firstName: string; lastName: string; fatherName: string; nationalCode: string; birthDate: string; phone: string; description: string; }; user: { username: string; email: string; password: string; }; employee: { ...; }; organizationAssignment: { ...; }; } | null' is not assignable to type 'EmployeeCreateFormValues | null'.
+  Type '{ person: { firstName: string; lastName: string; fatherName: string; nationalCode: string; birthDate: string; phone: string; description: string; }; user: { username: string; email: string; password: string; }; employee: { ...; }; organizationAssignment: { ...; }; }' is not assignable to type 'EmployeeCreateFormValues'.
+    Types of property 'employee' are incompatible.
+      Property 'description' is missing in type '{ employeeCode: string; employmentType: "" | "PERMANENT" | "CONTRACT" | "PART_TIME" | "INTERN" | "OTHER"; employmentStatus: "" | "ACTIVE" | "ON_LEAVE" | "TERMINATED"; hireDate: string; ... 4 more ...; workPhone: string; }' but required in type '{ employeeCode: string; employmentType: "" | "PERMANENT" | "CONTRACT" | "PART_TIME" | "INTERN" | "OTHER"; employmentStatus: "" | "ACTIVE" | "ON_LEAVE" | "TERMINATED"; hireDate: string; ... 5 more ...; description: string; }'.
+src/components/evaluation/EvaluationAiChatMessageBubble.tsx(71,9): error TS6133: 'hasGenerativeBlocks' is declared but its value is never read.
+src/components/evaluation/EvaluationComposeAssignmentsSection.tsx(2,1): error TS6133: 'Button' is declared but its value is never read.
+src/components/evaluation/EvaluationComposeAssignmentsSection.tsx(3,1): error TS6133: 'Input' is declared but its value is never read.
+src/components/evaluation/EvaluationComposeAssignmentsSection.tsx(21,7): error TS6133: 'fieldClassName' is declared but its value is never read.
+src/components/evaluation/EvaluationComposeAssignmentsSection.tsx(74,3): error TS6133: 'relationship' is declared but its value is never read.
+src/components/evaluation/EvaluationCycleComposer.tsx(26,3): error TS6133: 'isValidEmail' is declared but its value is never read.
+src/components/evaluation/EvaluationCycleComposer.tsx(67,3): error TS6133: 'ALL_EVALUATION_RELATIONSHIPS' is declared but its value is never read.
+src/components/evaluation/EvaluationCycleComposer.tsx(131,3): error TS6133: 'onCancel' is declared but its value is never read.
+src/components/evaluation/EvaluationCycleComposer.tsx(1327,23): error TS2345: Argument of type '(current: ComposeRow[]) => ComposeAssignmentRow[]' is not assignable to parameter of type 'SetStateAction<ComposeRow[]>'.
+  Type '(current: ComposeRow[]) => ComposeAssignmentRow[]' is not assignable to type '(prevState: ComposeRow[]) => ComposeRow[]'.
+    Type 'ComposeAssignmentRow[]' is not assignable to type 'ComposeRow[]'.
+      Type 'ComposeAssignmentRow' is missing the following properties from type 'ComposeRow': externalOrganization, externalPhone
+src/components/evaluation/EvaluationCycleFormTemplatesSection.tsx(94,21): error TS6133: 'ready' is declared but its value is never read.
+src/components/evaluation/EvaluationFormTemplatePicker.tsx(6,3): error TS6133: 'Library' is declared but its value is never read.
+src/components/evaluation/EvaluationSelfAssessmentQuestions.tsx(17,27): error TS2339: Property 'trim' does not exist on type 'never'.
+src/components/performance-competency/CompetencyProfilesTab.tsx(24,7): error TS2322: Type '{ companyId: string; companyName: string; scope: OrgScope; entityId: string; onScopeChange: (next: any) => void; onEntityChange: Dispatch<SetStateAction<string>>; }' is not assignable to type 'IntrinsicAttributes & CompetencyExpectationsTabProps'.
+  Property 'onScopeChange' does not exist on type 'IntrinsicAttributes & CompetencyExpectationsTabProps'.
+src/components/performance-competency/CompetencyProfilesTab.tsx(24,23): error TS7006: Parameter 'next' implicitly has an 'any' type.
+src/components/performance-competency/ExpectationsScopeSummary.tsx(1,1): error TS6133: 'profileViewLabelForScope' is declared but its value is never read.
+src/components/performance-competency/PerformanceGoalFormModal.tsx(38,3): error TS6133: 'goalDefinitionCode' is declared but its value is never read.
+src/components/profile/PersonalProfileSection.tsx(143,26): error TS2345: Argument of type '{ id: string; firstName: string; lastName: string; fatherName: string | null; nationalCode: string | null; birthDate: string | null; phone: string | null; email: string | null; description: string | null; ... 8 more ...; contractEndDate: string | null; }' is not assignable to parameter of type 'PersonBasicProfile'.
+  Types of property 'resumeFile' are incompatible.
+    Type '{ url: string; key?: string | undefined; } | null | undefined' is not assignable to type '{ url: string; key?: string | undefined; } | null'.
+      Type 'undefined' is not assignable to type '{ url: string; key?: string | undefined; } | null'.
+src/components/profile/PersonalProfileSection.tsx(337,27): error TS2322: Type '{ url: string; key?: string | undefined; } | null | undefined' is not assignable to type 'ResumeFile | null'.
+  Type 'undefined' is not assignable to type 'ResumeFile | null'.
+src/components/profile/ProfileItemsTable.tsx(21,1): error TS6133: 'Button' is declared but its value is never read.
+src/components/structure/StructureFlowStepper.tsx(3,1): error TS6133: 'Link' is declared but its value is never read.
+src/components/structure/versions/VersionSnapshotReadOnlyView.tsx(2,1): error TS6133: 'LoaderCircle' is declared but its value is never read.
+src/evaluation/EvaluationAssignmentEndAiSection.tsx(2,1): error TS6192: All imports in import declaration are unused.
+src/evaluation/EvaluationAssignmentEndAiSection.tsx(71,9): error TS6133: 'isFormSubmitter' is declared but its value is never read.
+src/evaluation/EvaluationAssignmentSharedAiChat.tsx(108,9): error TS6133: 'timelineMessages' is declared but its value is never read.
+src/evaluation/EvaluationAssignmentWizard.tsx(23,3): error TS6133: 'deleteEvaluationAssignment' is declared but its value is never read.
+src/evaluation/EvaluationParticipantScopePanel.tsx(3,1): error TS6133: 'Input' is declared but its value is never read.
+src/evaluation/EvaluationParticipantScopePanel.tsx(11,7): error TS6133: 'fieldClassName' is declared but its value is never read.
+src/evaluation/EvaluationParticipantScopePanel.tsx(48,3): error TS6133: 'seedEvaluatorEmployeeId' is declared but its value is never read.
+src/evaluation/EvaluationParticipantScopePanel.tsx(49,3): error TS6133: 'onSeedEvaluatorEmployeeIdChange' is declared but its value is never read.
+src/evaluation/EvaluationParticipantScopePanel.tsx(50,3): error TS6133: 'externalContact' is declared but its value is never read.
+src/evaluation/EvaluationParticipantScopePanel.tsx(51,3): error TS6133: 'onExternalContactChange' is declared but its value is never read.
+src/evaluation/EvaluationParticipantScopePanel.tsx(172,3): error TS6133: 'seedEvaluatorEmployeeId' is declared but its value is never read.
+src/evaluation/hooks/useEvaluationSelfAssessment.ts(12,9): error TS6133: 'queryClient' is declared but its value is never read.
+src/pages/EvaluationAssignmentPage.tsx(9,10): error TS6133: 'Link' is declared but its value is never read.
+src/pages/EvaluationAssignmentPage.tsx(39,8): error TS6133: 'EvaluationFormQuestion' is declared but its value is never read.
+src/pages/EvaluationAssignmentPage.tsx(123,7): error TS6133: 'defaultRatingScale' is declared but its value is never read.
+src/pages/EvaluationAssignmentPage.tsx(157,10): error TS6133: 'newGoalKey' is declared but its value is never read.
+src/pages/EvaluationAssignmentPage.tsx(286,28): error TS18048: 'assignmentQuery.data' is possibly 'undefined'.
+src/pages/EvaluationAssignmentPage.tsx(300,22): error TS18048: 'assignmentQuery.data' is possibly 'undefined'.
+src/pages/EvaluationAssignmentPage.tsx(1598,19): error TS2322: Type 'string | null' is not assignable to type 'string'.
+  Type 'null' is not assignable to type 'string'.
+src/pages/EvaluationAssignmentPage.tsx(2222,3): error TS6133: 'isEvaluatee' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(11,3): error TS6133: 'Check' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(22,10): error TS6133: 'Link' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(46,3): error TS6133: 'EvaluationCycleEnabledMethods' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(66,8): error TS6133: 'EvaluationAssignment' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(123,7): error TS6133: 'relationshipLabels' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(158,10): error TS6133: 'cycleToFormValues' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(407,9): error TS6133: 'createMutation' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(525,10): error TS6133: 'CycleCreationForm' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(1587,3): error TS6133: 'initialSelection' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(1599,10): error TS6133: 'isEditing' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(1686,9): error TS6133: 'updateCycleMutation' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(1727,11): error TS18048: 'result.skippedNoValidEvaluatorCount' is possibly 'undefined'.
+src/pages/EvaluationPage.tsx(2158,10): error TS6133: 'CycleDeadline' is declared but its value is never read.
+src/pages/EvaluationPage.tsx(2223,11): error TS7022: 'parentId' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+src/pages/SuperAdminAuditLogsPage.tsx(7,1): error TS6133: 'Button' is declared but its value is never read.
+src/pages/SuperAdminCompaniesPage.tsx(16,1): error TS6133: 'Link' is declared but its value is never read.
+src/pages/SuperAdminCompanyDetailsPage.tsx(6,1): error TS6133: 'Button' is declared but its value is never read.

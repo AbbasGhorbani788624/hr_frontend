@@ -17,7 +17,10 @@ import {
   type ContentBlock,
   type GenerativeUIResponse,
 } from "@/core/schema";
-import type { JsonValue } from "@/core/types/content";
+import type {
+  JsonValue,
+  RenderableBlockDiagnostic,
+} from "@/core/types/content";
 import type { ParsedComposableBlock } from "@/core/schema/content.schema";
 
 const LEGACY_SUPPORTED_TYPES = new Set([
@@ -115,7 +118,7 @@ export function adaptChatApiResponse(raw: unknown): ChatResponseAdapterResult {
     });
     const adapted = adaptChatBlocks(
       parsed.data.messageId,
-      parsed.data.blocks.map(toLegacyBlock),
+      parsed.data.blocks.map((block) => toLegacyBlock(block)),
       getPreservedFieldBlocks(parsed.data.blocks),
     );
     if (!adapted.success) return adapted;
@@ -515,7 +518,7 @@ function readValidationCode(block: AIResponseBlock | null): string | undefined {
 
 function readBlockDisplayTitle(
   block: AIResponseBlock | null,
-  fallbackType: string,
+  _fallbackType: string,
 ): string | undefined {
   if (block && isRecord(block.content) && typeof block.content.title === "string") {
     const title = block.content.title.trim();
@@ -712,12 +715,12 @@ function normalizeCompatibleBlock(raw: unknown): unknown {
   if (!isRecord(raw)) return raw;
 
   const asForm = coerceCardFieldsToFormBlock(raw);
-  if (asForm !== raw) {
+  if (asForm !== raw && isRecord(asForm)) {
     return {
       ...asForm,
-      fields: Array.isArray((asForm as Record<string, unknown>).fields)
-        ? ((asForm as Record<string, unknown>).fields as unknown[]).map(
-            (field, index) => normalizeFormField(field, index),
+      fields: Array.isArray(asForm.fields)
+        ? (asForm.fields as unknown[]).map((field, index) =>
+            normalizeFormField(field, index),
           )
         : [],
     };
@@ -846,7 +849,7 @@ function invalidContentBlock(
       ? raw.title.trim().slice(0, 200)
       : undefined);
   const metadataDiagnostics = envelope?.metadata?.diagnostics;
-  const diagnostics: NonNullable<ContentBlock["diagnostics"]> = [];
+  const diagnostics: RenderableBlockDiagnostic[] = [];
   if (validationCode) {
     diagnostics.push({
       code: validationCode,

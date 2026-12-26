@@ -36,6 +36,30 @@ export function isPhaseAtLeast(
   return PHASE_RANK[current] >= PHASE_RANK[required];
 }
 
+const TAB_RANK: Record<AssignmentWorkspaceTab, number> = {
+  INITIAL: 0,
+  DURING: 1,
+  END: 2,
+};
+
+/**
+ * آیا تب قابل انتخاب است: همهٔ فازهای جاری و گذشته (نه فازهای آینده).
+ * مثلاً در «حین دوره» تب «آغاز دوره» برای مرور سوابق باز است.
+ */
+export function isWorkspaceTabReachable(
+  tab: AssignmentWorkspaceTab,
+  currentPhase: "INITIAL" | "DURING" | "FINAL" | null,
+  enableAllPhases = false,
+): boolean {
+  if (enableAllPhases) {
+    return true;
+  }
+  if (!currentPhase) {
+    return tab === "INITIAL";
+  }
+  return TAB_RANK[tab] <= PHASE_RANK[currentPhase];
+}
+
 export const WORKSPACE_TAB_LABELS: Record<AssignmentWorkspaceTab, string> = {
   INITIAL: "آغاز دوره",
   DURING: "حین دوره",

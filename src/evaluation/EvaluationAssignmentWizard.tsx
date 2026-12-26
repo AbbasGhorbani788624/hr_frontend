@@ -20,7 +20,6 @@ import { Select } from "../components/ui/Select";
 import { EvaluationEvaluatorPicker } from "../components/evaluation/EvaluationEvaluatorPicker";
 import { EvaluationEmployeeSearchPicker } from "./EvaluationEmployeeSearchPicker";
 import {
-  deleteEvaluationAssignment,
   getEvaluationCycle,
   listEvaluationDepartments,
   listEvaluationEmployees,
@@ -1381,6 +1380,7 @@ function sourceLabel(source: EvaluationAssignmentSource) {
     POSITION_MANAGER: "گزارش‌دهی مستقیم",
     POSITION_HIERARCHY: "سلسله‌مراتب سمت سازمانی",
     DEPARTMENT_MANAGER: "مدیر واحد یا واحد بالادست",
+    UNIT_DELEGATED: "ارزیاب واگذارشدهٔ واحد",
     MANUAL: "انتخاب دستی مدیر",
   };
   return labels[source];

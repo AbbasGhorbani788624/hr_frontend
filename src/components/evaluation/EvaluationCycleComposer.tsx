@@ -4,6 +4,8 @@ import {
   ArrowUp,
   Building2,
   Check,
+  ChevronLeft,
+  ChevronRight,
   LoaderCircle,
   Store,
   Users,
@@ -23,7 +25,6 @@ import { getEvaluationErrorMessage } from "../../evaluation/evaluationErrorCopy"
 import {
   EvaluationParticipantScopePanel,
   isScopeReady,
-  isValidEmail,
 } from "../../evaluation/EvaluationParticipantScopePanel";
 import {
   activateEvaluationCycle,
@@ -62,9 +63,9 @@ import {
   syncTopDownDepartmentScopes,
   type TopDownDepartmentScope,
 } from "../../evaluation/topDownDepartmentScope";
+import { formatPersianDateRange } from "../../utils/persianDate";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import {
-  ALL_EVALUATION_RELATIONSHIPS,
   assignmentsToComposeSnapshots,
   countValidComposeRows,
   emptyRelationshipComposeSnapshot,
@@ -73,6 +74,10 @@ import {
   type RelationshipComposeSnapshot,
   type TopDownAssignmentMode,
 } from "../../evaluation/evaluationCycleMultiRelationshipCompose";
+import {
+  EvaluationCycleWizardStepper,
+  type WizardStepId,
+} from "./EvaluationCycleWizardStepper";
 const fieldClassName =
   "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
@@ -131,6 +136,16 @@ export function EvaluationCycleComposer({
   onCancel,
 }: EvaluationCycleComposerProps) {
   const queryClient = useQueryClient();
+  const [wizardStep, setWizardStep] = useState<WizardStepId>(1);
+  const [maxReachableStep, setMaxReachableStep] = useState<WizardStepId>(1);
+  const [stepErrors, setStepErrors] = useState<
+    Partial<Record<WizardStepId, boolean>>
+  >({});
+  const [step1ErrorMessage, setStep1ErrorMessage] = useState<string | null>(
+    null,
+  );
+  const [isScopeResetModalOpen, setIsScopeResetModalOpen] = useState(false);
+  const pendingScopeResetRef = useRef<(() => void) | null>(null);
   const [values, setValues] = useState<CycleFormValues>(
     cycle ? cycleToFormValues(cycle) : emptyCycleFormValues(),
   );
@@ -183,12 +198,52 @@ export function EvaluationCycleComposer({
   const rowsLengthRef = useRef(0);
   rowsLengthRef.current = rows.length;
 
+  const applyScopeChange = (mutate: () => void) => {
+    if (rows.length === 0) {
+      mutate();
+      return;
+    }
+    pendingScopeResetRef.current = () => {
+      mutate();
+      setRows([]);
+    };
+    setIsScopeResetModalOpen(true);
+  };
+
+  const confirmScopeReset = () => {
+    pendingScopeResetRef.current?.();
+    pendingScopeResetRef.current = null;
+    setIsScopeResetModalOpen(false);
+  };
+
   const updateTopDownDepartmentSelection = (ids: string[]) => {
-    setDepartmentIds(ids);
-    setTopDownDepartmentScopes((current) =>
-      syncTopDownDepartmentScopes(ids, current, false),
-    );
-    setRows([]);
+    applyScopeChange(() => {
+      setDepartmentIds(ids);
+      setTopDownDepartmentScopes((current) =>
+        syncTopDownDepartmentScopes(ids, current, false),
+      );
+    });
+  };
+
+  const setRelationshipMethodEnabled = (
+    rel: EvaluationRelationship,
+    enable: boolean,
+  ) => {
+    if (enable) {
+      setEnabledRelationships((current) => {
+        if (current.includes(rel)) return current;
+        const next = [...current, rel];
+        composeSnapshotsRef.current[rel] =
+          composeSnapshotsRef.current[rel] ??
+          emptyRelationshipComposeSnapshot();
+        return next;
+      });
+      if (!enabledRelationships.includes(rel)) {
+        switchActiveRelationship(rel);
+      }
+      return;
+    }
+    toggleEnabledRelationship(rel);
   };
 
   const captureComposeSnapshot = (): RelationshipComposeSnapshot => ({
@@ -363,6 +418,19 @@ export function EvaluationCycleComposer({
     }
     setEnabledRelationships(normalizeEnabledRelationships(cycle.enabledRelationships));
   }, [cycle?.id, cycle?.enabledRelationships]);
+
+  useEffect(() => {
+    if (wizardStep !== 3 && wizardStep !== 4) {
+      return;
+    }
+    if (
+      enabledRelationships.length > 0 &&
+      !enabledRelationships.includes(activeRelationship)
+    ) {
+      switchActiveRelationship(enabledRelationships[0]!);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync active tab with enabled set
+  }, [wizardStep, enabledRelationships]);
 
   useEffect(() => {
     setFormTemplateByRelationship(cycle?.formTemplateByRelationship ?? {});
@@ -719,9 +787,7 @@ export function EvaluationCycleComposer({
     cycleFormValid(values) && assignmentReadiness.allReady;
   const busy = activateMutation.isPending || previewMutation.isPending;
   const showFormSelectionError =
-    relationship !== "TOP_DOWN" &&
-    !localFormTemplatesReady &&
-    canSave;
+    wizardStep === 4 && !localFormTemplatesReady;
 
   const localAssignmentReady =
     assignmentReadiness.allReady && cycleFormValid(values);
@@ -841,19 +907,212 @@ export function EvaluationCycleComposer({
     setIsTopDownModeModalOpen(false);
   };
 
-  return (
-    <div className="space-y-6" dir="rtl">
-     
+  const getSnapshotForRelationship = (
+    rel: EvaluationRelationship,
+  ): RelationshipComposeSnapshot => {
+    if (rel === activeRelationship) {
+      return captureComposeSnapshot();
+    }
+    return (
+      composeSnapshotsRef.current[rel] ?? emptyRelationshipComposeSnapshot()
+    );
+  };
 
-      <div
-        role="status"
-        aria-live="polite"
-        className="sr-only"
-      >
+  const scopeReadyForRelationship = (rel: EvaluationRelationship) => {
+    const snap = getSnapshotForRelationship(rel);
+    return isScopeReady(
+      rel,
+      snap.departmentIds,
+      snap.employeeIds,
+      salesDepartmentId,
+      snap.seedEvaluatorEmployeeId,
+      snap.topDownAssignmentMode,
+      snap.topDownDelegatedEvaluatorEmployeeId,
+    );
+  };
+
+  const step1Complete =
+    cycleFormValid(values) && validateCyclePhaseDeadlines(values) === null;
+  const step2Complete = enabledRelationships.length > 0;
+  const step3Complete = enabledRelationships.every(scopeReadyForRelationship);
+  const step4Complete = canSave;
+
+  const stepCompleteMap: Record<WizardStepId, boolean> = {
+    1: step1Complete,
+    2: step2Complete,
+    3: step3Complete,
+    4: step4Complete,
+  };
+
+  const validateStep = (step: WizardStepId): boolean => {
+    if (step === 1) {
+      if (!values.name.trim()) {
+        setStep1ErrorMessage("نام دوره را وارد کنید.");
+        setStepErrors((e) => ({ ...e, 1: true }));
+        return false;
+      }
+      if (!cycleFormValid(values)) {
+        setStep1ErrorMessage(
+          "هدف دوره (تا ۵۰۰ کاراکتر) و همهٔ تاریخ‌های دوره و مهلت فازها را تکمیل کنید.",
+        );
+        setStepErrors((e) => ({ ...e, 1: true }));
+        return false;
+      }
+      const deadlineError = validateCyclePhaseDeadlines(values);
+      if (deadlineError) {
+        setStep1ErrorMessage(deadlineError);
+        setStepErrors((e) => ({ ...e, 1: true }));
+        return false;
+      }
+      setStep1ErrorMessage(null);
+      setStepErrors((e) => ({ ...e, 1: false }));
+      return true;
+    }
+    if (step === 2) {
+      if (enabledRelationships.length === 0) {
+        toast.error("حداقل یک روش ارزیابی را انتخاب کنید.");
+        setStepErrors((e) => ({ ...e, 2: true }));
+        return false;
+      }
+      setStepErrors((e) => ({ ...e, 2: false }));
+      return true;
+    }
+    if (step === 3) {
+      composeSnapshotsRef.current[activeRelationship] = captureComposeSnapshot();
+      const pending = enabledRelationships.filter(
+        (rel) => !scopeReadyForRelationship(rel),
+      );
+      if (pending.length > 0) {
+        const labels = pending
+          .map((rel) => evaluationRelationshipLabels[rel] ?? rel)
+          .join("، ");
+        toast.error(
+          `برای این روش‌ها محدوده را تکمیل کنید: ${labels}`,
+        );
+        setStepErrors((e) => ({ ...e, 3: true }));
+        const firstPending = pending[0];
+        if (firstPending) {
+          switchActiveRelationship(firstPending);
+        }
+        return false;
+      }
+      setStepErrors((e) => ({ ...e, 3: false }));
+      return true;
+    }
+    return true;
+  };
+
+  const goToWizardStep = (next: WizardStepId) => {
+    if (next === 3 && enabledRelationships[0]) {
+      const target =
+        enabledRelationships.find((rel) => rel === activeRelationship) ??
+        enabledRelationships[0];
+      switchActiveRelationship(target);
+    }
+    if (next === 4) {
+      composeSnapshotsRef.current[activeRelationship] = captureComposeSnapshot();
+      if (enabledRelationships[0]) {
+        switchActiveRelationship(
+          enabledRelationships.find((rel) => rel === activeRelationship) ??
+            enabledRelationships[0],
+        );
+      }
+    }
+    setWizardStep(next);
+    setMaxReachableStep((current) =>
+      next > current ? next : current,
+    );
+  };
+
+  const handleWizardNext = () => {
+    if (!validateStep(wizardStep)) {
+      return;
+    }
+    if (wizardStep < 4) {
+      goToWizardStep((wizardStep + 1) as WizardStepId);
+    }
+  };
+
+  const handleWizardPrev = () => {
+    if (wizardStep > 1) {
+      goToWizardStep((wizardStep - 1) as WizardStepId);
+    }
+  };
+
+  const handleStepperSelect = (target: WizardStepId) => {
+    if (target === wizardStep) {
+      return;
+    }
+    if (target < wizardStep) {
+      goToWizardStep(target);
+      return;
+    }
+    for (let s = wizardStep; s < target; s++) {
+      if (!validateStep(s as WizardStepId)) {
+        return;
+      }
+    }
+    goToWizardStep(target);
+  };
+
+  const scopeMethodIndex = Math.max(
+    0,
+    enabledRelationships.indexOf(activeRelationship),
+  );
+
+  const goToAdjacentScopeMethod = (delta: number) => {
+    const nextIndex = scopeMethodIndex + delta;
+    if (nextIndex < 0 || nextIndex >= enabledRelationships.length) {
+      return;
+    }
+    switchActiveRelationship(enabledRelationships[nextIndex]!);
+  };
+
+  const wizardTitle = cycle?.id
+    ? "ویرایش پیش‌نویس دوره"
+    : "ایجاد دوره مدیریت عملکرد";
+
+  return (
+    <div className="space-y-4" dir="rtl">
+      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 sm:px-5">
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-text-primary">{wizardTitle}</h2>
+          {cycle?.id ? (
+            <p className="mt-1 text-xs text-text-secondary">
+              وضعیت: پیش‌نویس — پس از فعال‌سازی قابل ویرایش نیست.
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-text-secondary">
+              پس از تکمیل مراحل، دوره را فعال کنید.
+            </p>
+          )}
+        </div>
+        <Button
+          type="button"
+          onClick={onCancel}
+          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary hover:bg-background"
+        >
+          <ChevronLeft className="size-4" aria-hidden="true" />
+          بازگشت به فهرست
+        </Button>
+      </header>
+
+      <EvaluationCycleWizardStepper
+        currentStep={wizardStep}
+        stepComplete={stepCompleteMap}
+        stepError={stepErrors}
+        maxReachableStep={maxReachableStep}
+        onStepSelect={handleStepperSelect}
+      />
+
+      <div role="status" aria-live="polite" className="sr-only">
         {previewAnnouncement}
       </div>
 
-      {scopeReady && rows.length === 0 && previewMutation.isPending ? (
+      {wizardStep >= 3 &&
+      scopeReady &&
+      rows.length === 0 &&
+      previewMutation.isPending ? (
         <p
           className="rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 text-sm text-text-secondary"
           role="status"
@@ -862,7 +1121,8 @@ export function EvaluationCycleComposer({
         </p>
       ) : null}
 
-      {scopeReady &&
+      {wizardStep >= 3 &&
+      scopeReady &&
       rows.length === 0 &&
       !previewMutation.isPending &&
       canCalculate ? (
@@ -870,6 +1130,42 @@ export function EvaluationCycleComposer({
           دامنه آماده است؛ پیشنهاد تخصیص به‌زودی خودکار نمایش داده می‌شود.
         </p>
       ) : null}
+
+      <Modal
+        isOpen={isScopeResetModalOpen}
+        title="تغییر محدوده"
+        description="تخصیص‌های پیشنهادی این روش بازتولید می‌شوند."
+        onClose={() => {
+          setIsScopeResetModalOpen(false);
+          pendingScopeResetRef.current = null;
+        }}
+        footer={
+          <>
+            <Button
+              type="button"
+              onClick={() => {
+                setIsScopeResetModalOpen(false);
+                pendingScopeResetRef.current = null;
+              }}
+              className="min-h-11 rounded-xl border border-border px-4 text-sm text-text-secondary"
+            >
+              انصراف
+            </Button>
+            <Button
+              type="button"
+              onClick={confirmScopeReset}
+              className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-white"
+            >
+              ادامه و بازتولید تخصیص
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm leading-6 text-text-secondary">
+          با تغییر واحدها یا افراد، ردیف‌های تخصیص فعلی برای این روش حذف و
+          پیشنهادها دوباره محاسبه می‌شوند. ادامه می‌دهید؟
+        </p>
+      </Modal>
 
       <Modal
         isOpen={isTopDownModeModalOpen}
@@ -957,11 +1253,17 @@ export function EvaluationCycleComposer({
       </Modal>
 
       <div className="space-y-5">
+        {wizardStep === 1 ? (
           <section
             id="compose-cycle"
-            className="scroll-mt-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+            className="rounded-2xl border border-border bg-surface p-4 sm:p-5"
           >
             <h3 className="text-sm font-bold text-text-primary">مشخصات دوره مدیریت عملکرد</h3>
+            {step1ErrorMessage ? (
+              <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-xs font-semibold text-danger" role="alert">
+                {step1ErrorMessage}
+              </p>
+            ) : null}
             <div
               id="compose-cycle-fields"
               className="relative z-20 mt-4 space-y-3"
@@ -1062,83 +1364,124 @@ export function EvaluationCycleComposer({
               </label>
             </div>
           </section>
+        ) : null}
 
-          <section
-            id="compose-scope"
-            className="scroll-mt-4 space-y-5 rounded-2xl border border-border bg-surface p-4 sm:p-5"
-          >
-            <div>
-              <h3 className="text-sm font-bold text-text-primary">روش‌های ارزیابی</h3>
-              <p className="mt-1 text-xs leading-5 text-text-secondary">
-                می‌توانید چند روش را هم‌زمان فعال کنید. برای هر روش، تب زیر را باز
-                کنید و دامنه و تخصیص‌های همان روش را جدا تنظیم کنید.
-              </p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                {relationshipOptions.map(({ value, title, hint, icon: Icon }) => {
-                  const enabled = enabledRelationships.includes(value);
-                  const isActiveTab = activeRelationship === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={enabled}
-                      onClick={() => {
-                        if (!enabled) {
-                          toggleEnabledRelationship(value);
-                          switchActiveRelationship(value);
-                          return;
+        {wizardStep === 2 ? (
+          <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+            <h3 className="text-sm font-bold text-text-primary">روش‌های ارزیابی</h3>
+            <p className="mt-1 text-xs leading-5 text-text-secondary">
+              حداقل یک روش را فعال کنید. تنظیم محدوده در مرحلهٔ بعد انجام می‌شود.
+            </p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {relationshipOptions.map(({ value, title, hint, icon: Icon }) => {
+                const enabled = enabledRelationships.includes(value);
+                return (
+                  <div
+                    key={value}
+                    className={`rounded-xl border p-3 text-right transition ${
+                      enabled
+                        ? "border-primary/50 bg-primary-light/10"
+                        : "border-border bg-background"
+                    }`}
+                  >
+                    <label className="flex cursor-pointer items-start gap-3">
+                      <input
+                        type="checkbox"
+                        className="mt-1 size-4 shrink-0 rounded border-border"
+                        checked={enabled}
+                        onChange={(e) =>
+                          setRelationshipMethodEnabled(
+                            value,
+                            e.currentTarget.checked,
+                          )
                         }
-                        if (isActiveTab) {
-                          toggleEnabledRelationship(value);
-                          return;
-                        }
-                        switchActiveRelationship(value);
-                      }}
-                      className={`rounded-xl border p-3 text-right transition ${
-                        enabled
-                          ? isActiveTab
-                            ? "border-primary bg-primary-light/25 ring-2 ring-primary/20"
-                            : "border-primary/50 bg-primary-light/10"
-                          : "border-border hover:border-primary/30"
-                      }`}
-                    >
-                      <span className="flex items-center justify-between gap-2 text-sm font-bold">
-                        <span className="flex items-center gap-2">
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 text-sm font-bold text-text-primary">
                           <Icon className="size-4 text-primary" aria-hidden="true" />
                           {title}
                         </span>
-                        {enabled ? (
-                          <Check
-                            className="size-4 shrink-0 text-success"
-                            aria-hidden="true"
-                          />
-                        ) : null}
+                        <span className="mt-1 block text-[11px] leading-5 text-text-secondary">
+                          {hint}
+                        </span>
                       </span>
-                      <span className="mt-1 block text-[11px] leading-5 text-text-secondary">
-                        {hint}
-                      </span>
-                    </button>
-                  );
-                })}
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+            {enabledRelationships.length > 0 ? (
+              <p className="mt-4 text-xs text-text-secondary">
+                <span className="font-semibold text-text-primary">انتخاب‌شده: </span>
+                {enabledRelationships
+                  .map((rel) => evaluationRelationshipLabels[rel] ?? rel)
+                  .join("، ")}
+              </p>
+            ) : (
+              <p className="mt-4 text-xs font-semibold text-warning" role="status">
+                هنوز روشی انتخاب نشده است.
+              </p>
+            )}
+          </section>
+        ) : null}
+
+        {wizardStep === 3 ? (
+          <section
+            id="compose-scope"
+            className="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+              <div>
+                <p className="text-[11px] font-medium text-text-secondary">
+                  روش {toFarsiNumber(String(scopeMethodIndex + 1))} از{" "}
+                  {toFarsiNumber(String(enabledRelationships.length))}
+                </p>
+                <h3 className="text-sm font-bold text-text-primary">
+                  {evaluationRelationshipLabels[relationship] ?? relationship}
+                </h3>
               </div>
               {enabledRelationships.length > 1 ? (
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
-                  {enabledRelationships.map((rel) => (
-                    <button
-                      key={rel}
-                      type="button"
-                      onClick={() => switchActiveRelationship(rel)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                        activeRelationship === rel
-                          ? "bg-primary text-white"
-                          : "bg-background text-text-secondary hover:bg-primary-light/20"
-                      }`}
-                    >
-                      {evaluationRelationshipLabels[rel] ?? rel}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    disabled={scopeMethodIndex === 0}
+                    onClick={() => goToAdjacentScopeMethod(-1)}
+                    className="h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary disabled:opacity-40"
+                  >
+                    روش قبلی
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={scopeMethodIndex >= enabledRelationships.length - 1}
+                    onClick={() => goToAdjacentScopeMethod(1)}
+                    className="h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary disabled:opacity-40"
+                  >
+                    روش بعدی
+                  </Button>
                 </div>
               ) : null}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {enabledRelationships.map((rel) => {
+                const ready = scopeReadyForRelationship(rel);
+                return (
+                  <button
+                    key={rel}
+                    type="button"
+                    onClick={() => switchActiveRelationship(rel)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                      activeRelationship === rel
+                        ? "bg-primary text-white"
+                        : ready
+                          ? "border border-success/40 bg-success/5 text-success"
+                          : "bg-background text-text-secondary hover:bg-primary-light/20"
+                    }`}
+                  >
+                    {evaluationRelationshipLabels[rel] ?? rel}
+                    {ready ? " ✓" : ""}
+                  </button>
+                );
+              })}
             </div>
             <div>
               <h3 className="text-sm font-bold text-text-primary">دامنه در سازمان</h3>
@@ -1155,15 +1498,16 @@ export function EvaluationCycleComposer({
                       checked={topDownAssignmentMode === "HIERARCHY"}
                       onChange={() => {
                         if (topDownAssignmentMode === "HIERARCHY") return;
-                        setTopDownAssignmentMode("HIERARCHY");
-                        setTopDownDepartmentScopes((current) =>
-                          syncTopDownDepartmentScopes(
-                            departmentIds,
-                            current,
-                            false,
-                          ),
-                        );
-                        setRows([]);
+                        applyScopeChange(() => {
+                          setTopDownAssignmentMode("HIERARCHY");
+                          setTopDownDepartmentScopes((current) =>
+                            syncTopDownDepartmentScopes(
+                              departmentIds,
+                              current,
+                              false,
+                            ),
+                          );
+                        });
                       }}
                     />
                     <span>
@@ -1184,17 +1528,18 @@ export function EvaluationCycleComposer({
                       checked={topDownAssignmentMode === "UNIT_DELEGATED"}
                       onChange={() => {
                         if (topDownAssignmentMode === "UNIT_DELEGATED") return;
-                        setTopDownAssignmentMode("UNIT_DELEGATED");
-                        setEmployeeIds([]);
-                        setTopDownAllEvaluatedByUnitManager(false);
-                        setTopDownDepartmentScopes((current) =>
-                          syncTopDownDepartmentScopes(
-                            departmentIds,
-                            current,
-                            false,
-                          ),
-                        );
-                        setRows([]);
+                        applyScopeChange(() => {
+                          setTopDownAssignmentMode("UNIT_DELEGATED");
+                          setEmployeeIds([]);
+                          setTopDownAllEvaluatedByUnitManager(false);
+                          setTopDownDepartmentScopes((current) =>
+                            syncTopDownDepartmentScopes(
+                              departmentIds,
+                              current,
+                              false,
+                            ),
+                          );
+                        });
                       }}
                     />
                     <span>
@@ -1220,16 +1565,20 @@ export function EvaluationCycleComposer({
                   departments={departments}
                   departmentScopes={topDownDepartmentScopes}
                   onDepartmentScopesChange={(scopes) => {
-                    setTopDownDepartmentScopes(scopes);
-                    setDepartmentIds(scopes.map((scope) => scope.departmentId));
-                    setRows([]);
+                    applyScopeChange(() => {
+                      setTopDownDepartmentScopes(scopes);
+                      setDepartmentIds(
+                        scopes.map((scope) => scope.departmentId),
+                      );
+                    });
                   }}
                   evaluatorEmployeeId={topDownDelegatedEvaluatorEmployeeId}
                   evaluatorDisplayName={topDownDelegatedEvaluatorDisplayName}
                   onEvaluatorChange={(id, name) => {
-                    setTopDownDelegatedEvaluatorEmployeeId(id);
-                    setTopDownDelegatedEvaluatorDisplayName(name);
-                    setRows([]);
+                    applyScopeChange(() => {
+                      setTopDownDelegatedEvaluatorEmployeeId(id);
+                      setTopDownDelegatedEvaluatorDisplayName(name);
+                    });
                   }}
                   employeeLabel={employeeLabel}
                 />
@@ -1250,8 +1599,9 @@ export function EvaluationCycleComposer({
                   relationship === "TOP_DOWN"
                     ? updateTopDownDepartmentSelection
                     : (ids) => {
-                        setDepartmentIds(ids);
-                        setRows([]);
+                        applyScopeChange(() => {
+                          setDepartmentIds(ids);
+                        });
                       }
                 }
                 topDownDepartmentScopes={topDownDepartmentScopes}
@@ -1259,50 +1609,106 @@ export function EvaluationCycleComposer({
                   departmentId,
                   includeDescendants,
                 ) => {
-                  setTopDownDepartmentScopes((current) =>
-                    setTopDownScopeIncludeDescendants(
-                      current,
-                      departmentId,
-                      includeDescendants,
-                    ),
-                  );
-                  setRows([]);
+                  applyScopeChange(() => {
+                    setTopDownDepartmentScopes((current) =>
+                      setTopDownScopeIncludeDescendants(
+                        current,
+                        departmentId,
+                        includeDescendants,
+                      ),
+                    );
+                  });
                 }}
                 employeeIds={employeeIds}
                 onEmployeeIdsChange={(ids) => {
-                  setEmployeeIds(ids);
-                  setRows([]);
+                  applyScopeChange(() => {
+                    setEmployeeIds(ids);
+                  });
                 }}
                 seedEvaluatorEmployeeId={seedEvaluatorEmployeeId}
                 onSeedEvaluatorEmployeeIdChange={setSeedEvaluatorEmployeeId}
                 externalContact={externalContact}
                 onExternalContactChange={(value) => {
-                  setExternalContact(value);
-                  setRows([]);
+                  applyScopeChange(() => {
+                    setExternalContact(value);
+                  });
                 }}
                 excludeEvaluateeEmployeeIds={
                   relationship === "TOP_DOWN"
                     ? companyAdmins.map((admin) => admin.id)
                     : []
                 }
-                bottomUpAllEvaluateUnitManager={bottomUpAllEvaluateUnitManager}
-                onBottomUpAllEvaluateUnitManagerChange={(value) => {
-                  setBottomUpAllEvaluateUnitManager(value);
-                  setRows([]);
-                }}
               />
                 </>
               )}
+              {!scopeReady ? (
+                <p className="mt-3 text-xs font-semibold text-warning" role="status">
+                  برای این روش حداقل یک واحد یا فرد انتخاب کنید.
+                </p>
+              ) : null}
             </div>
           </section>
+        ) : null}
 
-          {formTemplateRelationships.length > 0 &&
-          activeRelationship !== "TOP_DOWN" ? (
+        {wizardStep === 4 ? (
+          <div className="space-y-5">
+            <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+              <h3 className="text-sm font-bold text-text-primary">خلاصه دوره</h3>
+              <dl className="mt-4 grid gap-x-4 gap-y-5 text-xs sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <dt className="text-text-secondary">نام</dt>
+                  <dd className="font-semibold text-text-primary">
+                    {values.name.trim() || "—"}
+                  </dd>
+                </div>
+                <div className="space-y-1.5">
+                  <dt className="text-text-secondary">بازه</dt>
+                  <dd className="font-semibold text-text-primary">
+                    {values.startDate && values.endDate
+                      ? formatPersianDateRange(values.startDate, values.endDate)
+                      : "—"}
+                  </dd>
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <dt className="text-text-secondary">روش‌ها</dt>
+                  <dd className="font-semibold text-text-primary">
+                    {enabledRelationships
+                      .map((rel) => evaluationRelationshipLabels[rel] ?? rel)
+                      .join("، ") || "—"}
+                  </dd>
+                </div>
+                <div className="space-y-1.5">
+                  <dt className="text-text-secondary">تخصیص معتبر</dt>
+                  <dd className="font-semibold text-text-primary">
+                    {toFarsiNumber(String(localValidCountAllMethods))}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+
+            {enabledRelationships.length > 1 ? (
+              <div className="flex flex-wrap gap-2">
+                {enabledRelationships.map((rel) => (
+                  <button
+                    key={rel}
+                    type="button"
+                    onClick={() => switchActiveRelationship(rel)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                      activeRelationship === rel
+                        ? "bg-primary text-white"
+                        : "bg-background text-text-secondary hover:bg-primary-light/20"
+                    }`}
+                  >
+                    {evaluationRelationshipLabels[rel] ?? rel}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+          {formTemplateRelationships.length > 0 ? (
             <EvaluationCycleFormTemplatesSection
               companyId={companyId}
-              requiredRelationships={formTemplateRelationships.filter(
-                (rel) => rel === activeRelationship,
-              )}
+              requiredRelationships={formTemplateRelationships}
               formTemplateByRelationship={formTemplateByRelationship}
               onChange={(next) => {
                 setFormTemplateByRelationship(next);
@@ -1360,12 +1766,35 @@ export function EvaluationCycleComposer({
             cycleFormPreviewReady={cycleFormValidForAssignmentPreview(values)}
             cycleFormActivationReady={cycleFormValid(values)}
           />
+          </div>
+        ) : null}
       </div>
 
-     
-
-      <footer className=" bottom-0 z-10 -mx-1   px-1 py-4 backdrop-blur-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        <Button
+          type="button"
+          onClick={handleWizardPrev}
+          disabled={wizardStep === 1}
+          className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-border px-4 text-sm font-semibold text-text-secondary disabled:opacity-40"
+        >
+          <ChevronRight className="size-4" aria-hidden="true" />
+          مرحله قبل
+        </Button>
+        {wizardStep === 4 && !canSave ? (
+          <p className="order-last w-full text-center text-xs text-text-secondary sm:order-none sm:w-auto" role="status">
+            برای فعال‌سازی، تخصیص‌ها و قالب‌ها را تکمیل کنید.
+          </p>
+        ) : null}
+        {wizardStep < 4 ? (
+          <Button
+            type="button"
+            onClick={handleWizardNext}
+            className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-primary px-5 text-sm font-semibold text-white"
+          >
+            ادامه
+            <ChevronLeft className="size-4" aria-hidden="true" />
+          </Button>
+        ) : (
           <Button
             type="button"
             disabled={!canSave || busy}
@@ -1379,8 +1808,8 @@ export function EvaluationCycleComposer({
             )}
             فعال‌سازی دوره
           </Button>
-        </div>
-      </footer>
+        )}
+      </div>
     </div>
   );
 }

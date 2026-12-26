@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { LoaderCircle } from "lucide-react";
 import type {
   OrgStructureVersionContent,
   OrgStructureVersionMeta,

@@ -3,6 +3,82 @@ import { resolveEvaluationGenerativeUiResponse } from "./evaluationAiResponseBlo
 
 export type AssignmentAiPosterRole = "EVALUATEE" | "EVALUATOR";
 
+export const SELF_ASSESSMENT_INITIAL_FORM_PURPOSE = "SELF_ASSESSMENT_INITIAL";
+
+function readWireFormBlocks(
+  message: Pick<EvaluationAssignmentAiMessage, "responseBlocks" | "aiResponse">,
+): Array<{
+  type?: string;
+  metadata?: { evaluationForm?: { formPurpose?: string; ownerRole?: string } };
+}> {
+  const stored = message.responseBlocks;
+  if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+    const wire = (stored as { wireMessage?: { blocks?: unknown[] } }).wireMessage;
+    if (wire?.blocks?.length) {
+      return wire.blocks as Array<{
+        type?: string;
+        metadata?: {
+          evaluationForm?: { formPurpose?: string; ownerRole?: string };
+        };
+      }>;
+    }
+  }
+  return [];
+}
+
+/** فرم wire خودارزیابی آغاز دوره — تکمیل از کارت اهداف است نه حباب AI */
+export function messageIsSelfAssessmentInitialAiForm(
+  message: Pick<EvaluationAssignmentAiMessage, "responseBlocks" | "aiResponse">,
+): boolean {
+  for (const block of readWireFormBlocks(message)) {
+    if (block?.type !== "form") {
+      continue;
+    }
+    return (
+      block.metadata?.evaluationForm?.formPurpose ===
+      SELF_ASSESSMENT_INITIAL_FORM_PURPOSE
+    );
+  }
+  return false;
+}
+
+export function shouldSuppressSelfAssessmentAiFormBubble(
+  message: Pick<EvaluationAssignmentAiMessage, "responseBlocks" | "aiResponse">,
+  options: {
+    suppressSelfAssessmentAiForm?: boolean;
+    posterRole?: AssignmentAiPosterRole | null;
+  },
+): boolean {
+  if (options.suppressSelfAssessmentAiForm) {
+    return true;
+  }
+  return (
+    options.posterRole === "EVALUATOR" &&
+    messageIsSelfAssessmentInitialAiForm(message)
+  );
+}
+
+export function shouldHideSelfAssessmentFormOnlyAiBubble(
+  message: Pick<
+    EvaluationAssignmentAiMessage,
+    "id" | "responseBlocks" | "aiResponse"
+  >,
+  options: {
+    suppressSelfAssessmentAiForm?: boolean;
+    posterRole?: AssignmentAiPosterRole | null;
+  },
+): boolean {
+  if (
+    !shouldSuppressSelfAssessmentAiFormBubble(message, options)
+  ) {
+    return false;
+  }
+  return (
+    messageHasCollectableAiForm(message) ||
+    messageIsSelfAssessmentInitialAiForm(message)
+  );
+}
+
 export function messageHasCollectableAiForm(
   message: Pick<
     EvaluationAssignmentAiMessage,
@@ -24,22 +100,12 @@ export function messageHasCollectableAiForm(
 function readOwnerFromWireMetadata(
   message: EvaluationAssignmentAiMessage,
 ): AssignmentAiPosterRole | null {
-  const stored = message.responseBlocks;
-  if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
-    return null;
-  }
-  const wire = (stored as { wireMessage?: { blocks?: unknown[] } }).wireMessage;
-  if (!wire?.blocks?.length) {
-    return null;
-  }
-  for (const block of wire.blocks) {
-    if (!block || typeof block !== "object") continue;
-    const record = block as {
-      type?: string;
-      metadata?: { evaluationForm?: { ownerRole?: string } };
-    };
-    if (record.type !== "form") continue;
-    const formMeta = record.metadata?.evaluationForm;
+  for (const block of readWireFormBlocks(message)) {
+    if (block.type !== "form") continue;
+    const record = block;
+    const formMeta = record.metadata?.evaluationForm as
+      | { ownerRole?: string; submitted?: boolean; locked?: boolean }
+      | undefined;
     if (formMeta?.submitted || formMeta?.locked) {
       return null;
     }
@@ -77,21 +143,11 @@ export function resolveAssignmentAiFormOwnerRole(
 function isFinalFormLockedInMessage(
   message: EvaluationAssignmentAiMessage,
 ): boolean {
-  const stored = message.responseBlocks;
-  if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
-    return false;
-  }
-  const wire = (stored as { wireMessage?: { blocks?: unknown[] } }).wireMessage;
-  if (!wire?.blocks?.length) {
-    return false;
-  }
-  for (const block of wire.blocks) {
-    if (!block || typeof block !== "object") continue;
+  for (const block of readWireFormBlocks(message)) {
+    if (block.type !== "form") continue;
     const record = block as {
-      type?: string;
       metadata?: { evaluationForm?: { submitted?: boolean; locked?: boolean } };
     };
-    if (record.type !== "form") continue;
     const meta = record.metadata?.evaluationForm;
     if (meta?.submitted || meta?.locked) {
       return true;

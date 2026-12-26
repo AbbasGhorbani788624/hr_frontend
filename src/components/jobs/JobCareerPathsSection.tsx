@@ -1,6 +1,6 @@
 import { Textarea } from "../ui/Textarea";
 import { Select } from "../ui/Select";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LoaderCircle, Pencil, Plus, Power, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
@@ -19,6 +19,7 @@ import {
   tableActionsClassName,
 } from "../ui/tableStyles";
 import { TableActionButton } from "../ui/TableActionButton";
+import { SearchableCompanyCatalogSelect } from "../filters/SearchableCompanyCatalogSelect";
 
 const pathTypeLabels: Record<JobCareerPathType, string> = {
   VERTICAL: "عمودی",
@@ -167,6 +168,19 @@ export function JobCareerPathsSection() {
     }
   };
 
+  const fromJobLabel = useMemo(
+    () => jobs.find((job) => job.id === form.fromJobId)?.title,
+    [jobs, form.fromJobId],
+  );
+  const toJobLabel = useMemo(
+    () => jobs.find((job) => job.id === form.toJobId)?.title,
+    [jobs, form.toJobId],
+  );
+  const toJobExcludeIds = useMemo(
+    () => (form.fromJobId ? new Set([form.fromJobId]) : undefined),
+    [form.fromJobId],
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -301,45 +315,45 @@ export function JobCareerPathsSection() {
             <>
               <label className="block text-sm font-medium">
                 شغل مبدأ
-                <Select
-                  value={form.fromJobId}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      fromJobId: event.target.value,
-                    }))
-                  }
-                  className={selectClass}
-                >
-                  <option value="">انتخاب…</option>
-                  {jobs.map((job) => (
-                    <option key={job.id} value={job.id}>
-                      {job.title}
-                    </option>
-                  ))}
-                </Select>
+                <div className="mt-2">
+                  <SearchableCompanyCatalogSelect
+                    kind="job"
+                    value={form.fromJobId}
+                    selectedLabel={fromJobLabel}
+                    emptyLabel="انتخاب…"
+                    searchPlaceholder="جستجو نام شغل…"
+                    className="h-10"
+                    onChange={(id) =>
+                      setForm((current) => ({
+                        ...current,
+                        fromJobId: id,
+                        ...(current.toJobId === id
+                          ? { toJobId: "" }
+                          : null),
+                      }))
+                    }
+                  />
+                </div>
               </label>
               <label className="block text-sm font-medium">
                 شغل مقصد
-                <Select
-                  value={form.toJobId}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      toJobId: event.target.value,
-                    }))
-                  }
-                  className={selectClass}
-                >
-                  <option value="">انتخاب…</option>
-                  {jobs
-                    .filter((job) => job.id !== form.fromJobId)
-                    .map((job) => (
-                      <option key={job.id} value={job.id}>
-                        {job.title}
-                      </option>
-                    ))}
-                </Select>
+                <div className="mt-2">
+                  <SearchableCompanyCatalogSelect
+                    kind="job"
+                    value={form.toJobId}
+                    selectedLabel={toJobLabel}
+                    excludeIds={toJobExcludeIds}
+                    emptyLabel="انتخاب…"
+                    searchPlaceholder="جستجو نام شغل…"
+                    className="h-10"
+                    onChange={(id) =>
+                      setForm((current) => ({
+                        ...current,
+                        toJobId: id,
+                      }))
+                    }
+                  />
+                </div>
               </label>
               <label className="block text-sm font-medium">
                 نوع مسیر

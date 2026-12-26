@@ -91,8 +91,7 @@ export function EvaluationCycleFormTemplatesSection({
   );
 }
 
-function StatusPill({ ready }: { ready: boolean }) {
-  return (
-  <></>
-  );
+function StatusPill({ ready: _ready }: { ready: boolean }) {
+  void _ready;
+  return null;
 }

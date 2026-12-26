@@ -4,11 +4,7 @@ export function TenantHomePage() {
 
 
   return (
-    <CompanyAdminPage
-      title=""
-      subtitle={``}
-      guide=""
-    >
+    <CompanyAdminPage title="" subtitle="" hidePageHeader>
      <></>
     </CompanyAdminPage>
   );

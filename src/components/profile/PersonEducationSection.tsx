@@ -27,6 +27,11 @@ import {
   personCollectionsQueryOptions,
   type PersonCollectionsScope,
 } from "./personCollectionsScope";
+import {
+  profileCollectionSectionClassName,
+  profileCollectionTitleClassName,
+  type ProfileCollectionSectionLayout,
+} from "./profileCollectionSectionLayout";
 
 type EducationValues = {
   id: string | null;
@@ -120,9 +125,13 @@ function toPayload(item: EducationValues): PersonEducation {
 
 export function PersonEducationSection({
   scope = { kind: "self" },
+  layout = "standalone",
 }: {
   scope?: PersonCollectionsScope;
+  layout?: ProfileCollectionSectionLayout;
 }) {
+  const sectionClassName = profileCollectionSectionClassName(layout);
+  const titleClassName = profileCollectionTitleClassName(layout);
   const queryClient = useQueryClient();
   const [itemsDraft, setItemsDraft] = useState<EducationValues[] | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -200,15 +209,18 @@ export function PersonEducationSection({
         personCollectionsPatchPath(scope),
         { educations: items.map(toPayload) },
       );
-      queryClient.setQueryData(collectionsKey, (current) => {
-        if (!current) {
-          return data;
-        }
-        return {
-          ...data,
-          data: { ...current.data, ...data.data },
-        };
-      });
+      queryClient.setQueryData<PersonProfileCollectionsResponse>(
+        collectionsKey,
+        (current) => {
+          if (!current) {
+            return data;
+          }
+          return {
+            ...data,
+            data: { ...current.data, ...data.data },
+          };
+        },
+      );
       setItemsDraft(data.data.educations.map(toValues));
       setEditingIndex(null);
       toast.success("سوابق تحصیلی ذخیره شد.");
@@ -221,7 +233,10 @@ export function PersonEducationSection({
 
   if (profileQuery.isLoading) {
     return (
-      <section className="rounded-2xl border border-border bg-surface p-6 text-sm text-text-secondary" role="status">
+      <section
+        className={`${sectionClassName} text-sm text-text-secondary`}
+        role="status"
+      >
         در حال دریافت سوابق تحصیلی...
       </section>
     );
@@ -229,7 +244,7 @@ export function PersonEducationSection({
 
   if (profileQuery.error && !profileQuery.data) {
     return (
-      <section className="rounded-2xl border border-danger/30 bg-surface p-5">
+      <section className={`${sectionClassName} border-danger/30`}>
         <p className="text-sm leading-6 text-danger" role="alert">
           {getApiErrorMessage(
             profileQuery.error,
@@ -241,10 +256,10 @@ export function PersonEducationSection({
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+    <section className={sectionClassName}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-text-primary">تحصیلات</h2>
+          <h2 className={titleClassName}>تحصیلات</h2>
           <p className="mt-1 text-sm leading-6 text-text-secondary">
             هر بار ذخیره، کل فهرست تحصیلات فعلی را جایگزین می‌کند.
           </p>

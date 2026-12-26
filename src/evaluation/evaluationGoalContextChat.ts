@@ -1,4 +1,4 @@
-import type { EvaluationGoal } from "./api";
+import type { EvaluationGoal, EvaluationSelfAssessment } from "./api";
 
 export type GoalChatCriterionKind = "SUCCESS" | "LEVEL";
 
@@ -16,8 +16,52 @@ export type GoalChatCriterionOption = {
   description: string;
 };
 
+export const SELF_ASSESSMENT_SUPPLEMENTARY_NOTE_QUESTION_ID =
+  "self_assessment_supplementary_note";
+
 export function listLockedGoalsForChat(goals: EvaluationGoal[]) {
   return goals.filter((goal) => goal.status === "LOCKED");
+}
+
+/** تحلیل رسمی خودارزیابی آماده است و گفتگوی معیارمحور مجاز است. */
+export function isSelfAssessmentAnalysisReadyForGoalChat(
+  assessment: EvaluationSelfAssessment | null | undefined,
+) {
+  if (!assessment || assessment.displayStatus === "NOT_STARTED") {
+    return false;
+  }
+  if (
+    assessment.analysisPending ||
+    assessment.analysisError ||
+    assessment.analysisChatPostError
+  ) {
+    return false;
+  }
+  return Boolean(assessment.analysis) || assessment.displayStatus === "ANALYZED";
+}
+
+export function selfAssessmentGoalChatBlockedReason(
+  assessment: EvaluationSelfAssessment | null | undefined,
+): string | undefined {
+  if (!assessment || assessment.displayStatus === "NOT_STARTED") {
+    return undefined;
+  }
+  if (isSelfAssessmentAnalysisReadyForGoalChat(assessment)) {
+    return undefined;
+  }
+  if (assessment.analysisPending) {
+    return "تحلیل هوش مصنوعی در حال انجام است؛ پس از آماده شدن می‌توانید معیار انتخاب کنید و گفتگو کنید.";
+  }
+  if (assessment.analysisError || assessment.analysisChatPostError) {
+    return "پس از رفع خطای تحلیل یا نمایش پاسخ در گفتگو، گفتگوی معیارمحور فعال می‌شود.";
+  }
+  if (assessment.displayStatus === "DRAFT") {
+    return undefined;
+  }
+  if (assessment.displayStatus === "SUBMITTED") {
+    return "پس از تحلیل هوش مصنوعی می‌توانید دربارهٔ هر معیار گفتگو کنید.";
+  }
+  return "پس از تحلیل خودارزیابی، گفتگوی معیارمحور فعال می‌شود.";
 }
 
 export function buildGoalChatCriterionOptions(

@@ -14,6 +14,7 @@ import {
   newQuestion,
   type QuestionDraft,
 } from "./evaluationTemplateFormShared";
+import { coerceChoiceOptions } from "./EvaluationSelfAssessmentQuestions";
 
 type Props = {
   questions: QuestionDraft[];
@@ -126,7 +127,7 @@ function QuestionCard({
     }));
   };
 
-  const options = question.config.options ?? [];
+  const options = coerceChoiceOptions(question.config.options);
 
   return (
     <li className="rounded-xl border border-border bg-surface p-4 shadow-sm">
@@ -234,7 +235,7 @@ function QuestionCard({
                       ...current,
                       config: {
                         ...current.config,
-                        options: (current.config.options ?? []).map(
+                        options: coerceChoiceOptions(current.config.options).map(
                           (o, i) => (i === optionIndex ? { ...o, label } : o),
                         ),
                       },

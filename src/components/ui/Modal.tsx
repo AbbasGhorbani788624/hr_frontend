@@ -18,13 +18,14 @@ type ModalProps = {
   closeOnBackdrop?: boolean;
   closeOnEscape?: boolean;
   closeDisabled?: boolean;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
 };
 
 const sizeClasses = {
   sm: "max-w-md",
   md: "max-w-xl",
   lg: "max-w-3xl",
+  xl: "max-w-6xl",
 } as const;
 
 const focusableSelector = [

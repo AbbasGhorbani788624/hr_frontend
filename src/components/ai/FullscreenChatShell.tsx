@@ -30,22 +30,47 @@ export function FullscreenChatShell({
   if (evaluation) {
     return (
       <div className="evaluation-immersive-chat__content flex h-full min-h-0 flex-1 flex-col">
-        <button
-          type="button"
-          className="evaluation-immersive-close"
-          onClick={onClose}
-          aria-label="بستن دستیار و بازگشت"
-        >
-          <X className="size-5" aria-hidden="true" />
-        </button>
-        {isProcessing ? (
-          <span className="absolute start-4 top-4 z-30 inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary backdrop-blur-sm">
-            <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-            در حال پردازش…
-          </span>
-        ) : null}
-        <main className="flex h-full min-h-0 flex-1 flex-col pt-2">
-          <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-1 flex-col px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-8">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border/50 bg-surface/70 px-4 py-2.5 backdrop-blur-md sm:px-6">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1
+                id={titleId}
+                className="truncate text-sm font-bold text-text-primary sm:text-base"
+              >
+                {title}
+              </h1>
+              {isProcessing ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                  <LoaderCircle
+                    className="size-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                  در حال پردازش…
+                </span>
+              ) : null}
+            </div>
+            {description ? (
+              <p className="mt-0.5 line-clamp-2 text-[11px] leading-5 text-text-secondary sm:text-xs">
+                {description}
+              </p>
+            ) : null}
+            {statusSlot ? <div className="mt-1">{statusSlot}</div> : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {toolbarSlot}
+            <Button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-semibold text-text-secondary hover:bg-background sm:px-3"
+              aria-label="بستن گفتگو و بازگشت"
+            >
+              <X className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">بستن</span>
+            </Button>
+          </div>
+        </header>
+        <main className="flex min-h-0 flex-1 flex-col">
+          <div className="flex h-full min-h-0 w-full flex-1 flex-col px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:px-4">
             {children}
           </div>
         </main>

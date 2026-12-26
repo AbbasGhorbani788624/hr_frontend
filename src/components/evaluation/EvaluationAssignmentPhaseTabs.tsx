@@ -45,12 +45,17 @@ export function EvaluationAssignmentPhaseTabs({
       {tabs.map((tab) => {
         const enabled = tabEnabled(tab, currentPhase, enableAllPhases);
         const isActive = active === tab;
+        const tabId = `workspace-tab-${tab}`;
+        const panelId = `assignment-tabpanel-${tab}`;
         return (
           <Button
             key={tab}
+            id={tabId}
             type="button"
             role="tab"
             aria-selected={isActive}
+            aria-controls={panelId}
+            tabIndex={isActive ? 0 : -1}
             disabled={!enabled}
             onClick={() => onSelect(tab)}
             className={`h-10 rounded-xl border px-3 text-xs font-semibold transition-colors sm:text-sm ${

@@ -1,7 +1,7 @@
 import { Input } from "../ui/Input";
 import { Textarea } from "../ui/Textarea";
 import { useEffect, useState, type FormEvent } from "react";
-import { LoaderCircle, Save } from "lucide-react";
+import { ChevronDown, LoaderCircle, Lock, Save } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
@@ -28,7 +28,7 @@ type PersonBasicProfile = {
   birthDate: string | null;
   phone: string | null;
   description: string | null;
-  resumeFile: { url: string; key?: string } | null;
+  resumeFile?: { url: string; key?: string } | null;
   employeeCode: string | null;
   employmentType: string | null;
   employmentStatus: string;
@@ -97,14 +97,109 @@ function toPayload(values: PersonBasicValues) {
 const fieldClassName =
   "mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus:border-primary";
 
-function ReadOnlyValue({ label, value }: { label: string; value: string }) {
+function EmploymentReadOnlyField({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
   return (
-    <div className="rounded-xl border border-border bg-background p-4">
+    <div className="min-w-0 py-1.5">
       <dt className="text-xs font-medium text-text-secondary">{label}</dt>
-      <dd className="mt-2 break-words text-sm font-semibold text-text-primary">
+      <dd className="mt-0.5 break-words text-sm font-medium text-text-primary">
         {toFarsiNumber(value) || "ثبت نشده"}
       </dd>
     </div>
+  );
+}
+
+function PersonEmploymentReadOnlyAccordion({
+  profile,
+}: {
+  profile: PersonBasicProfile;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = "person-employment-readonly-panel";
+
+  return (
+    <section
+      className="rounded-2xl border border-dashed border-border/80 bg-background/40"
+      aria-labelledby="person-employment-readonly-heading"
+    >
+      <button
+        type="button"
+        id="person-employment-readonly-heading"
+        className="flex w-full items-start gap-3 px-4 py-3 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:px-5"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Lock
+          className="mt-0.5 size-4 shrink-0 text-text-secondary"
+          aria-hidden="true"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-base font-bold text-text-primary">
+              اطلاعات استخدامی
+            </span>
+            <span className="inline-flex rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
+              فقط مشاهده
+            </span>
+          </span>
+          <span className="mt-1 block text-xs leading-5 text-text-secondary">
+            این اطلاعات توسط واحد منابع انسانی ثبت شده و از این قسمت قابل
+            ویرایش نیست.
+          </span>
+        </span>
+        <ChevronDown
+          className={`mt-0.5 size-5 shrink-0 text-text-secondary transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+          aria-hidden="true"
+        />
+      </button>
+      {open ? (
+        <div
+          id={panelId}
+          className="border-t border-dashed border-border/80 px-4 pb-4 pt-2 sm:px-5"
+          role="region"
+          aria-labelledby="person-employment-readonly-heading"
+        >
+          <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
+            <EmploymentReadOnlyField
+              label="کد پرسنلی"
+              value={profile.employeeCode ?? ""}
+            />
+            <EmploymentReadOnlyField
+              label="وضعیت همکاری"
+              value={formatEmploymentStatus(profile.employmentStatus)}
+            />
+            <EmploymentReadOnlyField
+              label="نوع استخدام"
+              value={formatEmploymentType(profile.employmentType)}
+            />
+            <EmploymentReadOnlyField
+              label="تاریخ استخدام"
+              value={formatPersianDate(profile.hireDate)}
+            />
+            <EmploymentReadOnlyField
+              label="تاریخ خاتمه همکاری"
+              value={formatPersianDate(profile.terminationDate)}
+            />
+            <EmploymentReadOnlyField
+              label="شروع قرارداد"
+              value={formatPersianDate(profile.contractStartDate)}
+            />
+            <EmploymentReadOnlyField
+              label="پایان قرارداد"
+              value={formatPersianDate(profile.contractEndDate)}
+            />
+          </dl>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -198,7 +293,7 @@ export function PersonalProfileSection() {
   }
 
   return (
-    <section className="space-y-5" dir="rtl">
+    <section className="space-y-4" dir="rtl">
       <form
         className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6"
         onSubmit={(event) => void handleSubmit(event)}
@@ -334,49 +429,21 @@ export function PersonalProfileSection() {
         </div>
       </form>
 
-      <PersonResumeUpload resumeFile={profile.resumeFile} />
+      <PersonResumeUpload resumeFile={profile.resumeFile ?? null} />
 
-      <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
-        <h2 className="mb-4 text-lg font-bold text-text-primary">
-          اطلاعات استخدامی (فقط مشاهده)
-        </h2>
-        <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <ReadOnlyValue
-            label="کد پرسنلی"
-            value={profile.employeeCode ?? ""}
-          />
-          <ReadOnlyValue
-            label="وضعیت همکاری"
-            value={formatEmploymentStatus(profile.employmentStatus)}
-          />
-          <ReadOnlyValue
-            label="نوع استخدام"
-            value={formatEmploymentType(profile.employmentType)}
-          />
-          <ReadOnlyValue
-            label="تاریخ استخدام"
-            value={formatPersianDate(profile.hireDate)}
-          />
-          <ReadOnlyValue
-            label="تاریخ خاتمه همکاری"
-            value={formatPersianDate(profile.terminationDate)}
-          />
-          <ReadOnlyValue
-            label="شروع قرارداد"
-            value={formatPersianDate(profile.contractStartDate)}
-          />
-          <ReadOnlyValue
-            label="پایان قرارداد"
-            value={formatPersianDate(profile.contractEndDate)}
-          />
-        </dl>
-      </section>
-
-      <div className="space-y-5">
-        <PersonExperienceSection />
-        <PersonEducationSection />
-        <PersonTrainingSection />
+      <div className="space-y-3">
+        <header className="px-0.5 pt-0.5">
+          <h2 className="text-base font-bold text-text-primary">سوابق حرفه‌ای</h2>
+          <p className="mt-1 text-xs leading-5 text-text-secondary">
+            سوابق کاری، تحصیلی و دوره‌های آموزشی خود را تکمیل و به‌روز نگه دارید.
+          </p>
+        </header>
+        <PersonExperienceSection layout="grouped" />
+        <PersonEducationSection layout="grouped" />
+        <PersonTrainingSection layout="grouped" />
       </div>
+
+      <PersonEmploymentReadOnlyAccordion profile={profile} />
     </section>
   );
 }

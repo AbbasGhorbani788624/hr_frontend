@@ -14,7 +14,7 @@ import {
 import { formatPersianDate } from "../../utils/persianDate";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { Button } from "../ui/Button";
-import { Select } from "../ui/Select";
+import { SearchableListSelect } from "../ui/SearchableListSelect";
 import { VersionSnapshotReadOnlyView } from "./versions/VersionSnapshotReadOnlyView";
 import { VersionDiffDisplay, type VersionCompareResult } from "./versions/VersionDiffDisplay";
 import { VersionCreateFromLiveSection } from "./versions/VersionCreateFromLiveSection";
@@ -538,6 +538,10 @@ function CompareVersionSelectors({
       ? `نسخه ${toFarsiNumber(String(v.versionNumber))} — ${v.title}`
       : "";
   };
+  const versionOptions = versions.map((v) => ({
+    id: v.id,
+    label: label(v.id),
+  }));
   return (
     <div className="space-y-2">
       <p className="text-xs text-text-secondary">
@@ -547,33 +551,31 @@ function CompareVersionSelectors({
       <div className="grid gap-3 sm:grid-cols-2">
       <label className="text-sm">
         نسخه قدیمی‌تر (مبدا)
-        <Select
-          className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-2 text-sm"
-          value={compareLeft}
-          onChange={(e) => onLeft(e.target.value)}
-        >
-          <option value="">انتخاب کنید</option>
-          {versions.map((v) => (
-            <option key={v.id} value={v.id}>
-              {label(v.id)}
-            </option>
-          ))}
-        </Select>
+        <div className="mt-1">
+          <SearchableListSelect
+            options={versionOptions}
+            value={compareLeft}
+            selectedLabel={compareLeft ? label(compareLeft) : undefined}
+            emptyLabel="انتخاب کنید"
+            searchPlaceholder="جستجو عنوان نسخه…"
+            className="h-10"
+            onChange={(id) => onLeft(id)}
+          />
+        </div>
       </label>
       <label className="text-sm">
         نسخه جدیدتر (مقصد)
-        <Select
-          className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-2 text-sm"
-          value={compareRight}
-          onChange={(e) => onRight(e.target.value)}
-        >
-          <option value="">انتخاب کنید</option>
-          {versions.map((v) => (
-            <option key={v.id} value={v.id}>
-              {label(v.id)}
-            </option>
-          ))}
-        </Select>
+        <div className="mt-1">
+          <SearchableListSelect
+            options={versionOptions}
+            value={compareRight}
+            selectedLabel={compareRight ? label(compareRight) : undefined}
+            emptyLabel="انتخاب کنید"
+            searchPlaceholder="جستجو عنوان نسخه…"
+            className="h-10"
+            onChange={(id) => onRight(id)}
+          />
+        </div>
       </label>
       </div>
     </div>

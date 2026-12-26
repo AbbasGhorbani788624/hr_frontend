@@ -6,6 +6,7 @@ import type {
   EvaluationFormRelationship,
   EvaluationFormTemplate,
 } from "../../evaluation/api";
+import { coerceChoiceOptions } from "./EvaluationSelfAssessmentQuestions";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 
 export const evaluationRelationships: {
@@ -84,7 +85,7 @@ export function validateEvaluationQuestions(questions: QuestionDraft[]) {
       question.questionType === "SINGLE_CHOICE" ||
       question.questionType === "MULTIPLE_CHOICE"
     ) {
-      const options = question.config.options ?? [];
+      const options = coerceChoiceOptions(question.config.options);
       if (
         options.length < 2 ||
         options.some((option) => !option.label.trim())

@@ -6,7 +6,7 @@ const hubTabs = [
 ] as const;
 
 function tabClassName(isActive: boolean) {
-  return `inline-flex h-10 items-center rounded-xl border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+  return `inline-flex h-9 items-center rounded-xl border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:px-4 ${
     isActive
       ? "border-primary bg-primary text-white"
       : "border-border bg-surface text-text-secondary hover:border-primary/30 hover:text-primary"

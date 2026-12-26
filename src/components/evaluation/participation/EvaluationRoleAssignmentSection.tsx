@@ -46,6 +46,11 @@ export function EvaluationRoleAssignmentSection({
               <ParticipationAssignmentRowCard
                 assignment={assignment}
                 counterparty={counterparty}
+                lens={
+                  assignment.participationRole === "EVALUATOR"
+                    ? "evaluator"
+                    : "evaluatee"
+                }
               />
             </li>
           ))}

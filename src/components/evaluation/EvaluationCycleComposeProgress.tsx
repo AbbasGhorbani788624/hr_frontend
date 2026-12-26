@@ -10,6 +10,7 @@ type EvaluationCycleComposeProgressProps = {
   steps: ComposeProgressStep[];
 };
 
+/** Legacy scroll-anchor stepper; the create/edit flow uses EvaluationCycleWizardStepper. */
 export function EvaluationCycleComposeProgress({
   steps,
 }: EvaluationCycleComposeProgressProps) {
@@ -22,7 +23,7 @@ export function EvaluationCycleComposeProgress({
     >
       <p className="mb-3 text-[11px] font-medium text-text-secondary">
         {toFarsiNumber(String(doneCount))} از {toFarsiNumber(String(steps.length))}{" "}
-        مرحله تکمیل شده — همهٔ بخش‌ها روی همین صفحه باز هستند.
+        مرحله تکمیل شده
       </p>
       <ol className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-3">
         {steps.map((step, index) => (

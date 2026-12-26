@@ -5,13 +5,17 @@ import type { EvaluationAssignmentAiMessage } from "../../evaluation/api";
 import {
   canPosterCompleteAssignmentAiForm,
   messageHasCollectableAiForm,
+  shouldSuppressSelfAssessmentAiFormBubble,
   type AssignmentAiPosterRole,
 } from "../../evaluation/evaluationAssignmentAiFormOwnership";
 import {
   displayEvaluationAiMessageContent,
   isEvaluationAssignmentAiProviderErrorContent,
 } from "../../evaluation/evaluationAiProviderError";
-import { resolveEvaluationGenerativeUiResponse } from "../../evaluation/evaluationAiResponseBlocks";
+import {
+  resolveEvaluationGenerativeUiResponse,
+  stripSelfAssessmentFormBlocksFromResponse,
+} from "../../evaluation/evaluationAiResponseBlocks";
 import { evaluationGenerativeUiTheme } from "../../evaluation/evaluationGenerativeUiTheme";
 import "@/ai-studio.css";
 
@@ -24,6 +28,10 @@ type Props = {
     replyToAiMessageId: string,
     submission: FormSubmission,
   ) => Promise<boolean>;
+  /** فرم خودارزیابی در حباب AI نشان داده نشود (تکمیل از کارت معیارها) */
+  suppressSelfAssessmentAiForm?: boolean;
+  /** فرم wire ارزیابی نهایی در حباب AI نشان داده نشود (تکمیل inline) */
+  suppressFinalEvaluationAiForm?: boolean;
 };
 
 export function EvaluationAiGenerativeUiContent({
@@ -32,11 +40,31 @@ export function EvaluationAiGenerativeUiContent({
   posterRole = null,
   isChatBusy = false,
   onFormSubmitReply,
+  suppressSelfAssessmentAiForm = false,
+  suppressFinalEvaluationAiForm = false,
 }: Props) {
-  const generative = useMemo(
+  const rawGenerative = useMemo(
     () => resolveEvaluationGenerativeUiResponse(message),
     [message],
   );
+
+  const effectiveSuppressSelfAssessment = shouldSuppressSelfAssessmentAiFormBubble(
+    message,
+    { suppressSelfAssessmentAiForm, posterRole },
+  );
+  const shouldStripForms =
+    effectiveSuppressSelfAssessment || suppressFinalEvaluationAiForm;
+  const strippedFormsOnly = Boolean(
+    shouldStripForms &&
+      rawGenerative?.blocks.some((block) => block.type === "form"),
+  );
+
+  const generative = useMemo(() => {
+    if (!rawGenerative || !shouldStripForms) {
+      return rawGenerative;
+    }
+    return stripSelfAssessmentFormBlocksFromResponse(rawGenerative);
+  }, [rawGenerative, shouldStripForms]);
 
   const plainFallback = displayEvaluationAiMessageContent(
     message.content,
@@ -58,6 +86,9 @@ export function EvaluationAiGenerativeUiContent({
   }, [canCompleteForm, message.id, onFormSubmitReply]);
 
   if (!generative || generative.blocks.length === 0) {
+    if (strippedFormsOnly) {
+      return null;
+    }
     if (
       plainFallback &&
       !isEvaluationAssignmentAiProviderErrorContent(message.content)

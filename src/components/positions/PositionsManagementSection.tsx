@@ -23,6 +23,7 @@ import {
 } from "../ui/tableStyles";
 import { Modal } from "../ui/Modal";
 import { PositionForm } from "./PositionForm";
+import { SearchableDepartmentParentSelect } from "../organization/SearchableDepartmentParentSelect";
 import { excludedParentPositionIds } from "./positionHierarchyUtils";
 import {
   DebouncedSearchField,
@@ -392,24 +393,22 @@ export function PositionsManagementSection({
               >
                 واحد سازمانی
               </label>
-              <Select
-                id="position-department-filter"
+              <SearchableDepartmentParentSelect
+                companyId={companyId}
                 value={departmentFilterId}
-                onChange={(event) => {
-                  setDepartmentFilterId(event.currentTarget.value);
+                selectedLabel={
+                  (departmentsQuery.data ?? []).find(
+                    (department) => department.id === departmentFilterId,
+                  )?.name
+                }
+                emptyLabel="همه واحدها"
+                className={filterSelectClass}
+                onChange={(id) => {
+                  setDepartmentFilterId(id);
                   setPage(1);
                   setIsLoading(true);
                 }}
-                className={filterSelectClass}
-                aria-label="فیلتر واحد پست"
-              >
-                <option value="">همه واحدها</option>
-                {(departmentsQuery.data ?? []).map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </Select>
+              />
             </div>
           ) : null}
           <div className="min-w-40">
@@ -495,6 +494,7 @@ export function PositionsManagementSection({
             departments={
               departmentsQuery.isError ? [] : (departmentsQuery.data ?? [])
             }
+            departmentsLoading={departmentsQuery.isLoading}
             parentOptions={positionOptionsQuery.data ?? []}
             initialParentPositionId={
               activePosition

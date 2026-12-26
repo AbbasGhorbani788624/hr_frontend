@@ -15,7 +15,7 @@ export function findDepartmentManager(
         departmentName: current.name,
       };
     }
-    const parentId = current.parentId;
+    const parentId: string | null = current.parentId;
     current = parentId
       ? departments.find((item) => item.id === parentId)
       : undefined;

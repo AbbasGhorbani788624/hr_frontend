@@ -1,4 +1,3 @@
-import { profileViewLabelForScope } from "./expectationsScopeCopy";
 import { scopeTitleForHub } from "./expectationsBreadcrumbLabels";
 import type { OrgScope } from "./types";
 

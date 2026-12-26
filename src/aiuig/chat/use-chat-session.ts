@@ -298,7 +298,7 @@ export function useChatSession(
       };
 
       const controller = new AbortController();
-      let requestAbortReason: ChatAbortReason = "none";
+      const requestAbortReasonRef = { current: "none" as ChatAbortReason };
       let lastProgressPersistAt = Date.now();
       activeRequest.current = controller;
       activeAssistantId.current = assistantId;
@@ -306,7 +306,7 @@ export function useChatSession(
       stopRequestTimeout();
       const clearRequestTimeout = scheduleChatRequestTimeout(() => {
         if (activeRequest.current !== controller || !isCurrent()) return;
-        requestAbortReason = "timeout";
+        requestAbortReasonRef.current = "timeout";
         controller.abort();
       });
       clearActiveTimeout.current = clearRequestTimeout;
@@ -382,7 +382,7 @@ export function useChatSession(
           }
         );
         if (controller.signal.aborted) {
-          if (requestAbortReason === "timeout") {
+          if (requestAbortReasonRef.current === "timeout") {
             patchAssistant("terminal", (message) => ({
               ...message,
               content:
@@ -437,7 +437,7 @@ export function useChatSession(
           return false;
         }
         if (
-          requestAbortReason === "timeout" &&
+          requestAbortReasonRef.current === "timeout" &&
           (controller.signal.aborted || isAbortError(error))
         ) {
           patchAssistant("terminal", (message) => ({

@@ -12,6 +12,7 @@ export function useEvaluationParticipationWorkbench() {
     queryKey: ["evaluation", companyId, "participation-workbench"],
     enabled: hasEmployee && Boolean(companyId),
     queryFn: () => getEvaluationParticipationWorkbench(companyId),
+    refetchOnWindowFocus: true,
   });
 
   return { hasEmployee, companyId, workbenchQuery };

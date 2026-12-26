@@ -35,7 +35,6 @@ import {
 import {
   buildGoalApiPayload,
   buildSimpleGoalApiPayload,
-  goalDefinitionCode,
   validateOrganizationalSimpleGoalForm,
   validatePerformanceGoalForm,
   type GoalFormErrors,

@@ -14,6 +14,7 @@ type EvaluationAiChatFullscreenHostProps = {
   headerExtras?: ReactNode;
   isProcessing?: boolean;
   launcherDisabled?: boolean;
+  messagePreview?: string;
   /** باز کردن لایهٔ تمام‌صفحه (مثلاً پس از کلیک «خودارزیابی») */
   requestOpen?: boolean;
   children: ReactNode;
@@ -30,6 +31,7 @@ export function EvaluationAiChatFullscreenHost({
   headerExtras,
   isProcessing,
   launcherDisabled,
+  messagePreview,
   requestOpen = false,
   children,
 }: EvaluationAiChatFullscreenHostProps) {
@@ -113,6 +115,7 @@ export function EvaluationAiChatFullscreenHost({
             description={launcherDescription ?? description}
             label={launcherLabel}
             disabled={launcherDisabled}
+            messagePreview={messagePreview}
           />
         ) : (
           <p className="text-center text-xs text-text-secondary">

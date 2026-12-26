@@ -60,24 +60,20 @@ export function personResumeUploadPath(scope: PersonCollectionsScope) {
 export function personCollectionsQueryOptions(
   scope: PersonCollectionsScope = { kind: "self" },
 ) {
-  if (scope.kind === "self") {
-    return queryOptions({
-      queryKey: personProfileCollectionsQueryKey,
-      queryFn: async () =>
-        (
-          await api.get<PersonProfileCollectionsResponse>(
-            "/me/profile/person/competencies",
-          )
-        ).data,
-    });
-  }
-
   const key = personCollectionsQueryKey(scope);
-  const url = personCollectionsPatchPath(scope);
 
   return queryOptions({
     queryKey: key,
-    queryFn: async () => {
+    queryFn: async (): Promise<PersonProfileCollectionsResponse> => {
+      if (scope.kind === "self") {
+        return (
+          await api.get<PersonProfileCollectionsResponse>(
+            "/me/profile/person/competencies",
+          )
+        ).data;
+      }
+
+      const url = personCollectionsPatchPath(scope);
       const res = await api.get<AdminPersonCollectionsResponse>(url);
       const collections = res.data.data;
       return {
@@ -91,7 +87,7 @@ export function personCollectionsQueryOptions(
           competencyDescription: null,
           availableCompetencies: [],
         },
-      } as PersonProfileCollectionsResponse;
+      };
     },
   });
 }

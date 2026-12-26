@@ -1,4 +1,4 @@
-export function WelcomeScreen() {
+export function WelcomeScreen(_props?: { mockMode?: boolean }) {
   return (
     <div
       dir="rtl"

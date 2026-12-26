@@ -404,6 +404,12 @@ textarea {
   color: var(--app-text-secondary);
 }
 
+.evaluation-immersive-composer-bar--plain {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
 .evaluation-immersive-form-cta {
   display: inline-flex;
   align-items: center;

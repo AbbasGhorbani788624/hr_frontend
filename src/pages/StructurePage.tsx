@@ -41,10 +41,7 @@ export function StructurePage() {
   };
 
   return (
-    <CompanyAdminPage
-      title="ساختار سازمانی"
-      subtitle="واحدها، پست‌ها و مشاغل — پایهٔ انتظارات و انتساب کارکنان."
-    >
+    <CompanyAdminPage title="" subtitle="" hidePageHeader>
       <StructureFlowStepper
         active={step}
         onSelect={setStep}

@@ -1,23 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, Eye, LoaderCircle } from "lucide-react";
+import { Eye, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   getEvaluationAssignment,
+  listEvaluationGoals,
   type EvaluationAssignment,
   type EvaluationAssignmentSnapshot,
   type EvaluationCycle,
+  type EvaluationGoal,
 } from "../../evaluation/api";
+import { listLockedGoalsForChat } from "../../evaluation/evaluationGoalContextChat";
 import { getEvaluationErrorMessage } from "../../evaluation/evaluationErrorCopy";
 import {
   assignmentStatusBadgeClass,
   evaluationAssignmentStatusLabel,
 } from "../../evaluation/evaluationParticipationDisplay";
 import { evaluationRelationshipLabels } from "../../evaluation/evaluationRelationshipLabels";
+import { coerceChoiceOptions } from "./EvaluationSelfAssessmentQuestions";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { Modal } from "../ui/Modal";
 import { PaginationControls } from "../ui/PaginationControls";
 import { TableActionButton } from "../ui/TableActionButton";
-import { TableActionLink } from "../ui/TableActionLink";
 import {
   dataTableBodyCellClassName,
   dataTableClassName,
@@ -75,7 +78,9 @@ function ReadonlyAssignmentSnapshot({
             {question.config.options?.length ? (
               <p className="mt-2 text-xs leading-5 text-text-secondary">
                 گزینه‌ها:{" "}
-                {question.config.options.map((option) => option.label).join("، ")}
+                {coerceChoiceOptions(question.config.options)
+                  .map((option) => option.label)
+                  .join("، ")}
               </p>
             ) : null}
             {question.questionType === "RATING_SCALE" ? (
@@ -90,6 +95,51 @@ function ReadonlyAssignmentSnapshot({
     </section>
   );
 }
+
+function ReadonlyApprovedGoalsPanel({ goals }: { goals: EvaluationGoal[] }) {
+  const locked = listLockedGoalsForChat(goals);
+  if (locked.length === 0) {
+    return (
+      <p className="text-sm leading-6 text-text-secondary">
+        هنوز هدف توافق‌شده و قفل‌شده‌ای برای این تخصیص ثبت نشده است.
+      </p>
+    );
+  }
+  return (
+    <ol className="space-y-3">
+      {locked.map((goal, index) => (
+        <li
+          key={goal.id}
+          className="rounded-xl border border-border bg-background/40 p-4"
+        >
+          <p className="text-sm font-bold text-text-primary">
+            {toFarsiNumber(String(index + 1))}. {goal.title}
+          </p>
+          {goal.successCriteria?.trim() ? (
+            <p className="mt-2 text-xs leading-6 text-text-secondary">
+              {goal.successCriteria}
+            </p>
+          ) : null}
+          {goal.ratingScale?.levels?.length ? (
+            <ul className="mt-3 space-y-1.5 text-xs text-text-secondary">
+              {goal.ratingScale.levels.map((level) => (
+                <li key={level.score}>
+                  <span className="font-semibold text-text-primary">
+                    {toFarsiNumber(String(level.score))}:
+                  </span>{" "}
+                  {level.label}
+                  {level.description?.trim() ? ` — ${level.description}` : ""}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+type AssignmentDetailsTab = "goals" | "form";
 
 type EvaluationCycleAssignmentsTableProps = {
   companyId: string;
@@ -106,6 +156,7 @@ export function EvaluationCycleAssignmentsTable({
   const [detailsAssignmentId, setDetailsAssignmentId] = useState<string | null>(
     null,
   );
+  const [detailsTab, setDetailsTab] = useState<AssignmentDetailsTab>("goals");
 
   const totalPages = Math.max(
     1,
@@ -134,15 +185,35 @@ export function EvaluationCycleAssignmentsTable({
   const detailsAssignment = detailsAssignmentId
     ? assignments.find((item) => item.id === detailsAssignmentId)
     : undefined;
-  const detailsIsTopDown =
-    (detailsAssignment?.relationship ?? "TOP_DOWN") === "TOP_DOWN";
 
   const assignmentDetailQuery = useQuery({
     queryKey: ["evaluation", companyId, "assignments", detailsAssignmentId],
-    enabled: Boolean(detailsAssignmentId && detailsAssignment && !detailsIsTopDown),
+    enabled: Boolean(detailsAssignmentId),
     queryFn: () =>
       getEvaluationAssignment(companyId, detailsAssignmentId!),
   });
+
+  const assignmentGoalsQuery = useQuery({
+    queryKey: [
+      "evaluation",
+      companyId,
+      "assignments",
+      detailsAssignmentId,
+      "admin-goals",
+    ],
+    enabled: Boolean(detailsAssignmentId),
+    queryFn: () => listEvaluationGoals(companyId, detailsAssignmentId!),
+  });
+
+  useEffect(() => {
+    if (detailsAssignmentId) {
+      setDetailsTab("goals");
+    }
+  }, [detailsAssignmentId]);
+
+  const hasFinalFormSnapshot = Boolean(
+    assignmentDetailQuery.data?.finalFormSnapshot,
+  );
 
   return (
     <>
@@ -160,13 +231,6 @@ export function EvaluationCycleAssignmentsTable({
           </thead>
           <tbody>
             {pageItems.map((assignment) => {
-              const isExternal = Boolean(assignment.evaluatorExternalContactId);
-              const isTopDown = (assignment.relationship ?? "TOP_DOWN") === "TOP_DOWN";
-              const showGoalsLink =
-                !isExternal &&
-                assignment.status === "ACTIVE" &&
-                cycle.status === "ACTIVE";
-
               return (
                 <tr
                   key={`${assignment.id}:${assignment.relationship}:${assignment.evaluatorEmployeeId ?? ""}`}
@@ -203,22 +267,12 @@ export function EvaluationCycleAssignmentsTable({
                   </td>
                   <td className={dataTableBodyCellClassName}>
                     <div className={tableActionsClassName}>
-                      {showGoalsLink ? (
-                        <TableActionLink
-                          to={`/evaluation/assignments/${encodeURIComponent(assignment.id)}?tab=INITIAL`}
-                          icon={Check}
-                          label="توافق سه‌طرفهٔ اهداف"
-                          tone="primary"
-                        />
-                      ) : null}
-                      {!isTopDown ? (
-                        <TableActionButton
-                          icon={Eye}
-                          label="جزئیات فرم نهایی"
-                          tone="neutral"
-                          onClick={() => setDetailsAssignmentId(assignment.id)}
-                        />
-                      ) : null}
+                      <TableActionButton
+                        icon={Eye}
+                        label="مشاهده اهداف و فرم"
+                        tone="neutral"
+                        onClick={() => setDetailsAssignmentId(assignment.id)}
+                      />
                     </div>
                   </td>
                 </tr>
@@ -236,44 +290,89 @@ export function EvaluationCycleAssignmentsTable({
 
       <Modal
         isOpen={detailsAssignmentId !== null}
-        title="جزئیات فرم نهایی"
+        title="جزئیات تخصیص"
         description={
           detailsAssignment?.evaluatee?.name
-            ? `تخصیص: ${detailsAssignment.evaluatee.name}`
+            ? `ارزیابی‌شونده: ${detailsAssignment.evaluatee.name}`
             : undefined
         }
         onClose={() => setDetailsAssignmentId(null)}
         footer={null}
       >
-        {detailsIsTopDown ? (
-          <p className="text-sm text-text-secondary">
-            برای روش «ارزیابی توسط مدیر» snapshot جداگانهٔ فرم نهایی در این
-            نما نیست.
-          </p>
-        ) : assignmentDetailQuery.isLoading ? (
+        {hasFinalFormSnapshot ? (
+          <div
+            className="mb-4 inline-flex flex-wrap gap-1 rounded-xl border border-border bg-background/60 p-1"
+            role="tablist"
+            aria-label="بخش‌های جزئیات تخصیص"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={detailsTab === "goals"}
+              onClick={() => setDetailsTab("goals")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                detailsTab === "goals"
+                  ? "bg-primary text-white"
+                  : "text-text-secondary hover:bg-surface hover:text-text-primary"
+              }`}
+            >
+              اهداف توافق‌شده
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={detailsTab === "form"}
+              onClick={() => setDetailsTab("form")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                detailsTab === "form"
+                  ? "bg-primary text-white"
+                  : "text-text-secondary hover:bg-surface hover:text-text-primary"
+              }`}
+            >
+              فرم نهایی
+            </button>
+          </div>
+        ) : null}
+
+        {detailsTab === "form" && hasFinalFormSnapshot ? (
+          assignmentDetailQuery.isLoading ? (
+            <div
+              className="flex items-center gap-2 py-3 text-xs text-text-secondary"
+              role="status"
+            >
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+              در حال دریافت فرم...
+            </div>
+          ) : assignmentDetailQuery.error ? (
+            <p className="text-sm text-danger" role="alert">
+              {getEvaluationErrorMessage(
+                assignmentDetailQuery.error,
+                "دریافت جزئیات تخصیص انجام نشد.",
+              )}
+            </p>
+          ) : assignmentDetailQuery.data?.finalFormSnapshot ? (
+            <ReadonlyAssignmentSnapshot
+              snapshot={assignmentDetailQuery.data.finalFormSnapshot}
+            />
+          ) : null
+        ) : assignmentGoalsQuery.isLoading ||
+          (hasFinalFormSnapshot && assignmentDetailQuery.isLoading) ? (
           <div
             className="flex items-center gap-2 py-3 text-xs text-text-secondary"
             role="status"
           >
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            در حال دریافت snapshot فرم...
+            در حال دریافت اهداف...
           </div>
-        ) : assignmentDetailQuery.error ? (
+        ) : assignmentGoalsQuery.error ? (
           <p className="text-sm text-danger" role="alert">
             {getEvaluationErrorMessage(
-              assignmentDetailQuery.error,
-              "دریافت جزئیات تخصیص انجام نشد.",
+              assignmentGoalsQuery.error,
+              "دریافت اهداف انجام نشد.",
             )}
           </p>
-        ) : assignmentDetailQuery.data?.finalFormSnapshot ? (
-          <ReadonlyAssignmentSnapshot
-            snapshot={assignmentDetailQuery.data.finalFormSnapshot}
-          />
         ) : (
-          <p className="text-sm leading-6 text-text-secondary">
-            هنوز snapshot فرم نهایی برای این تخصیص ساخته نشده است (معمولاً با
-            فعال‌سازی دوره از روی قالب منتشرشده).
-          </p>
+          <ReadonlyApprovedGoalsPanel goals={assignmentGoalsQuery.data ?? []} />
         )}
       </Modal>
     </>

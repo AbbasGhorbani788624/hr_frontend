@@ -26,6 +26,11 @@ import {
   personCollectionsQueryOptions,
   type PersonCollectionsScope,
 } from "./personCollectionsScope";
+import {
+  profileCollectionSectionClassName,
+  profileCollectionTitleClassName,
+  type ProfileCollectionSectionLayout,
+} from "./profileCollectionSectionLayout";
 
 type ExperienceValues = {
   id: string | null;
@@ -124,9 +129,13 @@ function toPayload(item: ExperienceValues): PersonExperience {
 
 export function PersonExperienceSection({
   scope = { kind: "self" },
+  layout = "standalone",
 }: {
   scope?: PersonCollectionsScope;
+  layout?: ProfileCollectionSectionLayout;
 }) {
+  const sectionClassName = profileCollectionSectionClassName(layout);
+  const titleClassName = profileCollectionTitleClassName(layout);
   const queryClient = useQueryClient();
   const [itemsDraft, setItemsDraft] = useState<ExperienceValues[] | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -206,15 +215,18 @@ export function PersonExperienceSection({
         personCollectionsPatchPath(scope),
         { experiences: items.map(toPayload) },
       );
-      queryClient.setQueryData(collectionsKey, (current) => {
-        if (!current) {
-          return data;
-        }
-        return {
-          ...data,
-          data: { ...current.data, ...data.data },
-        };
-      });
+      queryClient.setQueryData<PersonProfileCollectionsResponse>(
+        collectionsKey,
+        (current) => {
+          if (!current) {
+            return data;
+          }
+          return {
+            ...data,
+            data: { ...current.data, ...data.data },
+          };
+        },
+      );
       setItemsDraft(data.data.experiences.map(toValues));
       setEditingIndex(null);
       toast.success("سوابق کاری ذخیره شدند.");
@@ -228,7 +240,7 @@ export function PersonExperienceSection({
   if (profileQuery.isLoading) {
     return (
       <section
-        className="rounded-2xl border border-border bg-surface p-6 text-sm text-text-secondary"
+        className={`${sectionClassName} text-sm text-text-secondary`}
         role="status"
       >
         در حال دریافت سوابق کاری...
@@ -238,7 +250,7 @@ export function PersonExperienceSection({
 
   if (profileQuery.error && !profileQuery.data) {
     return (
-      <section className="rounded-2xl border border-danger/30 bg-surface p-5">
+      <section className={`${sectionClassName} border-danger/30`}>
         <p className="text-sm leading-6 text-danger" role="alert">
           {getApiErrorMessage(
             profileQuery.error,
@@ -250,10 +262,10 @@ export function PersonExperienceSection({
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+    <section className={sectionClassName}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-text-primary">سوابق کاری</h2>
+          <h2 className={titleClassName}>سوابق کاری</h2>
           <p className="mt-1 text-sm leading-6 text-text-secondary">
             هر بار ذخیره، کل فهرست سوابق کاری را جایگزین می‌کند.
           </p>

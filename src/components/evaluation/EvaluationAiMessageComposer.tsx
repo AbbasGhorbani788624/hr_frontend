@@ -76,7 +76,7 @@ export function EvaluationAiMessageComposer({
             {disabledReason}
           </p>
         ) : null}
-        <motionFormBuilderChip
+        <MotionFormBuilderChip
           label={formBuilderButtonLabel}
           busy={isSending}
           onClick={onToggleFormBuilder}
@@ -90,13 +90,13 @@ export function EvaluationAiMessageComposer({
       <div className="relative z-20 shrink-0 pb-2 pt-1">
         {formBuilderPanel}
         {showFormBuilderButton && onToggleFormBuilder && !formBuilderOpen ? (
-          <motionFormBuilderChip
+          <MotionFormBuilderChip
             label={formBuilderButtonLabel}
             busy={isSending}
             onClick={onToggleFormBuilder}
           />
         ) : null}
-        <div className="evaluation-immersive-composer-bar" dir="rtl">
+        <div className="evaluation-immersive-composer-bar evaluation-immersive-composer-bar--plain mx-auto w-full max-w-3xl">
           <textarea
             value={draft}
             maxLength={8000}
@@ -105,12 +105,13 @@ export function EvaluationAiMessageComposer({
             placeholder="پیام خود را بنویسید…"
             aria-label="متن پیام برای دستیار هوشمند"
             rows={1}
+            dir="rtl"
           />
           <Button
             type="button"
             disabled={!draft.trim() || isSending}
             onClick={submit}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary p-0 text-white shadow-md hover:bg-primary/90 disabled:opacity-50"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary p-0 text-white shadow-md hover:bg-primary/90 disabled:opacity-40"
             aria-label="ارسال پیام"
           >
             {isSending ? (
@@ -187,7 +188,7 @@ export function EvaluationAiMessageComposer({
   );
 }
 
-function motionFormBuilderChip({
+function MotionFormBuilderChip({
   label,
   busy,
   onClick,

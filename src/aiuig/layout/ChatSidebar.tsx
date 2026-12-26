@@ -2,12 +2,8 @@
 
 import type { ReactNode } from "react";
 import {
-  LibraryBig,
-  MessageSquareText,
   PanelRightClose,
   PanelRightOpen,
-  Pin,
-  Search,
   SquarePen,
 } from "lucide-react";
 import { Button } from "@/ui/button";

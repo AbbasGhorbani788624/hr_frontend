@@ -2,6 +2,10 @@ import { Link } from "react-router";
 import { EvaluationPhaseTimeline } from "../EvaluationPhaseTimeline";
 import type { EvaluationParticipationAssignment } from "../../../evaluation/api";
 import {
+  participationLensFromRole,
+  resolveParticipationAction,
+} from "../../../evaluation/participationActionPolicy";
+import {
   assignmentStatusBadgeClass,
   currentPhaseWindow,
   evaluationAssignmentStatusLabel,
@@ -14,9 +18,10 @@ import {
 } from "../../../evaluation/evaluationParticipationDisplay";
 import { evaluationRelationshipLabels } from "../../../evaluation/evaluationRelationshipLabels";
 import {
-  participationAssignmentCta,
-  participationAssignmentTab,
+  participationAssignmentWorkspaceHref,
+  participationWorkspaceLinkFromState,
 } from "./participationAssignmentWorkspace";
+import type { ParticipationCartableView } from "./participationViewPersistence";
 
 export function ParticipationAssignmentDetailPanel({
   assignment,
@@ -30,8 +35,16 @@ export function ParticipationAssignmentDetailPanel({
     assignment.status === "CLOSED"
       ? null
       : formatRemainingDuration(assignment.currentPhaseRemainingMs);
-  const tab = participationAssignmentTab(assignment);
-  const cta = participationAssignmentCta(assignment, tab);
+
+  const lens = participationLensFromRole(assignment.participationRole);
+  const actionState =
+    lens != null ? resolveParticipationAction(assignment, lens) : undefined;
+  const cartableView: ParticipationCartableView | undefined =
+    lens === "evaluatee" || lens === "evaluator" ? lens : undefined;
+  const { tab, cta } = participationWorkspaceLinkFromState(
+    assignment,
+    actionState,
+  );
 
   return (
     <article className="rounded-2xl border border-primary/20 bg-primary-light/10 p-5">
@@ -42,6 +55,11 @@ export function ParticipationAssignmentDetailPanel({
           </p>
           {subtitle ? (
             <p className="mt-1 text-xs font-medium text-text-primary">{subtitle}</p>
+          ) : null}
+          {actionState?.hintFa ? (
+            <p className="mt-1.5 text-xs font-medium text-primary">
+              {actionState.hintFa}
+            </p>
           ) : null}
           <p className="mt-1 text-xs text-text-secondary">
             {assignment.relationship
@@ -68,7 +86,11 @@ export function ParticipationAssignmentDetailPanel({
           ) : null}
         </div>
         <Link
-          to={`/evaluation/assignments/${encodeURIComponent(assignment.id)}?tab=${tab}`}
+          to={participationAssignmentWorkspaceHref(
+            assignment.id,
+            tab,
+            cartableView ? { cartableView } : undefined,
+          )}
           className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           {cta}
@@ -92,7 +114,10 @@ export function ParticipationAssignmentDetailPanel({
               ? formatPersianDateTime(assignment.closedAt)
               : (remaining ?? "—")
           }
-          highlight={Boolean(remaining && assignment.phaseOverdue)}
+          highlight={
+            Boolean(remaining && assignment.phaseOverdue) &&
+            assignment.status !== "PENDING"
+          }
         />
       </dl>
       <div className="mt-5">

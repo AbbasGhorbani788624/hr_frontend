@@ -3,7 +3,6 @@ import { Select } from "../ui/Select";
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
-import { Button } from "../ui/Button";
 import { TableActionButton } from "../ui/TableActionButton";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import {
