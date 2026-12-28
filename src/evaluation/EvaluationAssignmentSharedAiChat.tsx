@@ -770,52 +770,80 @@ export function EvaluationAssignmentSharedAiChat({
     }
 
     if (templateFinalFormChat?.showInlineForm && templateFinalFormChat.fill) {
-      inserts.push({
-        key: "template-final-evaluation",
-        before: "final_evaluation_analysis",
-        content: (
-          <EvaluationTemplateFinalFormTimelineBlock
-            formTitle={templateFinalFormChat.formTitle}
-            questions={templateFinalFormChat.questions}
-            responses={templateFinalFormChat.fill.responses}
-            canEdit={templateFinalFormChat.fill.canEdit}
-            onResponseChange={templateFinalFormChat.fill.onResponseChange}
-            onSubmit={templateFinalFormChat.fill.onSubmit}
-            isSubmitting={templateFinalFormChat.fill.isSubmitting}
-            submitted={templateFinalFormChat.submitted}
-            authorName={templateFinalFormChat.authorName}
-            submittedAt={templateFinalFormChat.submittedAt}
-          />
-        ),
-      });
+      const submitted = Boolean(templateFinalFormChat.submitted);
+      const recapAfterAnalysis = submitted && hasPersistedFinalAnalysisMessage;
+      const block = (
+        <EvaluationTemplateFinalFormTimelineBlock
+          formTitle={templateFinalFormChat.formTitle}
+          questions={templateFinalFormChat.questions}
+          responses={templateFinalFormChat.fill.responses}
+          canEdit={recapAfterAnalysis ? false : templateFinalFormChat.fill.canEdit}
+          onResponseChange={templateFinalFormChat.fill.onResponseChange}
+          onSubmit={templateFinalFormChat.fill.onSubmit}
+          isSubmitting={templateFinalFormChat.fill.isSubmitting}
+          submitted={submitted}
+          authorName={templateFinalFormChat.authorName}
+          submittedAt={templateFinalFormChat.submittedAt}
+          recapAfterAnalysis={recapAfterAnalysis}
+        />
+      );
+      if (recapAfterAnalysis) {
+        inserts.push({
+          key: "template-final-evaluation-recap",
+          after: "final_evaluation_analysis",
+          content: block,
+        });
+      } else {
+        inserts.push({
+          key: "template-final-evaluation",
+          before: "final_evaluation_analysis",
+          content: block,
+        });
+      }
     }
 
     if (finalEvaluationChat?.showInlineForm && finalEvaluationChat.fill) {
       const formSubmitted = Boolean(finalEvaluationChat.evaluateeSubmitted);
-      inserts.push({
-        key: "final-evaluation",
-        before: "final_evaluation_analysis",
-        content: (
-          <EvaluationFinalEvaluationTimelineBlock
-            goals={finalEvaluationChat.goals}
-            responses={finalEvaluationChat.fill.responses}
-            canEdit={finalEvaluationChat.fill.canEdit}
-            onRateGoal={finalEvaluationChat.fill.onRateGoal}
-            onSupplementaryNoteChange={
-              finalEvaluationChat.fill.onSupplementaryNoteChange
-            }
-            onSubmit={finalEvaluationChat.fill.onSubmit}
-            isSubmitting={finalEvaluationChat.fill.isSubmitting}
-            evaluateeSubmitted={formSubmitted}
-            authorName={finalEvaluationChat.authorName}
-            createdAt={finalEvaluationChat.submittedAt}
-          />
-        ),
-      });
+      const recapAfterAnalysis = formSubmitted && hasPersistedFinalAnalysisMessage;
+      const block = (
+        <EvaluationFinalEvaluationTimelineBlock
+          goals={finalEvaluationChat.goals}
+          responses={finalEvaluationChat.fill.responses}
+          canEdit={recapAfterAnalysis ? false : finalEvaluationChat.fill.canEdit}
+          onRateGoal={finalEvaluationChat.fill.onRateGoal}
+          onSupplementaryNoteChange={
+            finalEvaluationChat.fill.onSupplementaryNoteChange
+          }
+          onSubmit={finalEvaluationChat.fill.onSubmit}
+          isSubmitting={finalEvaluationChat.fill.isSubmitting}
+          evaluateeSubmitted={formSubmitted}
+          authorName={finalEvaluationChat.authorName}
+          createdAt={finalEvaluationChat.submittedAt}
+          recapAfterAnalysis={recapAfterAnalysis}
+        />
+      );
+      if (recapAfterAnalysis) {
+        inserts.push({
+          key: "final-evaluation-recap",
+          after: "final_evaluation_analysis",
+          content: block,
+        });
+      } else {
+        inserts.push({
+          key: "final-evaluation",
+          before: "final_evaluation_analysis",
+          content: block,
+        });
+      }
     }
 
     return inserts;
-  }, [finalEvaluationChat, selfAssessmentChat, templateFinalFormChat]);
+  }, [
+    finalEvaluationChat,
+    hasPersistedFinalAnalysisMessage,
+    selfAssessmentChat,
+    templateFinalFormChat,
+  ]);
 
   const inlineAfterMessages = selfAssessmentStatusBanner;
 

@@ -291,6 +291,15 @@ export type ParticipationGoalCounts = Partial<
 >;
 
 /** Cartable metadata from participation workbench (no sensitive result body). */
+export type DevelopmentPlanDisplayStatus =
+  | "NOT_REQUESTED"
+  | "GENERATING_NARRATIVE"
+  | "NARRATIVE_READY"
+  | "GENERATING_ACTIONS"
+  | "ACTIONS_DRAFT"
+  | "LOCKED"
+  | "FAILED";
+
 export type ParticipationCartableMeta = {
   goalCounts?: ParticipationGoalCounts;
   hasAiSuggestion?: boolean;
@@ -299,6 +308,9 @@ export type ParticipationCartableMeta = {
   resultPublishedAt?: string | null;
   /** Present only when a caller supplies result status; workbench currently omits it. */
   resultStatus?: "DRAFT" | "PUBLISHED" | null;
+  developmentPlanStatus?: DevelopmentPlanDisplayStatus | null;
+  developmentPlanHasOpenProgress?: boolean;
+  developmentPlanActionsRequested?: boolean;
 };
 
 export type EvaluationParticipationAssignment = EvaluationAssignment &
@@ -765,6 +777,38 @@ export async function getParticipationAdminGoalApprovals(companyId: string) {
   const { data } = await api.get<
     ApiEnvelope<ParticipationAdminGoalApprovalsPayload>
   >(`${companyPath(companyId)}/evaluation/participation-admin-goal-approvals`);
+  return data.data;
+}
+
+export type AdminGoalApprovalHistoryItem = {
+  assignmentId: string;
+  evaluateeName: string;
+  cycleName: string;
+  cycle: EvaluationCycle | null;
+  approvedAt: string;
+  goalCount: number;
+  goals: Pick<
+    EvaluationGoal,
+    "id" | "sortOrder" | "title" | "status" | "successCriteria"
+  >[];
+};
+
+export type AdminGoalApprovalHistoryPayload = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  items: AdminGoalApprovalHistoryItem[];
+};
+
+export async function getParticipationAdminGoalApprovalHistory(
+  companyId: string,
+  query: { search?: string; page?: number; pageSize?: number },
+) {
+  const { data } = await api.get<ApiEnvelope<AdminGoalApprovalHistoryPayload>>(
+    `${companyPath(companyId)}/evaluation/participation-admin-goal-approval-history`,
+    { params: query },
+  );
   return data.data;
 }
 

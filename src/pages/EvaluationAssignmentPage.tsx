@@ -81,6 +81,7 @@ import {
   isInitialPhaseEditable,
   isInitialPhaseReadOnlyArchive,
 } from "../evaluation/evaluationAssignmentInitialPhase";
+import { evaluationAnalysisFormContextFromForm } from "../evaluation/evaluationGoalAnalysisGenerative";
 import { shouldShowEvaluateeResultWaiting } from "../evaluation/participationActionPolicy";
 import {
   EVALUATEE_GOALS_APPROVE_ONLY_HINT,
@@ -669,6 +670,14 @@ export function EvaluationAssignmentPage() {
     prepareFinalFormMutation.isPending,
   ]);
 
+  const macroPhaseSteps = useMemo(
+    () =>
+      assignmentQuery.data
+        ? buildAssignmentMacroPhaseSteps(assignmentQuery.data)
+        : [],
+    [assignmentQuery.data],
+  );
+
   if (!hasEmployeeProfile(user) && !isCompanyAdminRole) {
     return (
       <main
@@ -863,6 +872,13 @@ export function EvaluationAssignmentPage() {
     assignment.relationship !== "EXTERNAL_CUSTOMER" &&
     searchParams.get("from") !== "participation";
   const fromParticipationCartable = searchParams.get("from") === "participation";
+  const adminParticipationInitialReview =
+    isCompanyAdmin &&
+    !isEvaluator &&
+    !isEvaluatee &&
+    workspaceTab === "INITIAL" &&
+    fromParticipationCartable &&
+    searchParams.get("cartableView") === "admin";
   const participationCartableReturnUrl = fromParticipationCartable
     ? participationCartableBackUrl(
         participationViewFromSearchParam(searchParams.get("cartableView")) ??
@@ -928,11 +944,6 @@ export function EvaluationAssignmentPage() {
     assignment.closeReasonDetail,
   );
 
-  const macroPhaseSteps = useMemo(
-    () => buildAssignmentMacroPhaseSteps(assignment),
-    [assignment],
-  );
-
   const workspacePhaseKey =
     workspaceTab === "END"
       ? "FINAL"
@@ -990,6 +1001,35 @@ export function EvaluationAssignmentPage() {
       )}
       {goalApproveButtonLabel("EVALUATEE")}
     </Button>
+  ) : null;
+
+  const hasInitialApproveBarAction = Boolean(
+    initialApproveAction ?? evaluateeApproveAction,
+  );
+  const relocateInitialApproveBar =
+    fromParticipationCartable &&
+    workspaceTab === "INITIAL" &&
+    hasInitialApproveBarAction;
+
+  const initialPhaseActionBar = hasInitialApproveBarAction ? (
+    <EvaluationAssignmentPhaseActionBar
+      context={
+        showInitialApproveAction
+          ? approveHint ||
+            "با تکمیل تأیید ارزیاب و مدیر شرکت، نوبت ارزیابی‌شونده برای تأیید نهایی می‌شود."
+          : showEvaluateeApproveAction
+            ? EVALUATEE_GOALS_APPROVE_ONLY_HINT
+            : null
+      }
+      deadlineLabel={
+        isAssignmentClosed ||
+        initialPhaseExpiredReadOnly ||
+        adminParticipationInitialReview
+          ? null
+          : phaseDeadlineLabel
+      }
+      action={initialApproveAction ?? evaluateeApproveAction}
+    />
   ) : null;
 
   const initialAiParticipants = initialAiConversationQuery.data?.participants;
@@ -1200,18 +1240,21 @@ export function EvaluationAssignmentPage() {
           ) : null}
 
           {goals.length > 0 ? (
-            <EvaluateeGoalsApprovalNoteBlock
-              note={agreement?.evaluateeGoalsApprovalNote}
-              editable={
-                canApproveAsEvaluatee &&
-                !(
-                  canEditGoals &&
-                  (canApproveAsEvaluator || canApproveAsAdmin)
-                )
-              }
-              value={evaluateeApprovalNote}
-              onChange={setEvaluateeApprovalNote}
-            />
+            <>
+              <EvaluateeGoalsApprovalNoteBlock
+                note={agreement?.evaluateeGoalsApprovalNote}
+                editable={
+                  canApproveAsEvaluatee &&
+                  !(
+                    canEditGoals &&
+                    (canApproveAsEvaluator || canApproveAsAdmin)
+                  )
+                }
+                value={evaluateeApprovalNote}
+                onChange={setEvaluateeApprovalNote}
+              />
+              {relocateInitialApproveBar ? initialPhaseActionBar : null}
+            </>
           ) : null}
 
           {approveHint && !canApprove && !isEvaluatee ? (
@@ -1296,23 +1339,10 @@ export function EvaluationAssignmentPage() {
         onSelect={setWorkspaceTab}
         enableAllPhases={isAssignmentClosed}
       />
-      <EvaluationAssignmentPhaseActionBar
-        context={
-          showInitialApproveAction
-            ? approveHint ||
-              "با تکمیل تأیید ارزیاب و مدیر شرکت، نوبت ارزیابی‌شونده برای تأیید نهایی می‌شود."
-            : showEvaluateeApproveAction
-              ? EVALUATEE_GOALS_APPROVE_ONLY_HINT
-              : null
-        }
-        deadlineLabel={
-          isAssignmentClosed || initialPhaseExpiredReadOnly
-            ? null
-            : phaseDeadlineLabel
-        }
-        action={initialApproveAction ?? evaluateeApproveAction}
-      />
-      <EvaluationAssignmentStatusBanner assignment={assignment} />
+      {relocateInitialApproveBar ? null : initialPhaseActionBar}
+      {adminParticipationInitialReview ? null : (
+        <EvaluationAssignmentStatusBanner assignment={assignment} />
+      )}
       {isAssignmentClosed ? (
         <EvaluationAssignmentReadOnlyNotice
           variant="assignment_closed"
@@ -1567,6 +1597,7 @@ export function EvaluationAssignmentPage() {
                     snapshot={endTabReportSnapshot}
                     published={endTabReportPublished}
                     resultLoading={resultQuery.isLoading}
+                    finalForm={finalFormQuery.data}
                     awaitingAi={
                       isEvaluatee
                         ? shouldShowEvaluateeResultWaiting({
@@ -1613,6 +1644,7 @@ export function EvaluationAssignmentPage() {
                     <EvaluateePublishedResultPanel
                       result={resultQuery.data}
                       resultLoading={resultQuery.isLoading}
+                      finalForm={finalFormQuery.data}
                       awaitingAi={shouldShowEvaluateeResultWaiting({
                         resultStatus: resultQuery.data?.status,
                         finalFormStatus: finalFormQuery.data?.status ?? null,
@@ -1626,6 +1658,7 @@ export function EvaluationAssignmentPage() {
                       result={resultQuery.data}
                       resultLoading={resultQuery.isLoading}
                       isFetching={resultQuery.isFetching}
+                      finalForm={finalFormQuery.data}
                     />
                   ) : null}
                   <FinalFormSection
@@ -2065,6 +2098,7 @@ function AssignmentEndPublishedReport({
   resultLoading,
   awaitingAi,
   audience,
+  finalForm,
 }: {
   title: string;
   snapshot: EvaluationPublishedSnapshot | null;
@@ -2072,6 +2106,7 @@ function AssignmentEndPublishedReport({
   resultLoading: boolean;
   awaitingAi: boolean;
   audience: "evaluatee" | "evaluator";
+  finalForm?: EvaluationFinalForm | null;
 }) {
   if (!awaitingAi && !snapshot && !resultLoading) {
     return null;
@@ -2124,7 +2159,10 @@ function AssignmentEndPublishedReport({
         normalized={normalized}
         published={published}
       />
-      <PublishedEvaluationResultDetail snapshot={snapshot} />
+      <PublishedEvaluationResultDetail
+        snapshot={snapshot}
+        formContext={evaluationAnalysisFormContextFromForm(finalForm)}
+      />
     </section>
   );
 }
@@ -2133,10 +2171,12 @@ function EvaluateePublishedResultPanel({
   result,
   resultLoading,
   awaitingAi,
+  finalForm,
 }: {
   result: EvaluationResult | null | undefined;
   resultLoading: boolean;
   awaitingAi: boolean;
+  finalForm?: EvaluationFinalForm | null;
 }) {
   const visiblePublished =
     result?.status === "PUBLISHED" ? result.publishedSnapshot : null;
@@ -2149,6 +2189,7 @@ function EvaluateePublishedResultPanel({
       resultLoading={resultLoading}
       awaitingAi={awaitingAi}
       audience="evaluatee"
+      finalForm={finalForm}
     />
   );
 }
@@ -2158,11 +2199,13 @@ function EvaluatorAiAnalysisPanel({
   result,
   resultLoading,
   isFetching,
+  finalForm,
 }: {
   relationship: string | null;
   result: EvaluationResult | null | undefined;
   resultLoading: boolean;
   isFetching: boolean;
+  finalForm?: EvaluationFinalForm | null;
 }) {
   const snapshot = resolveVisibleEvaluationSnapshot(result, relationship);
   const published = result?.status === "PUBLISHED";
@@ -2191,7 +2234,10 @@ function EvaluatorAiAnalysisPanel({
           normalized={normalized}
           published={published}
         />
-        <PublishedEvaluationResultDetail snapshot={snapshot} />
+        <PublishedEvaluationResultDetail
+          snapshot={snapshot}
+          formContext={evaluationAnalysisFormContextFromForm(finalForm)}
+        />
       </section>
     );
   }

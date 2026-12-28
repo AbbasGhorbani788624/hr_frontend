@@ -6,7 +6,14 @@ import {
   LoaderCircle,
   UserRound,
 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { fetchAllActiveEmployeeIdsInDepartment } from "./evaluationDepartmentMembers";
 import { Button } from "../components/ui/Button";
 import {
@@ -20,11 +27,17 @@ import { sortEmployeesByManagerHierarchy } from "./evaluationEmployeeOrder";
 import { toFarsiNumber } from "../utils/TofarsiNumber";
 import {
   ORG_SCOPE_SCROLL_CLASS,
+  ORG_SCOPE_COMPOSE_SCROLL_CLASS,
   buildDepartmentTree,
   collectDepartmentIds,
+  departmentMatchesSearch,
+  filterDepartmentTreeBySearch,
+  findDepartmentAncestorPath,
   findDepartmentSubtree,
   type DepartmentNode,
 } from "./orgDepartmentTree";
+import { EvaluationScopeUnitMembersDrawer } from "./EvaluationScopeUnitMembersDrawer";
+import type { ScopeSearchNavigateTarget } from "./EvaluationScopeUnifiedSearchBar";
 import type { TopDownDepartmentScope } from "./topDownDepartmentScope";
 import { PaginationControls } from "../components/ui/PaginationControls";
 
@@ -68,6 +81,20 @@ export type EvaluationOrgUnitScopeTreeProps = {
     departmentId: string,
     includeDescendants: boolean,
   ) => void;
+  /** ویزارد دوره — classic همان UI درخت قبلی با اسکرول بلندتر */
+  layout?: "default" | "compose";
+  composeVariant?: "classic" | "compact";
+  filterTreeBySearch?: boolean;
+  departmentSearch?: string;
+  searchNavigateTarget?: ScopeSearchNavigateTarget | null;
+  onSearchNavigateComplete?: () => void;
+  membersDrawerDepartmentId?: string | null;
+  onMembersDrawerDepartmentIdChange?: (departmentId: string | null) => void;
+  scrollContainerRef?: RefObject<HTMLDivElement | null>;
+  registerDepartmentActions?: (actions: {
+    removeDepartment: (departmentId: string) => Promise<void>;
+    removeEmployee: (employeeId: string) => void;
+  }) => void;
 };
 
 export function EvaluationOrgUnitScopeTree({
@@ -87,7 +114,19 @@ export function EvaluationOrgUnitScopeTree({
   excludeEmployeeIds = [],
   topDownDepartmentScopes = [],
   onTopDownDepartmentIncludeDescendantsChange,
+  layout = "default",
+  composeVariant = "classic",
+  filterTreeBySearch = false,
+  departmentSearch = "",
+  searchNavigateTarget = null,
+  onSearchNavigateComplete,
+  membersDrawerDepartmentId = null,
+  onMembersDrawerDepartmentIdChange,
+  scrollContainerRef,
+  registerDepartmentActions,
 }: EvaluationOrgUnitScopeTreeProps) {
+  const isComposeShell = layout === "compose";
+  const isCompactRows = isComposeShell && composeVariant === "compact";
   const excludedEmployeeIdSet = useMemo(
     () => new Set(excludeEmployeeIds),
     [excludeEmployeeIds],
@@ -192,15 +231,91 @@ export function EvaluationOrgUnitScopeTree({
     ],
   );
 
+  const removeEmployeeFromScope = useCallback(
+    (employeeId: string) => {
+      for (const deptId of departmentIds) {
+        const binding = deptMemberBindingsRef.current.get(deptId);
+        if (binding?.includes(employeeId)) {
+          toggleMemberInDepartment(deptId, employeeId);
+          return;
+        }
+      }
+      onEmployeeIdsChange(employeeIds.filter((id) => id !== employeeId));
+    },
+    [
+      departmentIds,
+      employeeIds,
+      onEmployeeIdsChange,
+      toggleMemberInDepartment,
+    ],
+  );
+
+  useEffect(() => {
+    registerDepartmentActions?.({
+      removeDepartment: (departmentId) =>
+        toggleDepartmentWithMembers(departmentId, false),
+      removeEmployee: removeEmployeeFromScope,
+    });
+  }, [
+    registerDepartmentActions,
+    removeEmployeeFromScope,
+    toggleDepartmentWithMembers,
+  ]);
+
   void bindingVersion;
+
+  const normalizedDepartmentSearch = departmentSearch.trim().toLowerCase();
+
   const visibleRoots = useMemo(() => {
-    const roots = buildDepartmentTree(departments);
-    if (!subtreeRootId) {
-      return roots;
+    let roots = buildDepartmentTree(departments);
+    if (subtreeRootId) {
+      const subtree = findDepartmentSubtree(roots, subtreeRootId);
+      roots = subtree ? [subtree] : [];
     }
-    const subtree = findDepartmentSubtree(roots, subtreeRootId);
-    return subtree ? [subtree] : [];
-  }, [departments, subtreeRootId]);
+    if (isComposeShell && filterTreeBySearch && normalizedDepartmentSearch) {
+      roots = filterDepartmentTreeBySearch(roots, normalizedDepartmentSearch);
+    }
+    return roots;
+  }, [
+    departments,
+    subtreeRootId,
+    isComposeShell,
+    filterTreeBySearch,
+    normalizedDepartmentSearch,
+  ]);
+
+  const forceExpandSubtreeIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (searchNavigateTarget?.departmentId) {
+      const path = findDepartmentAncestorPath(
+        departments,
+        searchNavigateTarget.departmentId,
+      );
+      path?.forEach((id) => ids.add(id));
+    }
+    if (
+      isCompactRows &&
+      filterTreeBySearch &&
+      normalizedDepartmentSearch
+    ) {
+      for (const department of departments) {
+        if (departmentMatchesSearch(department, normalizedDepartmentSearch)) {
+          const path = findDepartmentAncestorPath(departments, department.id);
+          path?.forEach((id) => ids.add(id));
+        }
+      }
+    }
+    return ids;
+  }, [
+    departments,
+    filterTreeBySearch,
+    isCompactRows,
+    normalizedDepartmentSearch,
+    searchNavigateTarget?.departmentId,
+  ]);
+
+  const drawerDepartment =
+    departments.find((item) => item.id === membersDrawerDepartmentId) ?? null;
 
   const allVisibleDepartmentIds = useMemo(
     () => collectDepartmentIds(visibleRoots),
@@ -261,6 +376,7 @@ export function EvaluationOrgUnitScopeTree({
 
   return (
     <div className="space-y-4">
+      {!isComposeShell ? (
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/15 bg-gradient-to-l from-primary-light/10 to-transparent p-3">
         <p className="flex items-start gap-2 text-xs leading-6 text-text-secondary">
           <GitBranch className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
@@ -303,8 +419,38 @@ export function EvaluationOrgUnitScopeTree({
           ) : null}
         </div>
       </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {showSelectAllDepartments && !hideDepartmentCheckboxes ? (
+            <>
+              <Button
+                type="button"
+                disabled={selectingAllDepartments}
+                onClick={() => {
+                  void selectAllDepartments();
+                }}
+                className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-semibold text-text-secondary disabled:opacity-50"
+              >
+                انتخاب همه
+              </Button>
+              <Button
+                type="button"
+                onClick={clearDepartments}
+                className="h-8 rounded-lg border border-border px-2.5 text-[11px] font-semibold text-text-secondary"
+              >
+                پاک کردن
+              </Button>
+            </>
+          ) : null}
+        </div>
+      )}
       <div
-        className={`rounded-2xl border border-border bg-background/40 p-3 ${ORG_SCOPE_SCROLL_CLASS}`}
+        ref={scrollContainerRef as RefObject<HTMLDivElement>}
+        className={`rounded-xl border border-border bg-background/40 p-2 ${
+          isComposeShell
+            ? ORG_SCOPE_COMPOSE_SCROLL_CLASS
+            : ORG_SCOPE_SCROLL_CLASS
+        }`}
         role="tree"
         aria-label="واحدهای سازمانی"
       >
@@ -330,9 +476,30 @@ export function EvaluationOrgUnitScopeTree({
             onTopDownDepartmentIncludeDescendantsChange={
               onTopDownDepartmentIncludeDescendantsChange
             }
+            layout={layout}
+            composeVariant={composeVariant}
+            forceExpandSubtreeIds={forceExpandSubtreeIds}
+            searchNavigateTarget={searchNavigateTarget}
+            onSearchNavigateComplete={onSearchNavigateComplete}
+            onOpenMembersDrawer={onMembersDrawerDepartmentIdChange}
           />
         ))}
       </div>
+      {isCompactRows ? (
+        <EvaluationScopeUnitMembersDrawer
+          open={Boolean(membersDrawerDepartmentId)}
+          onClose={() => onMembersDrawerDepartmentIdChange?.(null)}
+          companyId={companyId}
+          department={drawerDepartment}
+          departments={departments}
+          relationship={relationship}
+          employeeIds={employeeIds}
+          departmentIds={departmentIds}
+          personRoleLabel={personRoleLabel}
+          excludeEmployeeIds={excludeEmployeeIds}
+          onToggleMember={toggleMemberInDepartment}
+        />
+      ) : null}
     </div>
   );
 }
@@ -355,6 +522,12 @@ function DepartmentScopeTreeRow({
   excludeEmployeeIds,
   topDownDepartmentScopes,
   onTopDownDepartmentIncludeDescendantsChange,
+  layout = "default",
+  composeVariant = "classic",
+  forceExpandSubtreeIds,
+  searchNavigateTarget = null,
+  onSearchNavigateComplete,
+  onOpenMembersDrawer,
 }: {
   companyId: string;
   department: DepartmentNode;
@@ -376,11 +549,27 @@ function DepartmentScopeTreeRow({
     departmentId: string,
     includeDescendants: boolean,
   ) => void;
+  layout?: "default" | "compose";
+  composeVariant?: "classic" | "compact";
+  forceExpandSubtreeIds?: Set<string>;
+  searchNavigateTarget?: ScopeSearchNavigateTarget | null;
+  onSearchNavigateComplete?: () => void;
+  onOpenMembersDrawer?: (departmentId: string | null) => void;
 }) {
+  const isCompactRows = layout === "compose" && composeVariant === "compact";
+  const rowRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
+  const [subtreeExpanded, setSubtreeExpanded] = useState(false);
   const [memberPage, setMemberPage] = useState(1);
   const [togglingUnit, setTogglingUnit] = useState(false);
   const unitSelected = departmentIds.includes(department.id);
+  const isNavigateHere =
+    searchNavigateTarget?.departmentId === department.id;
+
+  const subtreeOpen =
+    subtreeExpanded ||
+    Boolean(forceExpandSubtreeIds?.has(department.id)) ||
+    !isCompactRows;
 
   const membersQuery = useQuery({
     queryKey: [
@@ -389,10 +578,32 @@ function DepartmentScopeTreeRow({
       "unit-members",
       department.id,
     ],
-    enabled: (expanded || unitSelected) && Boolean(companyId),
+    enabled:
+      !isCompactRows &&
+      (expanded || unitSelected || isNavigateHere) &&
+      Boolean(companyId),
     queryFn: () =>
       listAllEvaluationEmployees(companyId, "", department.id),
   });
+
+  useEffect(() => {
+    if (!isNavigateHere || !searchNavigateTarget) {
+      return;
+    }
+    if (searchNavigateTarget.employeeId) {
+      setExpanded(true);
+    }
+    const timer = window.setTimeout(() => {
+      rowRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (searchNavigateTarget.employeeId) {
+        document
+          .getElementById(`scope-emp-row-${searchNavigateTarget.employeeId}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      onSearchNavigateComplete?.();
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [isNavigateHere, onSearchNavigateComplete, searchNavigateTarget]);
 
   const pagination = membersQuery.data?.pagination;
   const excluded = useMemo(
@@ -427,17 +638,27 @@ function DepartmentScopeTreeRow({
     onToggleMember(department.id, employeeId);
   };
 
+  const hasChildren = department.children.length > 0;
+
   return (
     <div
+      ref={rowRef}
+      id={`scope-dept-row-${department.id}`}
       className={`relative ${depth > 0 ? "mr-4 border-r-2 border-primary/25 pr-3" : ""} ${
-        !isLastSibling && depth > 0 ? "pb-2" : "pb-1"
+        !isLastSibling && depth > 0 ? "pb-2" : isCompactRows ? "pb-0.5" : "pb-1"
       }`}
     >
       <div
         className={`relative flex items-center gap-2 rounded-xl border px-3 py-2.5 shadow-sm transition ${
+          isCompactRows ? "!gap-1.5 !rounded-lg !px-2 !py-1 !shadow-none" : ""
+        } ${
           unitSelected
             ? "border-primary/50 bg-primary-light/20 ring-1 ring-primary/20"
             : "border-border/80 bg-surface hover:border-primary/30"
+        } ${
+          isNavigateHere && !searchNavigateTarget?.employeeId
+            ? "ring-2 ring-primary/50"
+            : ""
         }`}
       >
         {depth > 0 ? (
@@ -470,31 +691,63 @@ function DepartmentScopeTreeRow({
           className={`size-4 shrink-0 ${unitSelected ? "text-primary" : "text-text-secondary"}`}
           aria-hidden
         />
+        {hasChildren && isCompactRows ? (
+          <button
+            type="button"
+            aria-expanded={subtreeOpen}
+            aria-label={subtreeOpen ? "جمع کردن زیرواحدها" : "نمایش زیرواحدها"}
+            onClick={() => setSubtreeExpanded((current) => !current)}
+            className="shrink-0 rounded p-0.5 text-text-secondary hover:bg-background"
+          >
+            <ChevronDown
+              className={`size-3.5 transition-transform ${subtreeOpen ? "rotate-180" : "-rotate-90"}`}
+              aria-hidden
+            />
+          </button>
+        ) : null}
         <button
           type="button"
           aria-expanded={expanded}
+          className="flex min-w-0 flex-1 items-center gap-2 text-right"
           onClick={() => {
+            if (isCompactRows) {
+              onOpenMembersDrawer?.(department.id);
+              return;
+            }
             setExpanded((current) => !current);
             setMemberPage(1);
           }}
-          className="flex min-w-0 flex-1 items-center gap-2 text-right"
         >
-          <ChevronDown
-            className={`size-4 shrink-0 text-text-secondary transition-transform ${expanded ? "rotate-180" : ""}`}
-            aria-hidden="true"
-          />
+          {!isCompactRows ? (
+            <ChevronDown
+              className={`size-4 shrink-0 text-text-secondary transition-transform ${expanded ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            />
+          ) : null}
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-bold text-text-primary">
               {department.name}
             </span>
-            <span className="mt-0.5 block text-[10px] text-text-secondary">
-              {departmentManagerLabel(department, departments)}
-            </span>
+            {!isCompactRows ? (
+              <span className="mt-0.5 block text-[10px] text-text-secondary">
+                {departmentManagerLabel(department, departments)}
+              </span>
+            ) : null}
           </span>
         </button>
+        {isCompactRows ? (
+          <button
+            type="button"
+            className="shrink-0 text-[10px] font-semibold text-primary hover:underline"
+            onClick={() => onOpenMembersDrawer?.(department.id)}
+          >
+            اعضا
+          </button>
+        ) : null}
       </div>
 
       {relationship === "TOP_DOWN" &&
+      !isCompactRows &&
       unitSelected &&
       department.children.length > 0 &&
       onTopDownDepartmentIncludeDescendantsChange ? (
@@ -518,7 +771,9 @@ function DepartmentScopeTreeRow({
         </label>
       ) : null}
 
-      {(expanded || unitSelected) && selectMembersWithDepartment ? (
+      {!isCompactRows &&
+      (expanded || unitSelected || isNavigateHere) &&
+      selectMembersWithDepartment ? (
         <div className="mr-1 mt-2 space-y-1 rounded-lg border border-dashed border-primary/20 bg-background/60 p-2">
           {membersQuery.isLoading ? (
             <p className="flex items-center gap-2 py-2 text-[11px] text-text-secondary">
@@ -533,7 +788,12 @@ function DepartmentScopeTreeRow({
             members.map((employee) => (
               <label
                 key={employee.id}
-                className="flex cursor-pointer items-start gap-2 rounded-lg bg-background/80 px-2 py-1.5"
+                id={`scope-emp-row-${employee.id}`}
+                className={`flex cursor-pointer items-start gap-2 rounded-lg bg-background/80 px-2 py-1.5 ${
+                  searchNavigateTarget?.employeeId === employee.id
+                    ? "ring-2 ring-primary/45"
+                    : ""
+                }`}
               >
                 <input
                   type={singleEmployee ? "radio" : "checkbox"}
@@ -568,8 +828,8 @@ function DepartmentScopeTreeRow({
         </div>
       ) : null}
 
-      {department.children.length > 0 ? (
-        <div className="mt-2 space-y-1">
+      {hasChildren && (isCompactRows ? subtreeOpen : true) ? (
+        <div className={isCompactRows ? "mt-0.5 space-y-0.5" : "mt-2 space-y-1"}>
           {department.children.map((child, childIndex) => (
             <DepartmentScopeTreeRow
               key={child.id}
@@ -592,6 +852,12 @@ function DepartmentScopeTreeRow({
               onTopDownDepartmentIncludeDescendantsChange={
                 onTopDownDepartmentIncludeDescendantsChange
               }
+              layout={layout}
+              composeVariant={composeVariant}
+              forceExpandSubtreeIds={forceExpandSubtreeIds}
+              searchNavigateTarget={searchNavigateTarget}
+              onSearchNavigateComplete={onSearchNavigateComplete}
+              onOpenMembersDrawer={onOpenMembersDrawer}
             />
           ))}
         </div>

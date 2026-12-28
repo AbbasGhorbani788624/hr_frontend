@@ -1486,8 +1486,8 @@ export function EvaluationCycleComposer({
             <div>
               <h3 className="text-sm font-bold text-text-primary">دامنه در سازمان</h3>
               {relationship === "TOP_DOWN" ? (
-                <fieldset className="mt-2 mb-4 space-y-2 rounded-xl border border-border bg-background/50 p-3">
-                  <legend className="px-1 text-xs font-bold text-text-primary">
+                <fieldset className="mt-2 mb-3 space-y-2 rounded-lg border border-border bg-background/40 p-2.5">
+                  <legend className="px-1 text-[11px] font-bold text-text-primary">
                     نحوه تعیین ارزیاب (ارزیابی توسط مدیر)
                   </legend>
                   <label className="flex cursor-pointer items-start gap-2 text-xs">
@@ -1552,11 +1552,6 @@ export function EvaluationCycleComposer({
                       </span>
                     </span>
                   </label>
-                  <p className="text-[11px] leading-5 text-text-secondary">
-                    در هر لحظه فقط یکی از این دو روش برای «ارزیابی توسط مدیر»
-                    فعال است؛ نمی‌توانید هم‌زمان هم ساختار سازمانی و هم ارزیاب
-                    ثابت را برای همان پیش‌نمایش/ثبت تخصیص TOP_DOWN ترکیب کنید.
-                  </p>
                 </fieldset>
               ) : null}
               {topDownUsesDelegated ? (
@@ -1584,9 +1579,9 @@ export function EvaluationCycleComposer({
                 />
               ) : (
                 <>
-              <p className="mt-1 mb-2 text-xs text-text-secondary">
-                واحدها را در درخت زیر تیک بزنید؛ اعضای همان واحد خودکار انتخاب
-                می‌شوند.
+              <p className="mt-1 mb-2 text-[11px] leading-5 text-text-secondary">
+                درخت سازمان را مثل قبل باز کنید و انتخاب کنید؛ با جستجوی بالا به
+                واحد یا فرد در همان درخت اسکرول می‌شود.
               </p>
               <EvaluationParticipantScopePanel
                 companyId={companyId}
@@ -1638,6 +1633,19 @@ export function EvaluationCycleComposer({
                     ? companyAdmins.map((admin) => admin.id)
                     : []
                 }
+                effectivePeopleCount={
+                  scopeReady ? scopeEmployees.length : null
+                }
+                effectivePeopleLoading={
+                  scopeReady && scopeEmployeesQuery.isLoading
+                }
+                validAssignmentCount={
+                  scopeReady && rows.length > 0 ? validRowCount : null
+                }
+                assignmentPreviewLoading={
+                  scopeReady && previewMutation.isPending
+                }
+                employeeLabel={employeeLabel}
               />
                 </>
               )}

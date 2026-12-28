@@ -69,6 +69,16 @@ export function participationDisplayCtaForRow(
         return "تکمیل فرم";
       case "REVIEW_SELF_ASSESSMENT":
         return "بررسی خودارزیابی";
+      case "REQUEST_DEVELOPMENT_PLAN":
+        return "درخواست برنامه پیشنهادی";
+      case "REQUEST_DEVELOPMENT_ACTIONS":
+        return "درخواست تولید اقدامات";
+      case "CONTINUE_DEVELOPMENT_PLAN":
+        return "ادامه برنامه توسعه";
+      case "UPDATE_DEVELOPMENT_PROGRESS":
+        return "به‌روزرسانی پیشرفت";
+      case "VIEW_DEVELOPMENT_PLAN":
+        return "مشاهده پیشرفت برنامه";
       default:
         break;
     }

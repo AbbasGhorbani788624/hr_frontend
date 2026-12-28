@@ -6,7 +6,7 @@ import type { StructureStepId } from "./structureStepSearchParams";
 
 export type { StructureStepId } from "./structureStepSearchParams";
 
-const steps: { id: StructureStepId; label: string; hint: string }[] = [
+const liveSteps: { id: StructureStepId; label: string; hint: string }[] = [
   {
     id: "units",
     label: "واحدهای سازمانی",
@@ -35,7 +35,7 @@ const steps: { id: StructureStepId; label: string; hint: string }[] = [
   {
     id: "versions",
     label: "تاریخچه نسخه‌ها",
-    hint: "مشاهده، مقایسه و مبنای نسخه جدید",
+    hint: "پیش‌نویس، مقایسه، انتشار",
   },
 ];
 
@@ -50,11 +50,11 @@ export function StructureFlowStepper({
   completion?: StructureStepCompletion;
   completionLoading?: boolean;
 }) {
+  const steps = liveSteps;
   const activeIndex = steps.findIndex((s) => s.id === active);
 
   return (
     <div className="space-y-3">
-      
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {steps.map((step, index) => {
           const isActive = step.id === active;

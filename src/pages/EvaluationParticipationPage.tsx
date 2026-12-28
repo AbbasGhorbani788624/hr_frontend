@@ -12,6 +12,17 @@ import {
   type ParticipationKpiTarget,
 } from "../components/evaluation/participation/ParticipationLensKpiStrip";
 import { ParticipationPageTabNav } from "../components/evaluation/participation/ParticipationPageTabNav";
+import { ParticipationEvaluateeAnalysisEntryCards } from "../components/evaluation/participation/ParticipationEvaluateeAnalysisEntryCards";
+import { DevelopmentPlanListTable } from "../components/evaluation/development-plan/DevelopmentPlanListTable";
+import { listDevelopmentPlanSummaries } from "../evaluation/developmentPlanApi";
+import { useQuery } from "@tanstack/react-query";
+import { ParticipationEvaluateeFinalAnalysisPanel } from "../components/evaluation/participation/ParticipationEvaluateeFinalAnalysisPanel";
+import { ParticipationEvaluateeSelfAssessmentsPanel } from "../components/evaluation/participation/ParticipationEvaluateeSelfAssessmentsPanel";
+import {
+  countAnalyzedSelfAssessments,
+  filterEvaluateeFinalAnalysisHub,
+  filterEvaluateeSelfAssessmentHub,
+} from "../components/evaluation/participation/participateEvaluateeAnalysisHub";
 import { ParticipationRoleCartablePanel } from "../components/evaluation/participation/ParticipationRoleCartablePanel";
 import { ParticipationRoleViewSwitch } from "../components/evaluation/participation/ParticipationRoleViewSwitch";
 import {
@@ -19,6 +30,7 @@ import {
   participationPageBucketFromSearchParam,
   participationPageTabFromSearchParam,
   participationViewFromSearchParam,
+  participationWorkbenchLensFromSearchParam,
   persistParticipationView,
   readPersistedParticipationView,
   type ParticipationCartableView,
@@ -130,13 +142,29 @@ export function EvaluationParticipationPage() {
     [syncPageParams],
   );
 
+  const roleForView =
+    view === "evaluatee" || view === "evaluator" ? view : "evaluatee";
+
   useEffect(() => {
-    const fromUrl = participationViewFromSearchParam(searchParams.get("view"));
+    const viewParam = searchParams.get("view");
+    const fromUrl = participationViewFromSearchParam(viewParam);
     if (fromUrl && (fromUrl !== "admin" || isCompanyAdmin)) {
       setViewState(fromUrl);
       persistParticipationView(fromUrl);
+    } else if (!viewParam) {
+      setViewState((current) =>
+        current === "admin" ? current : "evaluatee",
+      );
     }
-    setPageTab(participationPageTabFromSearchParam(searchParams.get("tab")));
+    const effectiveLens = participationWorkbenchLensFromSearchParam(viewParam);
+    let tab = participationPageTabFromSearchParam(searchParams.get("tab"));
+    if (
+      effectiveLens !== "evaluatee" &&
+      (tab === "self-assessments" || tab === "final-analysis")
+    ) {
+      tab = "work";
+    }
+    setPageTab(tab);
     setBucketFilter(
       participationPageBucketFromSearchParam(searchParams.get("bucket")),
     );
@@ -146,8 +174,12 @@ export function EvaluationParticipationPage() {
   const workbench = workbenchQuery.data;
   const assignments = workbench?.assignments ?? [];
 
-  const roleForView =
-    view === "evaluatee" || view === "evaluator" ? view : "evaluatee";
+  const developmentPlansQuery = useQuery({
+    queryKey: ["evaluation", companyId, "development-plan-summaries"],
+    queryFn: () => listDevelopmentPlanSummaries(companyId),
+    enabled: Boolean(companyId),
+  });
+  const developmentPlanCount = developmentPlansQuery.data?.length ?? 0;
 
   const lensSummary = useMemo(
     () => summarizeParticipationForLens(assignments, roleForView),
@@ -187,6 +219,27 @@ export function EvaluationParticipationPage() {
   }, [adminOnlyMode, view, setView]);
 
   const activeCompanyCycle = workbench?.cycleContext.activeCycle ?? null;
+
+  const evaluateeSelfHubList = useMemo(
+    () => filterEvaluateeSelfAssessmentHub(assignments),
+    [assignments],
+  );
+  const evaluateeFinalHubList = useMemo(
+    () => filterEvaluateeFinalAnalysisHub(assignments),
+    [assignments],
+  );
+  const evaluateeAnalyzedCount = useMemo(
+    () => countAnalyzedSelfAssessments(evaluateeSelfHubList),
+    [evaluateeSelfHubList],
+  );
+  const evaluateePublishedFinalCount = useMemo(
+    () =>
+      evaluateeFinalHubList.filter((item) => Boolean(item.resultPublishedAt))
+        .length,
+    [evaluateeFinalHubList],
+  );
+  const showEvaluateeAnalysisTabs = roleForView === "evaluatee";
+
   const showGlobalParticipationEmpty =
     Boolean(workbench) &&
     assignments.length === 0 &&
@@ -347,6 +400,11 @@ export function EvaluationParticipationPage() {
               workCount={lensSummary.active}
               archivesCount={lensSummary.archives}
               cyclesCount={cycleGroups.length}
+              showEvaluateeAnalysisTabs={showEvaluateeAnalysisTabs}
+              selfAssessmentCount={evaluateeSelfHubList.length}
+              finalAnalysisCount={evaluateeFinalHubList.length}
+              showDevelopmentPlansTab={Boolean(companyId)}
+              developmentPlanCount={developmentPlanCount}
             />
 
             <div ref={contentRef} className="pt-1">
@@ -356,6 +414,14 @@ export function EvaluationParticipationPage() {
                   id="participation-page-panel-work"
                   aria-labelledby="participation-page-tab-work"
                 >
+                  {companyId ? (
+                    <div className="mb-4">
+                      <ParticipationEvaluateeAnalysisEntryCards
+                        companyId={companyId}
+                        onOpenTab={handlePageTabChange}
+                      />
+                    </div>
+                  ) : null}
                   <ParticipationRoleCartablePanel
                     assignments={assignments}
                     lens={roleForView}
@@ -367,6 +433,46 @@ export function EvaluationParticipationPage() {
                     onBucketFilterChange={setBucketAndUrl}
                     archivesCount={lensSummary.archives}
                     onGoToArchives={() => handlePageTabChange("archives")}
+                  />
+                </section>
+              ) : null}
+
+              {showEvaluateeAnalysisTabs &&
+              pageTab === "self-assessments" &&
+              companyId ? (
+                <section
+                  role="tabpanel"
+                  id="participation-page-panel-self-assessments"
+                  aria-labelledby="participation-page-tab-self-assessments"
+                >
+                  <ParticipationEvaluateeSelfAssessmentsPanel
+                    assignments={assignments}
+                    companyId={companyId}
+                  />
+                </section>
+              ) : null}
+
+              {pageTab === "development-plans" && companyId ? (
+                <section
+                  role="tabpanel"
+                  id="participation-page-panel-development-plans"
+                  aria-labelledby="participation-page-tab-development-plans"
+                >
+                  <DevelopmentPlanListTable companyId={companyId} />
+                </section>
+              ) : null}
+
+              {showEvaluateeAnalysisTabs &&
+              pageTab === "final-analysis" &&
+              companyId ? (
+                <section
+                  role="tabpanel"
+                  id="participation-page-panel-final-analysis"
+                  aria-labelledby="participation-page-tab-final-analysis"
+                >
+                  <ParticipationEvaluateeFinalAnalysisPanel
+                    assignments={assignments}
+                    companyId={companyId}
                   />
                 </section>
               ) : null}

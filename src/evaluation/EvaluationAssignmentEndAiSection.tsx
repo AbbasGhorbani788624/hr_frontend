@@ -110,19 +110,24 @@ export function EvaluationAssignmentEndAiSection({
     }
   }, [formSubmitted, hasPersistedFinalFormQuestions]);
 
+  const canViewSubmittedFinalFormInChat =
+    formSubmitted && (isEvaluator || isEvaluatee);
+
   const showInlineGoalFinalForm =
     goalDerived &&
     hasPersistedFinalFormQuestions &&
-    (finalUiStarted || formSubmitted) &&
-    !resultPublished &&
-    (isEvaluator || formSubmitted);
+    (((finalUiStarted || formSubmitted) &&
+      !resultPublished &&
+      (isEvaluator || formSubmitted)) ||
+      canViewSubmittedFinalFormInChat);
 
   const showInlineTemplateFinalForm =
     !goalDerived &&
     hasPersistedFinalFormQuestions &&
-    (finalUiStarted || formSubmitted) &&
-    !resultPublished &&
-    (isEvaluator || formSubmitted);
+    (((finalUiStarted || formSubmitted) &&
+      !resultPublished &&
+      (isEvaluator || formSubmitted)) ||
+      canViewSubmittedFinalFormInChat);
 
   const evaluateeSelfAssessmentSubmitted =
     assessment?.displayStatus === "SUBMITTED" ||

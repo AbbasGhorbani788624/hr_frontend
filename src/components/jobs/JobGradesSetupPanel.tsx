@@ -12,6 +12,13 @@ import {
 import { toast } from "sonner";
 import { useCompany } from "../../company/CompanyContext";
 import { api, getApiErrorMessage } from "../../lib/api";
+import {
+  createDraftJobFamily,
+  createDraftJobLevel,
+  deleteDraftJobFamily,
+  deleteDraftJobLevel,
+  fetchDraftContent,
+} from "../../lib/orgStructureVersionDraftApi";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { PersianNumberInput } from "../ui/PersianNumberInput";
@@ -109,9 +116,21 @@ function CatalogList({
   );
 }
 
-export function JobGradesSetupPanel() {
+export function JobGradesSetupPanel({
+  draftVersionId,
+  onDraftMutated,
+}: {
+  draftVersionId?: string;
+  onDraftMutated?: () => Promise<void>;
+} = {}) {
   const { companyId } = useCompany();
   const queryClient = useQueryClient();
+
+  const draftContentQuery = useQuery({
+    queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+    enabled: Boolean(companyId && draftVersionId),
+    queryFn: () => fetchDraftContent(companyId, draftVersionId!),
+  });
   const [familyName, setFamilyName] = useState("");
   const [levelName, setLevelName] = useState("");
   const [levelRank, setLevelRank] = useState("1");
@@ -131,22 +150,39 @@ export function JobGradesSetupPanel() {
   const [deletingLevelId, setDeletingLevelId] = useState<string | null>(null);
 
   const levelsQuery = useQuery({
-    queryKey: ["company", companyId, "job-levels"],
-    enabled: Boolean(companyId),
-    queryFn: async () =>
-      (await api.get<{ success: true; data: JobLevel[] }>("/company/job-levels"))
-        .data.data,
+    queryKey: ["company", companyId, "job-levels", draftVersionId ?? "live"],
+    enabled: Boolean(companyId) && (!draftVersionId || Boolean(draftContentQuery.data)),
+    queryFn: async () => {
+      if (draftVersionId && draftContentQuery.data) {
+        return draftContentQuery.data.jobLevels.map((row) => ({
+          id: row.entityId,
+          name: row.name,
+          rank: row.rank,
+          code: row.code ?? null,
+        }));
+      }
+      return (await api.get<{ success: true; data: JobLevel[] }>("/company/job-levels"))
+        .data.data;
+    },
   });
 
   const familiesQuery = useQuery({
-    queryKey: ["company", companyId, "job-families"],
-    enabled: Boolean(companyId),
-    queryFn: async () =>
-      (
+    queryKey: ["company", companyId, "job-families", draftVersionId ?? "live"],
+    enabled: Boolean(companyId) && (!draftVersionId || Boolean(draftContentQuery.data)),
+    queryFn: async () => {
+      if (draftVersionId && draftContentQuery.data) {
+        return draftContentQuery.data.jobFamilies.map((row) => ({
+          id: row.entityId,
+          name: row.name,
+          code: row.code ?? null,
+        }));
+      }
+      return (
         await api.get<{ success: true; data: JobFamily[] }>(
           "/company/job-families",
         )
-      ).data.data,
+      ).data.data;
+    },
   });
 
   const families = familiesQuery.data ?? [];
@@ -183,18 +219,39 @@ export function JobGradesSetupPanel() {
         )
       : "";
 
-  const invalidateFamilies = () =>
-    queryClient.invalidateQueries({
+  const invalidateDraftCatalog = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+    });
+    await onDraftMutated?.();
+  };
+
+  const invalidateFamilies = () => {
+    if (draftVersionId) {
+      return invalidateDraftCatalog();
+    }
+    return queryClient.invalidateQueries({
       queryKey: ["company", companyId, "job-families"],
     });
+  };
 
-  const invalidateLevels = () =>
-    queryClient.invalidateQueries({
+  const invalidateLevels = () => {
+    if (draftVersionId) {
+      return invalidateDraftCatalog();
+    }
+    return queryClient.invalidateQueries({
       queryKey: ["company", companyId, "job-levels"],
     });
+  };
 
   const createFamily = useMutation({
     mutationFn: async () => {
+      if (draftVersionId) {
+        await createDraftJobFamily(companyId, draftVersionId, {
+          name: familyName.trim(),
+        });
+        return;
+      }
       await api.post("/company/job-families", { name: familyName.trim() });
     },
     onSuccess: async () => {
@@ -209,6 +266,13 @@ export function JobGradesSetupPanel() {
 
   const createLevel = useMutation({
     mutationFn: async () => {
+      if (draftVersionId) {
+        await createDraftJobLevel(companyId, draftVersionId, {
+          name: levelName.trim(),
+          rank: Number(levelRank),
+        });
+        return;
+      }
       await api.post("/company/job-levels", {
         name: levelName.trim(),
         rank: Number(levelRank),
@@ -226,6 +290,11 @@ export function JobGradesSetupPanel() {
   const updateFamily = useMutation({
     mutationFn: async () => {
       if (!editingFamily) return;
+      if (draftVersionId) {
+        throw new Error(
+          "ویرایش نام دسته در پیش‌نویس پشتیبانی نمی‌شود؛ دسته را حذف و دوباره اضافه کنید.",
+        );
+      }
       await api.patch(
         `/company/job-families/${encodeURIComponent(editingFamily.id)}`,
         { name: editFamilyName.trim() },
@@ -244,6 +313,11 @@ export function JobGradesSetupPanel() {
   const updateLevel = useMutation({
     mutationFn: async () => {
       if (!editingLevel) return;
+      if (draftVersionId) {
+        throw new Error(
+          "ویرایش سطح در پیش‌نویس پشتیبانی نمی‌شود؛ سطح را حذف و دوباره اضافه کنید.",
+        );
+      }
       await api.patch(
         `/company/job-levels/${encodeURIComponent(editingLevel.id)}`,
         {
@@ -263,6 +337,10 @@ export function JobGradesSetupPanel() {
 
   const removeFamily = useMutation({
     mutationFn: async (id: string) => {
+      if (draftVersionId) {
+        await deleteDraftJobFamily(companyId, draftVersionId, id);
+        return;
+      }
       await api.delete(`/company/job-families/${encodeURIComponent(id)}`);
     },
     onMutate: (id) => setDeletingFamilyId(id),
@@ -280,6 +358,10 @@ export function JobGradesSetupPanel() {
 
   const removeLevel = useMutation({
     mutationFn: async (id: string) => {
+      if (draftVersionId) {
+        await deleteDraftJobLevel(companyId, draftVersionId, id);
+        return;
+      }
       await api.delete(`/company/job-levels/${encodeURIComponent(id)}`);
     },
     onMutate: (id) => setDeletingLevelId(id),

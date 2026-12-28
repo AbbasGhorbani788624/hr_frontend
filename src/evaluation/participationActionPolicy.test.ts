@@ -33,7 +33,7 @@ function assignment(
 const VIEW_RESULT_CTA = "مشاهدهٔ نتیجه";
 
 describe("resolveParticipationAction CTA and waitingOn", () => {
-  it("evaluatee COMPLETED with published result gets VIEW_RESULT", () => {
+  it("evaluatee COMPLETED with published result and no dev plan gets REQUEST_DEVELOPMENT_PLAN", () => {
     const state = resolveParticipationAction(
       assignment({
         id: "e-pub",
@@ -42,6 +42,43 @@ describe("resolveParticipationAction CTA and waitingOn", () => {
         currentPhase: "FINAL",
         resultPublishedAt: "2026-06-01T12:00:00.000Z",
         resultStatus: "PUBLISHED",
+        developmentPlanStatus: null,
+      }),
+      "evaluatee",
+    );
+    expect(state.nextAction).toBe("REQUEST_DEVELOPMENT_PLAN");
+    expect(state.ctaLabel).toBe("درخواست برنامه پیشنهادی");
+  });
+
+  it("evaluatee COMPLETED with narrative ready and no actions request gets REQUEST_DEVELOPMENT_ACTIONS", () => {
+    const state = resolveParticipationAction(
+      assignment({
+        id: "e-narrative",
+        participationRole: "EVALUATEE",
+        status: "COMPLETED",
+        currentPhase: "FINAL",
+        resultPublishedAt: "2026-06-01T12:00:00.000Z",
+        resultStatus: "PUBLISHED",
+        developmentPlanStatus: "NARRATIVE_READY",
+        developmentPlanActionsRequested: false,
+      }),
+      "evaluatee",
+    );
+    expect(state.nextAction).toBe("REQUEST_DEVELOPMENT_ACTIONS");
+    expect(state.ctaLabel).toBe("درخواست تولید اقدامات");
+  });
+
+  it("evaluatee COMPLETED with locked dev plan and no open progress gets VIEW_RESULT", () => {
+    const state = resolveParticipationAction(
+      assignment({
+        id: "e-pub-done",
+        participationRole: "EVALUATEE",
+        status: "COMPLETED",
+        currentPhase: "FINAL",
+        resultPublishedAt: "2026-06-01T12:00:00.000Z",
+        resultStatus: "PUBLISHED",
+        developmentPlanStatus: "LOCKED",
+        developmentPlanHasOpenProgress: false,
       }),
       "evaluatee",
     );

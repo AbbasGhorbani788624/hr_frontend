@@ -1,6 +1,8 @@
 export const BREADCRUMB_SEGMENT_LABELS: Record<string, string> = {
   home: "خانه",
   structure: "ساختار سازمانی",
+  "org-structure": "نسخه‌های ساختار",
+  versions: "نسخه‌ها",
   expectations: "انتظارات",
   competencies: "بانک شایستگی",
   people: "کارکنان",
@@ -10,6 +12,7 @@ export const BREADCRUMB_SEGMENT_LABELS: Record<string, string> = {
   templates: "قالب‌های ارزیابی",
   participation: "کارتابل ارزیابی",
   assignments: "تخصیص",
+  "development-plan": "برنامه توسعه فردی",
   settings: "تنظیمات",
   "custom-roles": "نقش‌ها و مجوزها",
   profile: "پروفایل",

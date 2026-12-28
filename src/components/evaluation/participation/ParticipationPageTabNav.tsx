@@ -7,22 +7,56 @@ export function ParticipationPageTabNav({
   workCount,
   archivesCount,
   cyclesCount,
+  showEvaluateeAnalysisTabs = false,
+  selfAssessmentCount = 0,
+  finalAnalysisCount = 0,
+  developmentPlanCount = 0,
+  showDevelopmentPlansTab = false,
 }: {
   activeTab: ParticipationPageTab;
   onTabChange: (tab: ParticipationPageTab) => void;
   workCount: number;
   archivesCount: number;
   cyclesCount: number;
+  showEvaluateeAnalysisTabs?: boolean;
+  selfAssessmentCount?: number;
+  finalAnalysisCount?: number;
+  developmentPlanCount?: number;
+  showDevelopmentPlansTab?: boolean;
 }) {
   const tabs: {
     id: ParticipationPageTab;
     label: string;
     count: number;
-  }[] = [
-    { id: "work", label: "کارهای من", count: workCount },
+  }[] = [{ id: "work", label: "کارهای من", count: workCount }];
+
+  if (showEvaluateeAnalysisTabs) {
+    tabs.push(
+      {
+        id: "self-assessments",
+        label: "خودارزیابی‌ها",
+        count: selfAssessmentCount,
+      },
+      {
+        id: "final-analysis",
+        label: "تحلیل نهایی",
+        count: finalAnalysisCount,
+      },
+    );
+  }
+
+  if (showDevelopmentPlansTab) {
+    tabs.push({
+      id: "development-plans",
+      label: "برنامه توسعه",
+      count: developmentPlanCount,
+    });
+  }
+
+  tabs.push(
     { id: "archives", label: "سوابق", count: archivesCount },
     { id: "cycles", label: "دوره‌ها", count: cyclesCount },
-  ];
+  );
 
   return (
     <div

@@ -1,6 +1,11 @@
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { EvaluationPublishedSnapshot } from "../../../evaluation/api";
+import {
+  buildFinalEvaluationGenerativeResponse,
+  type EvaluationAnalysisFormContext,
+} from "../../../evaluation/evaluationGoalAnalysisGenerative";
+import { EvaluationAnalysisGenerativeView } from "../EvaluationAnalysisGenerativeView";
 export type NormalizedPublishedSnapshot = EvaluationPublishedSnapshot;
 
 export function normalizePublishedSnapshotForView(
@@ -186,12 +191,11 @@ function CollapsibleReportSection({
   );
 }
 
-export function PublishedEvaluationResultDetail({
-  snapshot,
+function PublishedEvaluationResultPlainDetail({
+  normalized,
 }: {
-  snapshot: EvaluationPublishedSnapshot;
+  normalized: NormalizedPublishedSnapshot;
 }) {
-  const normalized = normalizePublishedSnapshotForView(snapshot);
   const strengths = normalized.strengths;
   const developmentAreas = normalized.developmentAreas;
 
@@ -249,4 +253,31 @@ export function PublishedEvaluationResultDetail({
       ) : null}
     </div>
   );
+}
+
+export function PublishedEvaluationResultDetail({
+  snapshot,
+  formContext,
+}: {
+  snapshot: EvaluationPublishedSnapshot;
+  formContext?: EvaluationAnalysisFormContext;
+}) {
+  const normalized = normalizePublishedSnapshotForView(snapshot);
+  const generative = useMemo(
+    () => buildFinalEvaluationGenerativeResponse(normalized, formContext),
+    [normalized, formContext],
+  );
+
+  if (generative) {
+    return (
+      <EvaluationAnalysisGenerativeView
+        response={generative}
+        fallback={
+          <PublishedEvaluationResultPlainDetail normalized={normalized} />
+        }
+      />
+    );
+  }
+
+  return <PublishedEvaluationResultPlainDetail normalized={normalized} />;
 }

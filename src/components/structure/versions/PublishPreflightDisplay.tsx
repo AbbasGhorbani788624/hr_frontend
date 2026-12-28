@@ -51,10 +51,11 @@ function ApplyPlanSummary({
     { key: "departments", label: "واحدها" },
     { key: "positions", label: "پست‌ها" },
     { key: "positionRelations", label: "روابط پست" },
+    { key: "positionJobLinks", label: "پیوند پست–شغل (ساختاری)" },
   ] as const;
 
   const hasAny = rows.some((row) => {
-    const block = plan[row.key];
+    const block = plan[row.key as keyof typeof plan];
     return (
       (block?.upsert ?? 0) > 0 ||
       (block?.deactivate ?? 0) > 0 ||
@@ -75,11 +76,11 @@ function ApplyPlanSummary({
       <p className="mt-1 text-xs text-text-secondary">
         {phase === "ACTIVATE"
           ? "محاسبه بر اساس تاریخ جاری — همان مبنای اجرای Apply."
-          : "محاسبه بر اساس تاریخ اثر مصوبه نسخه؛ اجرا هنگام فعال‌سازی با تاریخ جاری انجام می‌شود."}
+          : "محاسبه بر اساس تاریخ جاری (همان منطق عملیاتی‌سازی)؛ تاریخ مصوبه فقط متادیتا است."}
       </p>
       <ul className="mt-2 space-y-1 text-sm text-text-secondary">
         {rows.map((row) => {
-          const block = plan[row.key];
+          const block = plan[row.key as keyof typeof plan];
           if (!block) {
             return null;
           }
@@ -113,7 +114,7 @@ function ApplyPlanSummary({
           return (
             <li key={row.key}>
               {row.label}: {parts.join("، ")}
-              {row.key === "jobLevels" && block.policyNote ? (
+              {(row.key === "jobLevels" || row.key === "positionJobLinks") && block.policyNote ? (
                 <span className="mt-1 block text-xs text-text-secondary">{block.policyNote}</span>
               ) : null}
             </li>
@@ -183,6 +184,21 @@ export function PublishPreflightDisplay({
           </>
         )}
       </p>
+      {preflight.decreeValidFrom ||
+      preflight.effectiveDatePolicy?.decreeValidFrom?.dateIso ? (
+        <p className="text-xs text-text-secondary">
+          تاریخ مصوبه (decree):{" "}
+          {toFarsiNumber(
+            String(
+              preflight.decreeValidFrom ??
+                preflight.effectiveDatePolicy?.decreeValidFrom?.dateIso ??
+                "",
+            ),
+          )}
+          {" — "}
+          فقط شناسنامه رسمی؛ اعمال عملیاتی در روز عملیاتی‌سازی.
+        </p>
+      ) : null}
       {preflight.applyPlanScope ? (
         <p className="text-xs text-text-secondary">{preflight.applyPlanScope}</p>
       ) : null}

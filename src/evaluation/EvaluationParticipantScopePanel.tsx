@@ -1,7 +1,7 @@
 import { Link } from "react-router";
-import type { EvaluationDepartment, EvaluationRelationship } from "./api";
+import type { EvaluationDepartment, EvaluationEmployee, EvaluationRelationship } from "./api";
 import { getEvaluationErrorMessage } from "./evaluationErrorCopy";
-import { EvaluationOrgUnitScopeTree } from "./EvaluationOrgUnitScopeTree";
+import { EvaluationScopeSelectionWorkspace } from "./EvaluationScopeSelectionWorkspace";
 import { getDepartmentSubtreeIds } from "./orgDepartmentTree";
 import type { TopDownDepartmentScope } from "./topDownDepartmentScope";
 
@@ -25,6 +25,11 @@ export type EvaluationParticipantScopePanelProps = {
     departmentId: string,
     includeDescendants: boolean,
   ) => void;
+  effectivePeopleCount?: number | null;
+  effectivePeopleLoading?: boolean;
+  validAssignmentCount?: number | null;
+  assignmentPreviewLoading?: boolean;
+  employeeLabel?: (employee: EvaluationEmployee) => string;
 };
 
 export function EvaluationParticipantScopePanel({
@@ -44,6 +49,11 @@ export function EvaluationParticipantScopePanel({
   excludeEvaluateeEmployeeIds = [],
   topDownDepartmentScopes = [],
   onTopDownDepartmentIncludeDescendantsChange,
+  effectivePeopleCount = null,
+  effectivePeopleLoading = false,
+  validAssignmentCount = null,
+  assignmentPreviewLoading = false,
+  employeeLabel = defaultEmployeeLabel,
 }: EvaluationParticipantScopePanelProps) {
   void _seedEvaluatorEmployeeId;
   void _onSeedEvaluatorEmployeeIdChange;
@@ -69,44 +79,27 @@ export function EvaluationParticipantScopePanel({
     );
   }
 
-  if (relationship === "EXTERNAL_CUSTOMER") {
-    return (
-      <div className="space-y-3">
-        {!salesDepartmentId ? (
-          <p className="rounded-xl border border-warning/30 bg-warning/5 p-3 text-xs text-warning">
-                واحد فروش در شرکت تعریف نشده است؛ بدون آن نمی‌توان ارزیاب (کارمند
-                  فروش) تعیین کرد. در{" "}
-            <Link to="/structure" className="font-semibold underline">
-              ساختار سازمان
-            </Link>
-            ، هنگام ایجاد یا ویرایش واحد، گزینهٔ «نماینده مشتری» را فعال کنید.
-          </p>
-        ) : null}
-        <EvaluationOrgUnitScopeTree
-          companyId={companyId}
-          departments={departments}
-          departmentIds={departmentIds}
-          onDepartmentIdsChange={onDepartmentIdsChange}
-          employeeIds={employeeIds}
-          onEmployeeIdsChange={onEmployeeIdsChange}
-          relationship={relationship}
-          personRoleLabel="ارزیابی‌شونده"
-        />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-3">
-      <EvaluationOrgUnitScopeTree
+      {relationship === "EXTERNAL_CUSTOMER" && !salesDepartmentId ? (
+        <p className="rounded-xl border border-warning/30 bg-warning/5 p-3 text-xs text-warning">
+          واحد فروش در شرکت تعریف نشده است؛ بدون آن نمی‌توان ارزیاب (کارمند
+          فروش) تعیین کرد. در{" "}
+          <Link to="/structure" className="font-semibold underline">
+            ساختار سازمان
+          </Link>
+          ، هنگام ایجاد یا ویرایش واحد، گزینهٔ «نماینده مشتری» را فعال کنید.
+        </p>
+      ) : null}
+      <EvaluationScopeSelectionWorkspace
+        key={relationship}
         companyId={companyId}
+        relationship={relationship}
         departments={departments}
         departmentIds={departmentIds}
         onDepartmentIdsChange={onDepartmentIdsChange}
         employeeIds={employeeIds}
         onEmployeeIdsChange={onEmployeeIdsChange}
-        relationship={relationship}
-        personRoleLabel="ارزیابی‌شونده"
         excludeEmployeeIds={
           relationship === "TOP_DOWN" ? excludeEvaluateeEmployeeIds : []
         }
@@ -118,9 +111,20 @@ export function EvaluationParticipantScopePanel({
             ? onTopDownDepartmentIncludeDescendantsChange
             : undefined
         }
+        personRoleLabel="ارزیابی‌شونده"
+        effectivePeopleCount={effectivePeopleCount}
+        effectivePeopleLoading={effectivePeopleLoading}
+        validAssignmentCount={validAssignmentCount}
+        assignmentPreviewLoading={assignmentPreviewLoading}
+        employeeLabel={employeeLabel}
       />
     </div>
   );
+}
+
+function defaultEmployeeLabel(employee: EvaluationEmployee) {
+  const name = `${employee.person.firstName} ${employee.person.lastName}`.trim();
+  return name || employee.id;
 }
 
 export function isScopeReady(

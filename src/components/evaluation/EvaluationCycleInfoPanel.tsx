@@ -27,7 +27,7 @@ export function EvaluationCycleStatusBadge({
 }) {
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${evaluationCycleStatusBadgeClass(status)}`}
+      className={`inline-flex text-xs font-semibold ${evaluationCycleStatusBadgeClass(status)}`}
     >
       {evaluationCycleStatusLabels[status] ?? evaluationCycleStatusLabel(status)}
     </span>

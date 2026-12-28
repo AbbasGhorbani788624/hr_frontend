@@ -50,7 +50,7 @@ export function EvaluationParticipationCycleHistoryCard({
             ) : null}
             {cycle?.status ? (
               <span
-                className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${evaluationCycleStatusBadgeClass(cycle.status)}`}
+                className={`text-xs font-semibold ${evaluationCycleStatusBadgeClass(cycle.status)}`}
               >
                 {evaluationCycleStatusLabel(cycle.status)}
               </span>

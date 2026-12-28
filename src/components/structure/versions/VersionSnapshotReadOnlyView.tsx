@@ -72,7 +72,7 @@ export function VersionSnapshotReadOnlyView({
         </p>
         <div className="mt-2 flex flex-wrap gap-2 text-xs">
           <span
-            className={`rounded-full px-2 py-0.5 font-semibold ${versionStatusClass(version.status)}`}
+            className={`text-xs font-semibold ${versionStatusClass(version.status)}`}
           >
             {orgStructureVersionStatusLabel[version.status] ?? version.status}
           </span>

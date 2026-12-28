@@ -66,6 +66,11 @@ const StructurePage = lazy(() =>
     default: module.StructurePage,
   })),
 );
+const OrgStructureVersionsPage = lazy(() =>
+  import("./pages/OrgStructureVersionsPage").then((module) => ({
+    default: module.OrgStructureVersionsPage,
+  })),
+);
 const ExpectationsPage = lazy(() =>
   import("./pages/ExpectationsPage").then((module) => ({
     default: module.ExpectationsPage,
@@ -89,6 +94,11 @@ const EvaluationParticipationPage = lazy(() =>
 const EvaluationParticipationCyclePage = lazy(() =>
   import("./pages/EvaluationParticipationCyclePage").then((module) => ({
     default: module.EvaluationParticipationCyclePage,
+  })),
+);
+const EvaluationDevelopmentPlanPage = lazy(() =>
+  import("./pages/EvaluationDevelopmentPlanPage").then((module) => ({
+    default: module.EvaluationDevelopmentPlanPage,
   })),
 );
 const EvaluationAssignmentPage = lazy(() =>
@@ -353,6 +363,16 @@ function StructureRoute() {
   );
 }
 
+function OrgStructureVersionsRoute() {
+  return (
+    <RequireAuth preserveDashboardShell>
+      <DashboardPageShell>
+        <OrgStructureVersionsPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
 function OrganizationRoute() {
   return <Navigate to="/structure?step=units" replace />;
 }
@@ -415,6 +435,16 @@ function EvaluationParticipationRoute() {
     <RequireAuth preserveDashboardShell>
       <DashboardPageShell loadingMessage="در حال بارگذاری کارتابل ارزیابی…">
         <EvaluationParticipationPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
+function EvaluationDevelopmentPlanRoute() {
+  return (
+    <RequireAuth preserveDashboardShell>
+      <DashboardPageShell loadingMessage="در حال بارگذاری برنامه توسعه…">
+        <EvaluationDevelopmentPlanPage />
       </DashboardPageShell>
     </RequireAuth>
   );
@@ -575,6 +605,14 @@ const router = createBrowserRouter([
     element: <StructureRoute />,
   },
   {
+    path: "/structure/versions",
+    element: <Navigate to="/org-structure/versions" replace />,
+  },
+  {
+    path: "/org-structure/versions",
+    element: <OrgStructureVersionsRoute />,
+  },
+  {
     path: "/organization",
     element: <OrganizationRoute />,
   },
@@ -601,6 +639,10 @@ const router = createBrowserRouter([
   {
     path: "/evaluation/participation",
     element: <EvaluationParticipationRoute />,
+  },
+  {
+    path: "/evaluation/participation/assignments/:assignmentId/development-plan",
+    element: <EvaluationDevelopmentPlanRoute />,
   },
   {
     path: "/evaluation/assignments/:assignmentId",

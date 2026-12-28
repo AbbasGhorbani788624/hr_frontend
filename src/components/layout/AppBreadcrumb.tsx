@@ -44,10 +44,57 @@ function withEvaluationParticipationCycleCrumbs(
   ];
 }
 
+function withEvaluationParticipationAssignmentCrumbs(
+  pathname: string,
+  _crumbs: Crumb[],
+): Crumb[] {
+  const match =
+    /^\/evaluation\/participation\/assignments\/([^/]+)(?:\/(.*))?$/.exec(
+      pathname,
+    );
+  if (!match) {
+    return _crumbs;
+  }
+
+  const assignmentId = match[1];
+  const rest = match[2] ?? "";
+  const assignmentTo = `/evaluation/assignments/${encodeURIComponent(assignmentId)}`;
+
+  const result: Crumb[] = [
+    {
+      to: "/evaluation/participation",
+      label: labelForBreadcrumbSegment("participation"),
+      isCurrent: false,
+    },
+    {
+      to: assignmentTo,
+      label: "جزئیات تخصیص",
+      isCurrent: false,
+    },
+  ];
+
+  if (rest === "development-plan") {
+    result.push({
+      to: pathname,
+      label: labelForBreadcrumbSegment("development-plan"),
+      isCurrent: true,
+    });
+  } else if (rest) {
+    result.push({ to: pathname, label: labelForBreadcrumbSegment(rest), isCurrent: true });
+  } else {
+    result.push({ to: assignmentTo, label: "جزئیات تخصیص", isCurrent: true });
+  }
+
+  return result;
+}
+
 function withEvaluationAssignmentCrumbs(
   pathname: string,
   crumbs: Crumb[],
 ): Crumb[] {
+  if (pathname.startsWith("/evaluation/participation/assignments/")) {
+    return crumbs;
+  }
   const match = /^\/evaluation\/assignments\/([^/]+)(?:\/(.*))?$/.exec(
     pathname,
   );
@@ -259,6 +306,7 @@ export function AppBreadcrumb() {
   const [searchParams] = useSearchParams();
   let crumbs = buildCrumbs(pathname);
   crumbs = withEvaluationParticipationCycleCrumbs(pathname, crumbs);
+  crumbs = withEvaluationParticipationAssignmentCrumbs(pathname, crumbs);
   crumbs = withEvaluationAssignmentCrumbs(pathname, crumbs);
   crumbs = withPeopleDetailCrumbs(pathname, crumbs);
   crumbs = withStructureStepCrumbs(pathname, crumbs, searchParams);

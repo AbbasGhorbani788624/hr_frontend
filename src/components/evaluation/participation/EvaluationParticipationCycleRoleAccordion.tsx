@@ -199,7 +199,7 @@ function AssignmentAccordionItem({
           </p>
         </div>
         <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${assignmentStatusBadgeClass(assignment.status)}`}
+          className={`shrink-0 text-xs font-semibold ${assignmentStatusBadgeClass(assignment.status)}`}
         >
           {evaluationAssignmentStatusLabel(assignment.status)}
         </span>

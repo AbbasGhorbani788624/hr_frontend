@@ -27,6 +27,48 @@ export type OrgStructureVersionMeta = {
   isCurrentForCompany?: boolean;
 };
 
+export type OrgStructureRestoreConflictLevel = "BLOCKING" | "WARNING" | "INFORMATION";
+
+export type OrgStructureRestoreConflict = {
+  kind: string;
+  level: OrgStructureRestoreConflictLevel;
+  message: string;
+  category?: string;
+  employeeName?: string | null;
+  positionTitle?: string | null;
+  jobTitle?: string | null;
+  departmentName?: string | null;
+  remediation?: string | null;
+};
+
+export type OrgStructureRestorePreview = {
+  baseVersion: {
+    id?: string;
+    versionNumber: number;
+    title: string;
+    status?: string;
+  };
+  snapshotSummary: Record<string, number>;
+  effectiveAsOf?: string;
+  conflicts: OrgStructureRestoreConflict[];
+  blocking: OrgStructureRestoreConflict[];
+  warnings: OrgStructureRestoreConflict[];
+  information: OrgStructureRestoreConflict[];
+  assignmentConflicts?: OrgStructureRestoreConflict[];
+  hasBlockingConflicts: boolean;
+  hasWarnings: boolean;
+  canCreateProposedVersion: boolean;
+  hasConflicts?: boolean;
+  note: string;
+};
+
+export type OrgStructureVersionWorkflowCapabilities = {
+  canCreate: boolean;
+  canApprove: boolean;
+  canPublish: boolean;
+  canActivate: boolean;
+};
+
 export type OrgStructureVersionListResponse = {
   operationalVersionId: string | null;
   publishedVersionId: string | null;
@@ -66,18 +108,44 @@ export type PublishPreflightConflict = {
   departmentName?: string;
 };
 
+export type OrgStructurePreflightDatePolicy = {
+  draftStructuralCheck: {
+    applyEffectiveAsOf: string;
+    dateSource: string;
+    isFutureReferenceDate?: boolean;
+  };
+  activationReadinessCheck: {
+    applyEffectiveAsOf: string;
+    dateSource: string;
+    note?: string;
+  };
+  publishPreflightUses?: string;
+  activateApplyUses?: string;
+  versionValidFrom?: string | null;
+  futureValidFromNote?: string | null;
+  decreeValidFrom?: {
+    dateIso: string;
+    role: string;
+    note?: string;
+  } | null;
+};
+
 export type OrgStructurePublishPreflight = {
   version: {
     id: string;
     versionNumber: number;
     title: string;
     status: string;
-    validFrom: string;
+    validFrom: string | null;
   };
   preflightPhase?: "PUBLISH" | "ACTIVATE";
   applyEffectiveAsOf?: string;
   structuralEffectiveFrom?: string;
+  structuralEffectiveFromSource?: string;
+  effectiveDatePolicy?: OrgStructurePreflightDatePolicy;
   applyPlanScope?: string;
+  /** تاریخ مصوبه — متادیتا؛ distinct from applyEffectiveAsOf */
+  decreeValidFrom?: string | null;
   critical: PublishPreflightConflict[];
   warnings: PublishPreflightConflict[];
   hasBlockingConflicts: boolean;
@@ -146,11 +214,18 @@ export type OrgStructureVersionContent = {
     parentEntityId: string | null;
     name: string;
     code: string | null;
-    status: string;
+    description?: string | null;
+    mission?: string | null;
+    process?: string | null;
+    supplementaryDescription?: string | null;
+    organizationalLevelEntityId?: string | null;
     orgLevelName: string | null;
+    orgLevelCode?: string | null;
+    orgLevelRank?: number | null;
     managerPositionEntityId: string | null;
     unitRole: string | null;
     isSalesUnit: boolean;
+    status: string;
   }[];
   positions: {
     entityId: string;
@@ -158,6 +233,10 @@ export type OrgStructureVersionContent = {
     departmentName: string | null;
     title: string;
     positionCode: string;
+    purpose?: string | null;
+    description?: string | null;
+    positionType?: string | null;
+    managementLevel?: string | null;
     capacity: number;
     status: string;
     isManagerial: boolean;
@@ -175,14 +254,34 @@ export type OrgStructureVersionContent = {
     startDate: string;
     endDate: string | null;
   }[];
-  jobFamilies: { entityId: string; name: string; status: string }[];
-  jobLevels: { entityId: string; name: string; rank: number }[];
+  jobFamilies: {
+    entityId: string;
+    parentEntityId?: string | null;
+    name: string;
+    code?: string | null;
+    description?: string | null;
+    status: string;
+  }[];
+  jobLevels: {
+    entityId: string;
+    name: string;
+    code?: string | null;
+    rank: number;
+    description?: string | null;
+  }[];
   jobs: {
     entityId: string;
-    title: string;
-    status: string;
+    jobFamilyEntityId?: string | null;
     jobFamilyName: string | null;
+    jobLevelEntityId?: string | null;
     jobLevelName: string | null;
+    parentJobEntityId?: string | null;
+    title: string;
+    code?: string | null;
+    purpose?: string | null;
+    supplementaryDescription?: string | null;
+    qualificationConditions?: string | null;
+    status: string;
   }[];
   positionJobLinks: {
     positionEntityId: string;
@@ -192,5 +291,33 @@ export type OrgStructureVersionContent = {
     validFrom: string;
     validTo: string | null;
     employeeCountAtCapture: number;
+  }[];
+  employeePositionAssignments?: {
+    id: string;
+    employeeId: string;
+    employeeDisplayName: string;
+    employeeCode: string | null;
+    positionEntityId: string;
+    workDepartmentEntityId: string | null;
+    assignmentType: string;
+    isPrimary: boolean;
+    startDate: string;
+    endDate: string | null;
+    status: string;
+    provenance?: string;
+    sourceLiveAssignmentId?: string | null;
+  }[];
+  employeeJobAssignments?: {
+    id: string;
+    employeeId: string;
+    employeeDisplayName: string;
+    employeeCode: string | null;
+    jobEntityId: string;
+    isPrimary: boolean;
+    startDate: string;
+    endDate: string | null;
+    status: string;
+    provenance?: string;
+    sourceLiveAssignmentId?: string | null;
   }[];
 };

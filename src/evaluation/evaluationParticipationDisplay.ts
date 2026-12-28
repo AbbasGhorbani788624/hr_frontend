@@ -11,7 +11,10 @@ import {
   resolveParticipationAction,
   splitActiveParticipationByBucket,
 } from "./participationActionPolicy";
-import { partitionParticipationAssignments } from "./participationCartablePartition";
+import {
+  partitionParticipationAssignments,
+  participationAssignmentsForWorkTab,
+} from "./participationCartablePartition";
 
 const phaseLabels: Record<string, string> = {
   INITIAL: "آغاز دوره",
@@ -57,13 +60,13 @@ export function evaluationCycleStatusLabel(status: string | undefined) {
 export function evaluationCycleStatusBadgeClass(status: string | undefined) {
   switch (status) {
     case "ACTIVE":
-      return "bg-success/15 text-success";
+      return "text-success";
     case "COMPLETED":
-      return " text-text-secondary  ";
+      return "text-text-secondary";
     case "DRAFT":
-      return "bg-warning/15 text-warning";
+      return "text-warning";
     default:
-      return "bg-background text-text-secondary  ";
+      return "text-text-secondary";
   }
 }
 
@@ -838,12 +841,16 @@ export function summarizeParticipationForLens(
       closed += 1;
     }
   }
+  const workTabAssignments = participationAssignmentsForWorkTab(
+    assignments,
+    lens,
+  );
   const { actionRequired, waiting } = splitActiveParticipationByBucket(
-    active,
+    workTabAssignments,
     lens,
   );
   return {
-    active: active.length,
+    active: workTabAssignments.length,
     completed,
     closed,
     actionRequired: actionRequired.length,
@@ -1141,28 +1148,28 @@ export function cyclePhaseScheduleLines(cycle: EvaluationCycle | null) {
 export function phaseStatusBadgeClass(status: EvaluationPhaseDisplayStatus) {
   switch (status) {
     case "COMPLETED":
-      return " text-success";
+      return "text-success";
     case "OPEN":
-      return "bg-primary/15 text-primary";
+      return "text-primary";
     case "EXPIRED":
-      return " text-danger";
+      return "text-danger";
     default:
-      return "bg-background text-text-secondary border border-border";
+      return "text-text-secondary";
   }
 }
 
 export function assignmentStatusBadgeClass(status: string | undefined) {
   switch (status) {
     case "ACTIVE":
-      return " text-primary";
+      return "text-primary";
     case "COMPLETED":
-      return " text-success";
+      return "text-success";
     case "CLOSED":
-      return " text-danger";
+      return "text-danger";
     case "PENDING":
-      return " text-warning";
+      return "text-warning";
     default:
-      return " text-text-secondary border border-border";
+      return "text-text-secondary";
   }
 }
 

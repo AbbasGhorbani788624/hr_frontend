@@ -7,21 +7,27 @@ import type {
   OrgStructureVersionListResponse,
   OrgStructureVersionMeta,
 } from "../../lib/orgStructureVersionTypes";
+import { useOrgStructureVersionWorkflowCapabilities } from "../../hooks/useOrgStructureVersionWorkflowCapabilities";
 import {
   orgStructureVersionStatusLabel,
+  versionCompanyRoleBadgeLabel,
   versionStatusClass,
 } from "../../lib/orgStructureVersionLabels";
+import { VersionCompanyPointersBanner } from "./versions/VersionCompanyPointersBanner";
+import { RestorePreviewConflicts } from "./versions/RestorePreviewConflicts";
+import type { OrgStructureRestorePreview } from "../../lib/orgStructureVersionTypes";
 import { formatPersianDate } from "../../utils/persianDate";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { Button } from "../ui/Button";
 import { SearchableListSelect } from "../ui/SearchableListSelect";
 import { VersionSnapshotReadOnlyView } from "./versions/VersionSnapshotReadOnlyView";
 import { VersionDiffDisplay, type VersionCompareResult } from "./versions/VersionDiffDisplay";
-import { VersionCreateFromLiveSection } from "./versions/VersionCreateFromLiveSection";
+import { VersionCreateChooserSection } from "./versions/VersionCreateChooserSection";
+import { VersionDraftEditorPanel } from "./versions/VersionDraftEditorPanel";
 import { VersionWorkflowSection } from "./versions/VersionWorkflowSection";
 import { orgStructureVersionSourceLabel } from "../../lib/orgStructureVersionLabels";
 
-type PanelMode = "list" | "view" | "compare" | "restore" | "create" | "workflow";
+type PanelMode = "list" | "view" | "compare" | "restore" | "create" | "workflow" | "draft";
 
 export function OrgStructureVersionsPanel({
   companyId,
@@ -47,6 +53,19 @@ export function OrgStructureVersionsPanel({
         )
       ).data.data,
   });
+
+  const capabilitiesQuery = useOrgStructureVersionWorkflowCapabilities(companyId);
+
+  const workflowCapsReady = capabilitiesQuery.isSuccess;
+  const workflowCaps = workflowCapsReady ? capabilitiesQuery.data : null;
+  const workflowCapsError = capabilitiesQuery.isError
+    ? getApiErrorMessage(
+        capabilitiesQuery.error,
+        "بارگذاری مجوزهای گردش کار نسخه‌ها ناموفق بود. اقدامات حساس تا رفع مشکل نمایش داده نمی‌شوند.",
+      )
+    : null;
+  const canCreateVersion = Boolean(workflowCapsReady && workflowCaps?.canCreate);
+  const canEditDraft = canCreateVersion;
 
   const versions = listQuery.data?.versions ?? [];
 
@@ -85,16 +104,7 @@ export function OrgStructureVersionsPanel({
     enabled: mode === "restore" && Boolean(selectedVersionId),
     queryFn: async () =>
       (
-        await api.get<{
-          success: true;
-          data: {
-            baseVersion: { versionNumber: number; title: string };
-            snapshotSummary: Record<string, number>;
-            conflicts: { message: string }[];
-            hasConflicts: boolean;
-            note: string;
-          };
-        }>(
+        await api.get<{ success: true; data: OrgStructureRestorePreview }>(
           `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(selectedVersionId!)}/restore-preview`,
         )
       ).data.data,
@@ -154,11 +164,16 @@ export function OrgStructureVersionsPanel({
     setMode("workflow");
   };
 
+  const openDraft = (id: string) => {
+    setSelectedVersionId(id);
+    setMode("draft");
+  };
+
   const openRestore = (v: OrgStructureVersionMeta) => {
     setSelectedVersionId(v.id);
     setRestoreTitle(`بازیابی از نسخه ${v.versionNumber} — ${v.title}`);
     setRestoreDescription(
-      `نسخه ساختاری جدید بر اساس Snapshot نسخه ${v.versionNumber} (بدون تغییر ساختار جاری تا زمان انتشار).`,
+      `نسخه ساختاری جدید بر اساس Snapshot نسخه ${v.versionNumber} (ساختار عملیاتی تا زمان عملیاتی‌سازی تغییر نمی‌کند).`,
     );
     setMode("restore");
   };
@@ -195,22 +210,72 @@ export function OrgStructureVersionsPanel({
     );
   }
 
+  if (mode === "draft" && selectedMeta) {
+    if (!canEditDraft) {
+      return (
+        <section className="space-y-3 rounded-2xl border border-warning/30 bg-warning/5 p-4 text-sm">
+          <p>ویرایش پیش‌نویس فقط برای کاربران با مجوز ثبت/ویرایش ساختار سازمانی ممکن است.</p>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setMode("list");
+              setSelectedVersionId(null);
+            }}
+          >
+            بازگشت به فهرست
+          </Button>
+        </section>
+      );
+    }
+    return (
+      <VersionDraftEditorPanel
+        companyId={companyId}
+        companyName={companyName}
+        version={selectedMeta}
+        canManageDraft={canEditDraft}
+        onBack={() => {
+          setMode("list");
+          setSelectedVersionId(null);
+        }}
+        onOpenWorkflow={() => openWorkflow(selectedMeta.id)}
+      />
+    );
+  }
+
   if (mode === "workflow" && selectedMeta) {
+    const baseVersionNumber = selectedMeta.baseVersionId
+      ? (versions.find((v) => v.id === selectedMeta.baseVersionId)?.versionNumber ?? null)
+      : null;
     return (
       <VersionWorkflowSection
         companyId={companyId}
         version={selectedMeta}
         baseVersionLabel={baseVersionLabel}
+        baseVersionNumber={baseVersionNumber}
+        capabilities={workflowCaps}
+        workflowCapabilitiesReady={workflowCapsReady}
+        workflowCapabilitiesLoading={capabilitiesQuery.isLoading}
+        workflowCapabilitiesError={workflowCapsError}
         onBack={() => {
           setMode("list");
           setSelectedVersionId(null);
         }}
         onViewSnapshot={() => openView(selectedMeta.id)}
+        onOpenDraft={
+          selectedMeta.status === "PROPOSED" && canEditDraft
+            ? () => openDraft(selectedMeta.id)
+            : undefined
+        }
+        onVersionDeleted={() => {
+          setMode("list");
+          setSelectedVersionId(null);
+        }}
       />
     );
   }
 
-  if (mode === "view" && contentQuery.isLoading) {
+  if (mode === "view" && selectedMeta && contentQuery.isLoading) {
     return (
       <div className="flex items-center gap-2 p-8 text-sm text-text-secondary">
         <LoaderCircle className="size-5 animate-spin" />
@@ -219,34 +284,95 @@ export function OrgStructureVersionsPanel({
     );
   }
 
+  if (mode === "view" && selectedMeta && contentQuery.isError) {
+    return (
+      <section className="space-y-3 rounded-2xl border border-danger/30 bg-danger/5 p-4">
+        <p className="text-sm text-danger">
+          {getApiErrorMessage(contentQuery.error, "بارگذاری Snapshot ناموفق بود.")}
+        </p>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => {
+            setMode("list");
+            setSelectedVersionId(null);
+          }}
+        >
+          بازگشت به فهرست
+        </Button>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <p className="text-sm text-text-secondary">
-        نسخه‌های رسمی ساختار سازمانی مستقل از ساختار جاری هستند. بازیابی فقط یک نسخهٔ
-        پیشنهادی جدید می‌سازد و پس از تصویب و انتشار، جایگزین نسخه جاری می‌شود.
+        نسخه‌های ساختار مستقل از ساختار عملیاتی (Live) هستند.{" "}
+        <strong className="font-semibold text-text-primary">تصویب</strong> مصوبهٔ رسمی را ثبت
+        می‌کند؛ <strong className="font-semibold text-text-primary">انتشار</strong> Snapshot را
+        رسمی و غیرقابل‌ویرایش می‌کند.{" "}
+        <strong className="font-semibold text-text-primary">
+          انتشار نسخه، ساختار عملیاتی شرکت را تغییر نمی‌دهد؛ تغییر ساختار عملیاتی فقط با
+          عملیاتی‌سازی (Activate) انجام می‌شود.
+        </strong>{" "}
+        بازیابی از Snapshot، یک نسخهٔ پیشنهادی جدید می‌سازد.
       </p>
 
       {mode === "create" ? (
-        <VersionCreateFromLiveSection
-          companyId={companyId}
-          onCancel={() => setMode("list")}
-          onCreated={(version) => {
-            setSelectedVersionId(version.id);
-            setMode("workflow");
-          }}
-        />
+        capabilitiesQuery.isLoading && !workflowCapsReady ? (
+          <VersionPanelLoading label="در حال بارگذاری مجوزهای گردش کار…" />
+        ) : !workflowCapsReady ? (
+          <section className="space-y-3 rounded-2xl border border-danger/30 bg-danger/5 p-4">
+            <p className="text-sm text-danger">
+              {workflowCapsError ??
+                "بارگذاری مجوزهای گردش کار ناموفق بود. ثبت نسخه جدید در دسترس نیست."}
+            </p>
+            <Button type="button" variant="secondary" onClick={() => setMode("list")}>
+              بازگشت به فهرست
+            </Button>
+          </section>
+        ) : canCreateVersion ? (
+          <VersionCreateChooserSection
+            companyId={companyId}
+            onCancel={() => setMode("list")}
+            onCreated={(version, options) => {
+              setSelectedVersionId(version.id);
+              const openDraftAfterCreate = Boolean(options?.openDraft && canEditDraft);
+              setMode(openDraftAfterCreate ? "draft" : "workflow");
+            }}
+          />
+        ) : (
+          <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+            <p className="text-sm text-text-secondary">
+              مجوز ثبت نسخه پیشنهادی از ساختار جاری را ندارید.
+            </p>
+            <Button type="button" variant="secondary" onClick={() => setMode("list")}>
+              بازگشت به فهرست
+            </Button>
+          </section>
+        )
       ) : null}
 
       {mode === "list" ? (
         <>
+          <VersionCompanyPointersBanner
+            versions={versions}
+            publishedVersionId={listQuery.data?.publishedVersionId ?? null}
+            operationalVersionId={listQuery.data?.operationalVersionId ?? null}
+          />
+
+          {workflowCapsError ? (
+            <p className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+              {workflowCapsError}
+            </p>
+          ) : null}
+
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => setMode("create")}
-            >
-              ثبت نسخه از ساختار جاری
-            </Button>
+            {canCreateVersion ? (
+              <Button type="button" variant="primary" onClick={() => setMode("create")}>
+                نسخه پیشنهادی جدید
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="secondary"
@@ -275,7 +401,7 @@ export function OrgStructureVersionsPanel({
                   <th className="px-3 py-2 font-medium">ایجاد</th>
                   <th className="px-3 py-2 font-medium">انتشار</th>
                   <th className="px-3 py-2 font-medium">تصویب</th>
-                  <th className="px-3 py-2 font-medium">تاریخ اثر</th>
+                  <th className="px-3 py-2 font-medium">تاریخ مصوبه</th>
                   <th className="px-3 py-2 font-medium">اقدام</th>
                 </tr>
               </thead>
@@ -291,13 +417,15 @@ export function OrgStructureVersionsPanel({
                     <VersionRow
                       key={v.id}
                       version={v}
-                      isOperational={
-                        listQuery.data?.operationalVersionId === v.id ||
-                        Boolean(v.isOperationalForCompany)
-                      }
+                      publishedVersionId={listQuery.data?.publishedVersionId ?? null}
+                      operationalVersionId={listQuery.data?.operationalVersionId ?? null}
+                      canCreateFromBase={canCreateVersion}
                       onView={() => openView(v.id)}
                       onWorkflow={() => openWorkflow(v.id)}
                       onRestore={() => openRestore(v)}
+                      onDraft={
+                        v.status === "PROPOSED" && canEditDraft ? () => openDraft(v.id) : undefined
+                      }
                       baseVersionLabel={
                         v.baseVersionId
                           ? versions.find((b) => b.id === v.baseVersionId)
@@ -365,13 +493,21 @@ export function OrgStructureVersionsPanel({
                 {toFarsiNumber(String(restorePreviewQuery.data.baseVersion.versionNumber))}{" "}
                 «{restorePreviewQuery.data.baseVersion.title}»
               </p>
-              {restorePreviewQuery.data.hasConflicts ? (
-                <RestoreConflictList conflicts={restorePreviewQuery.data.conflicts} />
-              ) : (
-                <p className="rounded-lg border border-success/30 bg-success/5 px-3 py-2 text-sm text-success">
-                  تعارضی با انتساب‌های فعلی کارکنان گزارش نشد.
+              <RestorePreviewConflicts
+                blocking={restorePreviewQuery.data.blocking ?? []}
+                warnings={restorePreviewQuery.data.warnings ?? []}
+                information={restorePreviewQuery.data.information ?? []}
+              />
+              {!restorePreviewQuery.data.canCreateProposedVersion ? (
+                <p className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+                  به‌دلیل تعارض‌های توقف، تا رفع آن‌ها امکان ایجاد نسخه پیشنهادی نیست.
                 </p>
-              )}
+              ) : restorePreviewQuery.data.hasWarnings ? (
+                <p className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm text-warning">
+                  هشدارها را مطالعه کنید؛ با تأیید خود می‌توانید نسخه پیشنهادی بسازید. تصویب و
+                  انتشار همچنان پیش‌پرواز جداگانه دارند.
+                </p>
+              ) : null}
             </>
           ) : null}
           <label className="block text-sm font-medium text-text-primary">
@@ -401,14 +537,26 @@ export function OrgStructureVersionsPanel({
               نسخه پیشنهادی ایجاد شد. از فهرست می‌توانید آن را تصویب و منتشر کنید.
             </p>
           ) : null}
-          <Button
-            type="button"
-            variant="primary"
-            disabled={restoreMutation.isPending || !restoreTitle.trim()}
-            onClick={() => restoreMutation.mutate()}
-          >
-            {restoreMutation.isPending ? "در حال ثبت…" : "ایجاد نسخه پیشنهادی از این Snapshot"}
-          </Button>
+          {!canCreateVersion ? (
+            <p className="text-sm text-text-secondary">
+              {workflowCapsError
+                ? "به‌دلیل خطا در بارگذاری مجوزها امکان ایجاد نسخه از این صفحه نیست."
+                : "مجوز ایجاد نسخه پیشنهادی از Snapshot را ندارید."}
+            </p>
+          ) : (
+            <Button
+              type="button"
+              variant="primary"
+              disabled={
+                restoreMutation.isPending ||
+                !restoreTitle.trim() ||
+                restorePreviewQuery.data?.canCreateProposedVersion === false
+              }
+              onClick={() => restoreMutation.mutate()}
+            >
+              {restoreMutation.isPending ? "در حال ثبت…" : "ایجاد نسخه پیشنهادی از این Snapshot"}
+            </Button>
+          )}
         </section>
       ) : null}
     </div>
@@ -416,41 +564,56 @@ export function OrgStructureVersionsPanel({
 }
 
 function VersionRow({
-  version: v,
-  isOperational,
+  version,
+  publishedVersionId,
+  operationalVersionId,
+  canCreateFromBase,
   onView,
   onWorkflow,
   onRestore,
+  onDraft,
   baseVersionLabel,
 }: {
   version: OrgStructureVersionMeta;
-  isOperational: boolean;
+  publishedVersionId: string | null;
+  operationalVersionId: string | null;
+  canCreateFromBase: boolean;
   onView: () => void;
   onWorkflow: () => void;
   onRestore: () => void;
+  onDraft?: () => void;
   baseVersionLabel?: OrgStructureVersionMeta;
 }) {
+  const companyRole = versionCompanyRoleBadgeLabel(
+    version,
+    publishedVersionId,
+    operationalVersionId,
+  );
   return (
     <tr className="border-b border-border/60 hover:bg-background/40">
       <td className="px-3 py-2 font-semibold">
-        {toFarsiNumber(String(v.versionNumber))}
-        {isOperational ? (
-          <span className="mr-2 rounded-full bg-success/15 px-2 py-0.5 text-[10px] text-success">
-            عملیاتی
-          </span>
-        ) : v.isPendingOperationalActivation ? (
-          <span className="mr-2 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] text-warning">
-            غیرعملیاتی
+        {toFarsiNumber(String(version.versionNumber))}
+        {companyRole ? (
+          <span
+            className={`mr-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+              companyRole === "عملیاتی جاری"
+                ? "bg-success/15 text-success"
+                : companyRole === "رسمی جاری"
+                  ? "bg-primary/15 text-primary"
+                  : "bg-background text-text-secondary"
+            }`}
+          >
+            {companyRole}
           </span>
         ) : null}
       </td>
       <td className="px-3 py-2 max-w-[14rem]">
-        <div className="font-medium">{v.title}</div>
-        {v.description ? (
-          <p className="mt-1 line-clamp-2 text-xs text-text-secondary">{v.description}</p>
+        <div className="font-medium">{version.title}</div>
+        {version.description ? (
+          <p className="mt-1 line-clamp-2 text-xs text-text-secondary">{version.description}</p>
         ) : null}
         <p className="mt-1 text-[10px] text-text-secondary">
-          {orgStructureVersionSourceLabel[v.source] ?? v.source}
+          {orgStructureVersionSourceLabel[version.source] ?? version.source}
         </p>
         {baseVersionLabel ? (
           <p className="text-[10px] text-text-secondary">
@@ -460,30 +623,33 @@ function VersionRow({
       </td>
       <td className="px-3 py-2">
         <span
-          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${versionStatusClass(v.status)}`}
+          className={`inline-flex text-xs font-semibold ${versionStatusClass(version.status)}`}
         >
-          {orgStructureVersionStatusLabel[v.status] ?? v.status}
+          {orgStructureVersionStatusLabel[version.status] ?? version.status}
         </span>
+        {version.status === "PROPOSED" ? (
+          <span className="mr-1 mt-1 block text-[10px] text-warning">پیشنهادی</span>
+        ) : null}
       </td>
       <td className="px-3 py-2 text-xs">
-        {formatPersianDate(v.createdAt.slice(0, 10))}
+        {formatPersianDate(version.createdAt.slice(0, 10))}
         <br />
-        <span className="text-text-secondary">{v.createdByName ?? "—"}</span>
+        <span className="text-text-secondary">{version.createdByName ?? "—"}</span>
       </td>
       <td className="px-3 py-2 text-xs">
-        {v.publishedAt ? formatPersianDate(v.publishedAt.slice(0, 10)) : "—"}
+        {version.publishedAt ? formatPersianDate(version.publishedAt.slice(0, 10)) : "—"}
       </td>
       <td className="px-3 py-2 text-xs">
-        {v.approvedAt ? formatPersianDate(v.approvedAt.slice(0, 10)) : "—"}
+        {version.approvedAt ? formatPersianDate(version.approvedAt.slice(0, 10)) : "—"}
         <br />
-        <span className="text-text-secondary">{v.approvedByName ?? ""}</span>
+        <span className="text-text-secondary">{version.approvedByName ?? ""}</span>
       </td>
       <td className="px-3 py-2 text-xs">
-        {v.validFrom ? formatPersianDate(v.validFrom) : "—"}
-        {v.validTo ? (
+        {version.validFrom ? formatPersianDate(version.validFrom) : "—"}
+        {version.validTo ? (
           <>
             <br />
-            <span className="text-text-secondary">تا {formatPersianDate(v.validTo)}</span>
+            <span className="text-text-secondary">تا {formatPersianDate(version.validTo)}</span>
           </>
         ) : null}
       </td>
@@ -492,27 +658,23 @@ function VersionRow({
           <button type="button" className="text-xs font-semibold text-primary" onClick={onView}>
             مشاهده
           </button>
-          {v.status === "PROPOSED" ||
-          v.status === "APPROVED" ||
-          v.status === "PUBLISHED" ||
-          v.status === "SUPERSEDED" ? (
+          <button type="button" className="text-xs font-semibold text-primary" onClick={onWorkflow}>
+            جزئیات و تاریخچه
+          </button>
+          {onDraft ? (
+            <button type="button" className="text-xs font-semibold text-primary" onClick={onDraft}>
+              طراحی / ویرایش پیش‌نویس
+            </button>
+          ) : null}
+          {canCreateFromBase ? (
             <button
               type="button"
               className="text-xs font-semibold text-primary"
-              onClick={onWorkflow}
+              onClick={onRestore}
             >
-              {v.status === "PROPOSED"
-                ? "تصویب"
-                : v.status === "APPROVED"
-                  ? "انتشار"
-                  : isOperational
-                    ? "عملیاتی"
-                    : "عملیاتی‌سازی"}
+              مبنای نسخه جدید
             </button>
           ) : null}
-          <button type="button" className="text-xs font-semibold text-primary" onClick={onRestore}>
-            مبنای نسخه جدید
-          </button>
         </div>
       </td>
     </tr>
@@ -582,24 +744,11 @@ function CompareVersionSelectors({
   );
 }
 
-function VersionPanelLoading() {
+function VersionPanelLoading({ label = "در حال پردازش…" }: { label?: string }) {
   return (
     <div className="flex items-center gap-2 text-sm text-text-secondary">
       <LoaderCircle className="size-4 animate-spin" />
-      در حال پردازش…
-    </div>
-  );
-}
-
-function RestoreConflictList({ conflicts }: { conflicts: { message: string }[] }) {
-  return (
-    <div className="rounded-xl border border-warning/40 bg-warning/5 p-3">
-      <p className="text-sm font-bold text-warning">هشدار تعارض با وضعیت فعلی کارکنان</p>
-      <ul className="mt-2 list-disc pr-5 text-sm text-text-secondary">
-        {conflicts.map((c, i) => (
-          <li key={i}>{c.message}</li>
-        ))}
-      </ul>
+      {label}
     </div>
   );
 }

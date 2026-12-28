@@ -25,18 +25,24 @@ import {
 
 const SCROLL_TOP_LOAD_THRESHOLD = 72;
 
+export type EvaluationChatTimelineAnchor =
+  | "self_assessment_analysis"
+  | "final_evaluation_analysis";
+
 export type EvaluationChatTimelineInlineInsert = {
   key: string;
   content: ReactNode;
   /** قبل از اولین پیام تحلیل هم‌نوع؛ اگر نبود در انتهای لیست */
-  before: "self_assessment_analysis" | "final_evaluation_analysis";
+  before?: EvaluationChatTimelineAnchor;
+  /** بلافاصله بعد از اولین پیام تحلیل هم‌نوع */
+  after?: EvaluationChatTimelineAnchor;
 };
 
 function matchesInlineInsertAnchor(
   message: EvaluationAssignmentAiMessage,
-  before: EvaluationChatTimelineInlineInsert["before"],
+  anchor: EvaluationChatTimelineAnchor,
 ): boolean {
-  if (before === "self_assessment_analysis") {
+  if (anchor === "self_assessment_analysis") {
     return isSelfAssessmentAnalysisAiMessage(message);
   }
   return isFinalEvaluationAnalysisAiMessage(message);
@@ -318,15 +324,16 @@ export function EvaluationAiMessageTimeline({
           </div>
         ) : null}
         {optimisticMessages.some((m) => m.senderRole !== "AI") && isAwaitingAi ? (
-          <div
-            className="rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-4 text-sm text-text-secondary"
-            aria-busy="true"
-          >
-            <LoaderCircle
-              className="mb-2 size-4 animate-spin text-primary"
-              aria-hidden="true"
-            />
-            {awaitingStatusLabel ?? "دستیار در حال آماده‌سازی پاسخ است…"}
+          <div className="flex w-full justify-end py-1" aria-busy="true">
+            <div className="inline-flex w-fit max-w-[min(42rem,92%)] items-center gap-2 text-xs leading-5 text-text-secondary">
+              <LoaderCircle
+                className="size-4 shrink-0 animate-spin text-primary"
+                aria-hidden="true"
+              />
+              <span>
+                {awaitingStatusLabel ?? "دستیار در حال آماده‌سازی پاسخ است…"}
+              </span>
+            </div>
           </div>
         ) : null}
         {inlineAfterMessages}
@@ -438,7 +445,7 @@ function EvaluationAiMessageList({
       if (insertedInlineKeys.has(insert.key)) {
         continue;
       }
-      if (matchesInlineInsertAnchor(message, insert.before)) {
+      if (insert.before && matchesInlineInsertAnchor(message, insert.before)) {
         nodes.push(wrapInlineInsert(insert));
         insertedInlineKeys.add(insert.key);
       }
@@ -472,10 +479,20 @@ function EvaluationAiMessageList({
         stackedLayout={stackedLayout}
       />,
     );
+
+    for (const insert of inlineTimelineInserts) {
+      if (insertedInlineKeys.has(insert.key)) {
+        continue;
+      }
+      if (insert.after && matchesInlineInsertAnchor(message, insert.after)) {
+        nodes.push(wrapInlineInsert(insert));
+        insertedInlineKeys.add(insert.key);
+      }
+    }
   }
 
   for (const insert of inlineTimelineInserts) {
-    if (!insertedInlineKeys.has(insert.key)) {
+    if (!insertedInlineKeys.has(insert.key) && insert.before) {
       nodes.push(wrapInlineInsert(insert));
       insertedInlineKeys.add(insert.key);
     }

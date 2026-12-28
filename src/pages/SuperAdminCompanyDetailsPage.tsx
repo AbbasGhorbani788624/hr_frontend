@@ -220,6 +220,12 @@ export function SuperAdminCompanyDetailsPage() {
                 {company.industry}
                 {company.subIndustry ? ` · ${company.subIndustry}` : ""}
               </p>
+              <Link
+                to={`/org-structure/versions?companyId=${encodeURIComponent(company.id)}`}
+                className="mt-3 inline-flex text-sm font-semibold text-primary hover:underline"
+              >
+                نسخه‌ها و گردش کار ساختار سازمانی
+              </Link>
             </div>
           </div>
           <span

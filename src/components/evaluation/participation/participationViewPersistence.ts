@@ -59,6 +59,13 @@ export function participationViewFromSearchParam(
   return null;
 }
 
+/** کارتابل کار برای فیلتر تب‌ها وقتی `view` در URL نیست = ارزیابی‌شونده */
+export function participationWorkbenchLensFromSearchParam(
+  raw: string | null,
+): "evaluatee" | "evaluator" {
+  return raw === "evaluator" ? "evaluator" : "evaluatee";
+}
+
 export function participationCartableBackUrl(
   view?: ParticipationCartableView,
 ): string {
@@ -70,7 +77,13 @@ export function participationCartableBackUrl(
 }
 
 /** Main IA tab on `/evaluation/participation` (distinct from role switch). */
-export type ParticipationPageTab = "work" | "archives" | "cycles";
+export type ParticipationPageTab =
+  | "work"
+  | "self-assessments"
+  | "final-analysis"
+  | "development-plans"
+  | "archives"
+  | "cycles";
 
 export type ParticipationPageBucket = "ALL" | "ACTION_REQUIRED" | "WAITING";
 
@@ -79,6 +92,15 @@ export function participationPageTabFromSearchParam(
 ): ParticipationPageTab {
   if (raw === "archives" || raw === "cycles") {
     return raw;
+  }
+  if (raw === "self-assessments" || raw === "self_assessments") {
+    return "self-assessments";
+  }
+  if (raw === "final-analysis" || raw === "final_analysis") {
+    return "final-analysis";
+  }
+  if (raw === "development-plans" || raw === "development_plans") {
+    return "development-plans";
   }
   return "work";
 }
@@ -102,7 +124,7 @@ export function applyParticipationPageSearchParams(
 ) {
   if (options.view === "evaluatee") {
     params.delete("view");
-  } else if (options.view !== "admin") {
+  } else {
     params.set("view", options.view);
   }
 

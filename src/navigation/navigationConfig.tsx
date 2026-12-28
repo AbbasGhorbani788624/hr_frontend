@@ -2,6 +2,7 @@ import {
   Building2,
   ClipboardCheck,
   GitBranch,
+  History,
   Home,
   LayoutDashboard,
   Inbox,
@@ -101,7 +102,18 @@ export const tenantNavGroups: NavGroupConfig[] = [
         label: "ساختار سازمانی",
         icon: GitBranch,
         to: "/structure",
-        requiredPermissions: ["departments.read", "positions.read", "jobs.read"],
+        companyAdminOnly: true,
+      },
+      {
+        id: "org-structure-versions",
+        label: "نسخه‌های ساختار",
+        icon: History,
+        to: "/org-structure/versions",
+        requiredPermissions: [
+          "departments.read",
+          "org_structure.version.approve",
+          "org_structure.version.publish",
+        ],
       },
       {
         id: "expectations",

@@ -8,12 +8,14 @@ type FormProps = ComponentProps<typeof EvaluationSelfAssessmentInlineChatForm>;
 type Props = Omit<FormProps, "formKind" | "embedded"> & {
   authorName?: string | null;
   createdAt?: string | null;
+  recapAfterAnalysis?: boolean;
 };
 
 export function EvaluationFinalEvaluationTimelineBlock({
   authorName,
   createdAt,
   evaluateeSubmitted,
+  recapAfterAnalysis = false,
   ...formProps
 }: Props) {
   const roleLabel = "ارزیاب";
@@ -48,6 +50,12 @@ export function EvaluationFinalEvaluationTimelineBlock({
           </p>
         </div>
       </header>
+      {recapAfterAnalysis ? (
+        <p className="mt-2 text-[11px] leading-5 text-text-secondary">
+          پاسخ‌های ثبت‌شده ارزیاب پس از تحلیل نهایی — برای مرور سطح هر هدف و توضیحات
+          تکمیلی.
+        </p>
+      ) : null}
       <div className="mt-3">
         <EvaluationSelfAssessmentInlineChatForm
           {...formProps}

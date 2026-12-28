@@ -255,7 +255,7 @@ export function EvaluationCycleAssignmentsTable({
                   </td>
                   <td className={dataTableBodyCellClassName}>
                     <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${assignmentStatusBadgeClass(assignment.status)}`}
+                      className={`text-xs font-semibold ${assignmentStatusBadgeClass(assignment.status)}`}
                     >
                       {evaluationAssignmentStatusLabel(assignment.status)}
                     </span>

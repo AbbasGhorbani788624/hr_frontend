@@ -21,6 +21,10 @@ import {
   participationDisplayCtaForRow,
   participationWorkspaceLinkFromState,
 } from "./participationAssignmentWorkspace";
+import {
+  isDevelopmentPlanParticipationAction,
+  participationDevelopmentPlanHref,
+} from "./participationDevelopmentPlanNav";
 
 export type ParticipationRowCounterparty = "EVALUATEE" | "EVALUATOR";
 
@@ -203,11 +207,14 @@ function ParticipationAssignmentWorkspaceLink({
   const { tab } = participationWorkspaceLinkFromState(assignment, actionState);
   const cta = participationDisplayCtaForRow(assignment, actionState);
   const heightClass = compact ? "h-9 px-3 text-xs" : "h-10 px-4 text-sm";
+  const href = isDevelopmentPlanParticipationAction(actionState?.nextAction)
+    ? participationDevelopmentPlanHref(assignment.id)
+    : participationAssignmentWorkspaceHref(assignment.id, tab, {
+        cartableView,
+      });
   return (
     <Link
-      to={participationAssignmentWorkspaceHref(assignment.id, tab, {
-        cartableView,
-      })}
+      to={href}
       className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-white hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${heightClass}`}
     >
       {cta}

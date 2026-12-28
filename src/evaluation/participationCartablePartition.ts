@@ -48,6 +48,29 @@ export function splitActiveByTracking(
   return splitActiveParticipationByBucket(active, lens);
 }
 
+/** تخصیص‌های COMPLETED با کار باز (نتیجه / برنامه توسعه) در «کارهای من». */
+export function participationAssignmentsForWorkTab(
+  assignments: EvaluationParticipationAssignment[],
+  lens: "evaluatee" | "evaluator",
+): EvaluationParticipationAssignment[] {
+  const role = lens === "evaluatee" ? "EVALUATEE" : "EVALUATOR";
+  const { active, archives } = partitionParticipationAssignments(
+    assignments,
+    role,
+  );
+  const actionableCompleted = archives.filter((assignment) => {
+    if (assignment.status !== "COMPLETED") {
+      return false;
+    }
+    const state = resolveParticipationAction(assignment, lens);
+    return (
+      state.actionBucket === "ACTION_REQUIRED" ||
+      state.actionBucket === "WAITING"
+    );
+  });
+  return [...active, ...actionableCompleted];
+}
+
 /** @deprecated Use resolveParticipationAction + hintFa */
 export function classifyParticipationTracking(
   assignment: ParticipationPolicyAssignment,

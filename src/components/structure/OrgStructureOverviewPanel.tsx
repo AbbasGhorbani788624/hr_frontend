@@ -14,6 +14,8 @@ import {
   buildDepartmentTreeFlow,
   buildPositionTreeFlow,
 } from "./buildCompanyStructureFlow";
+import { fetchDraftContent } from "../../lib/orgStructureVersionDraftApi";
+import { mapSnapshotToStructureFlowInput } from "../../lib/mapSnapshotToStructureFlow";
 
 type Dept = {
   id: string;
@@ -47,18 +49,26 @@ type PositionRelation = {
 export function OrgStructureOverviewPanel({
   companyId,
   companyName,
+  draftVersionId,
 }: {
   companyId: string;
   companyName: string;
+  draftVersionId?: string;
 }) {
   const [tab, setTab] = useState<"map" | "units" | "positions">("map");
   const [asOfDate, setAsOfDate] = useState(() =>
     new Date().toISOString().slice(0, 10),
   );
 
+  const draftContentQuery = useQuery({
+    queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+    enabled: Boolean(companyId && draftVersionId),
+    queryFn: () => fetchDraftContent(companyId, draftVersionId!),
+  });
+
   const query = useQuery({
     queryKey: ["company", companyId, "org-structure-overview", asOfDate],
-    enabled: Boolean(companyId),
+    enabled: Boolean(companyId) && !draftVersionId,
     queryFn: async () =>
       (
         await api.get<{
@@ -86,37 +96,66 @@ export function OrgStructureOverviewPanel({
 
   const employeesQuery = useQuery({
     queryKey: ["company", companyId, "org-structure-employees"],
-    enabled: Boolean(companyId) && tab === "map",
+    enabled: Boolean(companyId) && tab === "map" && !draftVersionId,
     queryFn: () => fetchEmployeeProfileOptions(companyId),
   });
 
-  const flow = useMemo(
-    () =>
-      buildCompanyStructureFlow({
+  const snapshotOverview = useMemo(() => {
+    if (!draftVersionId || !draftContentQuery.data) {
+      return null;
+    }
+    return mapSnapshotToStructureFlowInput(draftContentQuery.data);
+  }, [draftVersionId, draftContentQuery.data]);
+
+  const flow = useMemo(() => {
+    if (snapshotOverview) {
+      return buildCompanyStructureFlow({
         companyName,
-        departments: query.data?.departments ?? [],
-        positions: query.data?.positions ?? [],
-        positionRelations: query.data?.positionRelations ?? [],
-        jobs: query.data?.jobs ?? [],
-        positionJobLinks: query.data?.positionJobLinks ?? [],
-        employees: employeesQuery.data ?? [],
-      }),
-    [companyName, employeesQuery.data, query.data],
-  );
+        departments: snapshotOverview.departments as Dept[],
+        positions: snapshotOverview.positions as OverviewPosition[],
+        positionRelations: snapshotOverview.positionRelations as PositionRelation[],
+        jobs: snapshotOverview.jobs,
+        positionJobLinks: snapshotOverview.positionJobLinks.map((link) => ({
+          ...link,
+          validFrom: null,
+          validTo: null,
+          employeeCount: 0,
+        })),
+        employees: snapshotOverview.employees,
+      });
+    }
+    return buildCompanyStructureFlow({
+      companyName,
+      departments: query.data?.departments ?? [],
+      positions: query.data?.positions ?? [],
+      positionRelations: query.data?.positionRelations ?? [],
+      jobs: query.data?.jobs ?? [],
+      positionJobLinks: query.data?.positionJobLinks ?? [],
+      employees: employeesQuery.data ?? [],
+    });
+  }, [companyName, employeesQuery.data, query.data, snapshotOverview]);
+
+  const positionRelationsForTree = snapshotOverview
+    ? (snapshotOverview.positionRelations as PositionRelation[])
+    : (query.data?.positionRelations ?? []);
+
   const departmentFlow = useMemo(
     () => buildDepartmentTreeFlow(flow.nodes, flow.edges),
     [flow],
   );
   const positionFlow = useMemo(
-    () =>
-      buildPositionTreeFlow(
-        flow.nodes,
-        query.data?.positionRelations ?? [],
-      ),
-    [flow.nodes, query.data?.positionRelations],
+    () => buildPositionTreeFlow(flow.nodes, positionRelationsForTree),
+    [flow.nodes, positionRelationsForTree],
   );
 
-  if (query.isLoading) {
+  const isLoading = draftVersionId
+    ? draftContentQuery.isLoading
+    : query.isLoading;
+
+  const isError = draftVersionId ? draftContentQuery.isError : query.isError;
+  const queryError = draftVersionId ? draftContentQuery.error : query.error;
+
+  if (isLoading) {
     return (
       <div className="flex items-center gap-2 p-8 text-sm text-text-secondary">
         <LoaderCircle className="size-5 animate-spin" />
@@ -125,25 +164,46 @@ export function OrgStructureOverviewPanel({
     );
   }
 
-  if (query.isError) {
+  if (isError) {
     return (
       <p className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger" role="alert">
-        {getApiErrorMessage(query.error, "بارگذاری نمای ساختار سازمانی ناموفق بود.")}
+        {getApiErrorMessage(queryError, "بارگذاری نمای ساختار سازمانی ناموفق بود.")}
       </p>
     );
   }
 
-  const stats = query.data?.stats;
+  const stats = draftVersionId
+    ? snapshotOverview
+      ? {
+          departmentCount: snapshotOverview.departments.length,
+          positionCount: snapshotOverview.positions.length,
+          vacantPositions: snapshotOverview.positions.filter(
+            (row) => row.occupantCount === 0,
+          ).length,
+          departmentsWithoutManagerPosition: 0,
+          departmentsWithVacantManagerSeat: 0,
+          positionsWithoutJobLink: 0,
+        }
+      : undefined
+    : query.data?.stats;
+
+  const overviewAsOfDate = draftVersionId
+    ? (snapshotOverview?.asOfDate ?? asOfDate)
+    : asOfDate;
 
   return (
     <div className="space-y-4">
       <label className="flex flex-wrap items-center gap-3 text-sm font-medium text-text-primary">
         تاریخ مرجع نمای ساختار
         <PersianDatePicker
-          value={asOfDate}
-          onChange={setAsOfDate}
-          className="h-10 w-44 rounded-xl border border-border bg-background px-3 text-sm"
+          value={overviewAsOfDate}
+          onChange={draftVersionId ? () => {} : setAsOfDate}
+          disabled={Boolean(draftVersionId)}
+          className="h-10 w-44 rounded-xl border border-border bg-background px-3 text-sm disabled:opacity-70"
         />
+        {draftVersionId ? (
+          <span className="text-xs text-text-secondary">(تاریخ ثبت Snapshot)</span>
+        ) : null}
       </label>
       {stats ? (
         <div className="grid gap-2 text-xs sm:grid-cols-3">
@@ -190,12 +250,12 @@ export function OrgStructureOverviewPanel({
       </div>
 
       {tab === "map" ? (
-        employeesQuery.isLoading ? (
+        !draftVersionId && employeesQuery.isLoading ? (
           <div className="flex items-center gap-2 rounded-xl border border-border bg-surface p-8 text-sm text-text-secondary">
             <LoaderCircle className="size-5 animate-spin" />
             در حال بارگذاری کارکنان شرکت و ارتباط‌های سازمانی…
           </div>
-        ) : employeesQuery.isError ? (
+        ) : !draftVersionId && employeesQuery.isError ? (
           <p className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger" role="alert">
             {getApiErrorMessage(employeesQuery.error, "بارگذاری کارکنان شرکت ناموفق بود.")}
           </p>

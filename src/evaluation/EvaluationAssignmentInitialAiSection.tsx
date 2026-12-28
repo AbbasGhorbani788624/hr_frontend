@@ -47,6 +47,7 @@ import {
   type WorkspaceProgressStep,
 } from "../components/evaluation/EvaluationAssignmentWorkspaceProgress";
 import { useEvaluationAiMessages } from "./hooks/useEvaluationAiMessages";
+import { AssignmentEvaluateeSelfAssessmentAnalysisPanel } from "../components/evaluation/assignment/AssignmentEvaluateeSelfAssessmentAnalysisPanel";
 import "@/ai-studio.css";
 
 type Props = {
@@ -617,6 +618,18 @@ export function EvaluationAssignmentInitialAiSection({
         className="mt-4"
         steps={workspaceProgressSteps}
       />
+
+      {isEvaluatee ? (
+        <AssignmentEvaluateeSelfAssessmentAnalysisPanel
+          assessment={assessment}
+          onRetryAnalysis={
+            assessment?.analysisError
+              ? () => retryAnalysisMutation.mutate()
+              : undefined
+          }
+          isRetryingAnalysis={retryAnalysisMutation.isPending}
+        />
+      ) : null}
 
       <div className="mt-5">
         {!initialPhaseOpen &&

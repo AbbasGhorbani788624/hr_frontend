@@ -68,7 +68,7 @@ export function ParticipationAssignmentDetailPanel({
             وضعیت دوره: {evaluationCycleStatusLabel(assignment.cycle?.status)} ·
             وضعیت ارزیابی:{" "}
             <span
-              className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${assignmentStatusBadgeClass(assignment.status)}`}
+              className={`text-xs font-semibold ${assignmentStatusBadgeClass(assignment.status)}`}
             >
               {evaluationAssignmentStatusLabel(assignment.status)}
             </span>

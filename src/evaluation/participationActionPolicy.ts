@@ -18,6 +18,11 @@ export type NextAction =
   | "REVIEW_SELF_ASSESSMENT"
   | "COMPLETE_FINAL_EVALUATION"
   | "VIEW_RESULT"
+  | "REQUEST_DEVELOPMENT_PLAN"
+  | "REQUEST_DEVELOPMENT_ACTIONS"
+  | "CONTINUE_DEVELOPMENT_PLAN"
+  | "UPDATE_DEVELOPMENT_PROGRESS"
+  | "VIEW_DEVELOPMENT_PLAN"
   | "WAITING"
   | "NONE";
 
@@ -48,6 +53,11 @@ export type ParticipationPolicyEnrichment = {
   resultPublishedAt?: string | null;
   resultStatus?: "DRAFT" | "PUBLISHED" | null;
   finalFormStatus?: "DRAFT" | "SUBMITTED" | null;
+  developmentPlanStatus?:
+    | import("./api").DevelopmentPlanDisplayStatus
+    | null;
+  developmentPlanHasOpenProgress?: boolean;
+  developmentPlanActionsRequested?: boolean;
 };
 
 export function mergeParticipationPolicyEnrichment(
@@ -67,6 +77,137 @@ export function mergeParticipationPolicyEnrichment(
       enrichment.resultStatus !== undefined
         ? enrichment.resultStatus
         : (assignment.resultStatus ?? undefined),
+    developmentPlanStatus:
+      enrichment.developmentPlanStatus !== undefined
+        ? enrichment.developmentPlanStatus
+        : (assignment.developmentPlanStatus ?? undefined),
+    developmentPlanHasOpenProgress:
+      enrichment.developmentPlanHasOpenProgress !== undefined
+        ? enrichment.developmentPlanHasOpenProgress
+        : (assignment.developmentPlanHasOpenProgress ?? undefined),
+    developmentPlanActionsRequested:
+      enrichment.developmentPlanActionsRequested !== undefined
+        ? enrichment.developmentPlanActionsRequested
+        : (assignment.developmentPlanActionsRequested ?? undefined),
+  };
+}
+
+function resolveDevelopmentPlanStatus(
+  assignment: ParticipationPolicyAssignment,
+  enrichment: ParticipationPolicyEnrichment,
+): import("./api").DevelopmentPlanDisplayStatus {
+  const merged = mergeParticipationPolicyEnrichment(assignment, enrichment);
+  const raw = merged.developmentPlanStatus;
+  if (!raw || raw === "NOT_REQUESTED") {
+    return "NOT_REQUESTED";
+  }
+  return raw;
+}
+
+function resolveEvaluateeDevelopmentPlanParticipation(
+  assignment: ParticipationPolicyAssignment,
+  enrichment: ParticipationPolicyEnrichment,
+): FinalizePartial | null {
+  if (!isParticipationResultPublished(enrichment)) {
+    return null;
+  }
+  const planStatus = resolveDevelopmentPlanStatus(assignment, enrichment);
+  if (planStatus === "NOT_REQUESTED") {
+    return {
+      actionBucket: "ACTION_REQUIRED",
+      nextAction: "REQUEST_DEVELOPMENT_PLAN",
+      waitingOn: null,
+      hintFaOverride:
+        "پس از انتشار نتیجه می‌توانید برنامه توسعه فردی درخواست کنید",
+    };
+  }
+  if (
+    planStatus === "GENERATING_NARRATIVE" ||
+    planStatus === "GENERATING_ACTIONS"
+  ) {
+    return {
+      actionBucket: "WAITING",
+      nextAction: "WAITING",
+      waitingOn: "SYSTEM",
+      hintFaOverride: "برنامه توسعه در حال آماده‌سازی توسط هوش مصنوعی است",
+    };
+  }
+  if (planStatus === "FAILED") {
+    return {
+      actionBucket: "ACTION_REQUIRED",
+      nextAction: "REQUEST_DEVELOPMENT_PLAN",
+      waitingOn: null,
+      hintFaOverride: "تهیه پیش‌نویس برنامه ناموفق بود؛ دوباره درخواست دهید",
+    };
+  }
+  if (planStatus === "NARRATIVE_READY") {
+    const merged = mergeParticipationPolicyEnrichment(assignment, enrichment);
+    if (!merged.developmentPlanActionsRequested) {
+      return {
+        actionBucket: "ACTION_REQUIRED",
+        nextAction: "REQUEST_DEVELOPMENT_ACTIONS",
+        waitingOn: null,
+        hintFaOverride:
+          "پیش‌نویس برنامه را بخوانید؛ سپس درخواست تولید اقدامات دهید",
+      };
+    }
+    return {
+      actionBucket: "ACTION_REQUIRED",
+      nextAction: "CONTINUE_DEVELOPMENT_PLAN",
+      waitingOn: null,
+      hintFaOverride: "توضیحات اجرا را وارد کنید و اقدامات را تولید کنید",
+    };
+  }
+  if (planStatus === "ACTIONS_DRAFT") {
+    return {
+      actionBucket: "ACTION_REQUIRED",
+      nextAction: "CONTINUE_DEVELOPMENT_PLAN",
+      waitingOn: null,
+      hintFaOverride:
+        "اقدامات آماده است؛ تاریخ‌ها را بازبینی و برنامه را تأیید کنید",
+    };
+  }
+  if (planStatus === "LOCKED") {
+    const merged = mergeParticipationPolicyEnrichment(assignment, enrichment);
+    if (merged.developmentPlanHasOpenProgress) {
+      return {
+        actionBucket: "ACTION_REQUIRED",
+        nextAction: "UPDATE_DEVELOPMENT_PROGRESS",
+        waitingOn: null,
+        hintFaOverride: "پیشرفت اقدامات برنامه توسعه را به‌روز کنید",
+      };
+    }
+  }
+  return null;
+}
+
+function resolveEvaluatorDevelopmentPlanParticipation(
+  assignment: ParticipationPolicyAssignment,
+  enrichment: ParticipationPolicyEnrichment,
+): FinalizePartial | null {
+  if (!isParticipationResultPublished(enrichment)) {
+    return null;
+  }
+  const planStatus = resolveDevelopmentPlanStatus(assignment, enrichment);
+  if (planStatus === "NOT_REQUESTED" || planStatus === "FAILED") {
+    return null;
+  }
+  if (
+    planStatus === "GENERATING_NARRATIVE" ||
+    planStatus === "GENERATING_ACTIONS"
+  ) {
+    return {
+      actionBucket: "WAITING",
+      nextAction: "WAITING",
+      waitingOn: "EVALUATEE",
+      hintFaOverride: "ارزیابی‌شونده در حال تهیه برنامه توسعه فردی است",
+    };
+  }
+  return {
+    actionBucket: "WAITING",
+    nextAction: "VIEW_DEVELOPMENT_PLAN",
+    waitingOn: "EVALUATEE",
+    hintFaOverride: "مشاهده برنامه توسعه فردی و پیشرفت اقدامات ارزیابی‌شونده",
   };
 }
 
@@ -265,6 +406,15 @@ function workspaceTabForNextAction(
   assignment: ParticipationPolicyAssignment,
   nextAction: NextAction,
 ): AssignmentWorkspaceTab {
+  if (
+    nextAction === "REQUEST_DEVELOPMENT_PLAN" ||
+    nextAction === "REQUEST_DEVELOPMENT_ACTIONS" ||
+    nextAction === "CONTINUE_DEVELOPMENT_PLAN" ||
+    nextAction === "UPDATE_DEVELOPMENT_PROGRESS" ||
+    nextAction === "VIEW_DEVELOPMENT_PLAN"
+  ) {
+    return "END";
+  }
   if (nextAction === "VIEW_RESULT" || nextAction === "COMPLETE_FINAL_EVALUATION") {
     return "END";
   }
@@ -341,7 +491,17 @@ function ctaLabelForState(
   if (assignment.status === "CLOSED" || assignment.status === "CANCELLED") {
     return "مشاهدهٔ سابقه";
   }
-  if (assignment.status === "COMPLETED" && nextAction !== "VIEW_RESULT") {
+  const devPlanCta =
+    nextAction === "REQUEST_DEVELOPMENT_PLAN" ||
+    nextAction === "REQUEST_DEVELOPMENT_ACTIONS" ||
+    nextAction === "CONTINUE_DEVELOPMENT_PLAN" ||
+    nextAction === "UPDATE_DEVELOPMENT_PROGRESS" ||
+    nextAction === "VIEW_DEVELOPMENT_PLAN";
+  if (
+    assignment.status === "COMPLETED" &&
+    nextAction !== "VIEW_RESULT" &&
+    !devPlanCta
+  ) {
     return "مشاهدهٔ سابقه";
   }
   switch (nextAction) {
@@ -363,6 +523,16 @@ function ctaLabelForState(
         : assignment.status === "COMPLETED"
           ? "مشاهدهٔ سابقه"
           : waitingCtaLabel(assignment, waitingOn, enrichment);
+    case "REQUEST_DEVELOPMENT_PLAN":
+      return "درخواست برنامه پیشنهادی";
+    case "REQUEST_DEVELOPMENT_ACTIONS":
+      return "درخواست تولید اقدامات";
+    case "CONTINUE_DEVELOPMENT_PLAN":
+      return "ادامه برنامه توسعه";
+    case "UPDATE_DEVELOPMENT_PROGRESS":
+      return "به‌روزرسانی پیشرفت";
+    case "VIEW_DEVELOPMENT_PLAN":
+      return "مشاهده پیشرفت برنامه توسعه";
     case "NONE":
     case "WAITING":
     default:
@@ -399,6 +569,16 @@ function actionHint(nextAction: NextAction): string {
       return "تکمیل فرم ارزیابی پایانی";
     case "VIEW_RESULT":
       return "نتیجه منتشرشده آماده مشاهده است";
+    case "REQUEST_DEVELOPMENT_PLAN":
+      return "برنامه پیشنهادی (پیش‌نویس) را درخواست کنید";
+    case "REQUEST_DEVELOPMENT_ACTIONS":
+      return "پس از مطالعه پیش‌نویس، تولید اقدامات را درخواست کنید";
+    case "CONTINUE_DEVELOPMENT_PLAN":
+      return "برنامه توسعه در انتظار تکمیل شماست";
+    case "UPDATE_DEVELOPMENT_PROGRESS":
+      return "ثبت پیشرفت اقدامات برنامه توسعه";
+    case "VIEW_DEVELOPMENT_PLAN":
+      return "برنامه توسعه فردی ارزیابی‌شونده";
     default:
       return "ادامه فرآیند ارزیابی";
   }
@@ -464,6 +644,20 @@ function resolveClosedOrCompleted(
   if (assignment.status === "COMPLETED") {
     const published = isParticipationResultPublished(enrichment);
     if (lens === "evaluatee" && published) {
+      const devPlan = resolveEvaluateeDevelopmentPlanParticipation(
+        assignment,
+        enrichment,
+      );
+      if (
+        devPlan &&
+        (devPlan.nextAction === "REQUEST_DEVELOPMENT_PLAN" ||
+          devPlan.nextAction === "REQUEST_DEVELOPMENT_ACTIONS" ||
+          devPlan.nextAction === "CONTINUE_DEVELOPMENT_PLAN" ||
+          devPlan.nextAction === "UPDATE_DEVELOPMENT_PROGRESS" ||
+          devPlan.actionBucket === "WAITING")
+      ) {
+        return finalizeState(assignment, lens, devPlan, enrichment);
+      }
       return finalizeState(
         assignment,
         lens,
@@ -474,6 +668,15 @@ function resolveClosedOrCompleted(
         },
         enrichment,
       );
+    }
+    if (lens === "evaluator" && published) {
+      const devPlan = resolveEvaluatorDevelopmentPlanParticipation(
+        assignment,
+        enrichment,
+      );
+      if (devPlan) {
+        return finalizeState(assignment, lens, devPlan, enrichment);
+      }
     }
     return finalizeState(
       assignment,
@@ -933,6 +1136,14 @@ export function resolveParticipationAction(
     finalFormStatus: merged.finalFormStatus ?? assignment.finalFormStatus,
     resultPublishedAt: merged.resultPublishedAt ?? assignment.resultPublishedAt,
     resultStatus: merged.resultStatus ?? assignment.resultStatus,
+    developmentPlanStatus:
+      merged.developmentPlanStatus ?? assignment.developmentPlanStatus,
+    developmentPlanHasOpenProgress:
+      merged.developmentPlanHasOpenProgress ??
+      assignment.developmentPlanHasOpenProgress,
+    developmentPlanActionsRequested:
+      merged.developmentPlanActionsRequested ??
+      assignment.developmentPlanActionsRequested,
   };
   switch (lens) {
     case "admin":
@@ -965,7 +1176,10 @@ export function splitActiveParticipationByBucket(
   const waiting: ParticipationPolicyAssignment[] = [];
 
   for (const assignment of assignments) {
-    if (isParticipationTerminalStatus(assignment.status)) {
+    if (
+      assignment.status === "CLOSED" ||
+      assignment.status === "CANCELLED"
+    ) {
       continue;
     }
     const state = resolveParticipationAction(assignment, lens);

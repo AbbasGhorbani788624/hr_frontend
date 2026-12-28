@@ -95,7 +95,7 @@ export function EvaluationSelfAssessmentInlineChatForm({
         <p className="mt-1 text-xs leading-6 text-text-secondary">
           {isFinalEvaluation
             ? evaluateeSubmitted
-              ? "پاسخ‌های ارزیابی نهایی برای هر هدف عملکردی (فقط مشاهده)."
+              ? "پاسخ‌های ارزیابی نهایی برای هر هدف عملکردی و توضیحات تکمیلی (فقط مشاهده)."
               : "برای هر هدف عملکردی یک سطح انتخاب کنید؛ پس از ارسال، تحلیل نهایی در همین گفتگو نمایش داده می‌شود."
             : evaluatorView
               ? evaluateeSubmitted

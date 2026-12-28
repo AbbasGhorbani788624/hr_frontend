@@ -360,10 +360,8 @@ export function EvaluationComposeAssignmentsSection({
                       </td>
                       <td className="p-3 align-center">
                         <span
-                          className={`inline-block rounded-full px-2 py-1 text-[11px] font-semibold ${
-                            valid
-                              ? "bg-success/10 text-success"
-                              : "bg-warning/10 text-warning"
+                          className={`text-[11px] font-semibold ${
+                            valid ? "text-success" : "text-warning"
                           }`}
                         >
                           {valid ? "معتبر" : "ناقص"}

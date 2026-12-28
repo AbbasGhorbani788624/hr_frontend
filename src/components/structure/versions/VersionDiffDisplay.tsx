@@ -41,6 +41,9 @@ export type VersionCompareResult = {
   jobFamilies: EntityCollectionDiff;
   jobLevels: EntityCollectionDiff;
   positionJobLinks: EntityCollectionDiff;
+  employeePositionAssignments?: EntityCollectionDiff;
+  employeeJobAssignments?: EntityCollectionDiff;
+  derivedPositionJobLinksNote?: string | null;
   positionFacets?: {
     byPosition: {
       positionLabel: string;
@@ -144,6 +147,12 @@ function orientCompareDiff(diff: VersionCompareResult): VersionCompareResult {
     jobFamilies: mirror(diff.jobFamilies),
     jobLevels: mirror(diff.jobLevels),
     positionJobLinks: mirror(diff.positionJobLinks),
+    employeePositionAssignments: diff.employeePositionAssignments
+      ? mirror(diff.employeePositionAssignments)
+      : undefined,
+    employeeJobAssignments: diff.employeeJobAssignments
+      ? mirror(diff.employeeJobAssignments)
+      : undefined,
     positionFacets: mirrorFacets(diff.positionFacets),
   };
 }
@@ -224,7 +233,10 @@ function EntityCollectionDiffBody({
   );
 }
 
-function totalEntityDiff(diff: EntityCollectionDiff) {
+function totalEntityDiff(diff?: EntityCollectionDiff) {
+  if (!diff) {
+    return 0;
+  }
   return diff.summary.added + diff.summary.removed + diff.summary.changed;
 }
 
@@ -267,6 +279,8 @@ export function VersionDiffDisplay({ diff: rawDiff }: { diff: VersionCompareResu
       totalEntityDiff(diff.jobLevels) +
       totalEntityDiff(diff.jobs) +
       totalEntityDiff(diff.positionJobLinks) +
+      totalEntityDiff(diff.employeePositionAssignments) +
+      totalEntityDiff(diff.employeeJobAssignments) +
       facetTotal >
     0;
 
@@ -321,11 +335,32 @@ export function VersionDiffDisplay({ diff: rawDiff }: { diff: VersionCompareResu
       </CollapsibleDiffGroup>
 
       <CollapsibleDiffGroup
-        title="پیوند پست و شغل (Snapshot)"
+        title="پیوند پست و شغل (مشتق از انتساب یا ثبت‌شده)"
         summary={diff.positionJobLinks.summary}
       >
+        {diff.derivedPositionJobLinksNote ? (
+          <p className="mb-2 px-1 text-xs text-text-secondary">{diff.derivedPositionJobLinksNote}</p>
+        ) : null}
         <EntityCollectionDiffBody diff={diff.positionJobLinks} />
       </CollapsibleDiffGroup>
+
+      {diff.employeePositionAssignments ? (
+        <CollapsibleDiffGroup
+          title="انتساب پست کارمند"
+          summary={diff.employeePositionAssignments.summary}
+        >
+          <EntityCollectionDiffBody diff={diff.employeePositionAssignments} />
+        </CollapsibleDiffGroup>
+      ) : null}
+
+      {diff.employeeJobAssignments ? (
+        <CollapsibleDiffGroup
+          title="انتساب شغل کارمند"
+          summary={diff.employeeJobAssignments.summary}
+        >
+          <EntityCollectionDiffBody diff={diff.employeeJobAssignments} />
+        </CollapsibleDiffGroup>
+      ) : null}
 
       {facetTotal > 0 ? (
         <details

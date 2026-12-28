@@ -35,6 +35,11 @@ import {
   DEPARTMENT_UNIT_ROLE_OPTIONS,
   type DepartmentUnitRole,
 } from "./departmentUnitRole";
+import { fetchDraftContent, createDraftDepartment, updateDraftDepartment, deleteDraftDepartment } from "../../lib/orgStructureVersionDraftApi";
+import {
+  mapSnapshotDepartmentsToLiveList,
+  mapSnapshotOrgLevelsToLive,
+} from "../../lib/structureDraftMappers";
 
 const MANAGER_POSITION_QUICK_CREATE = "__quick_create_manager_position__";
 
@@ -107,11 +112,16 @@ type DepartmentsSectionProps = {
   companyId: string;
   /** در گام واحدهای ساختار سازمانی: پست مدیر به واحد وصل نمی‌شود. */
   assignManagerPosition?: boolean;
+  /** پیش‌نویس نسخه — همان UI، فقط APIی Snapshot */
+  draftVersionId?: string;
+  onDraftMutated?: () => Promise<void>;
 };
 
 export function DepartmentsSection({
   companyId,
   assignManagerPosition = true,
+  draftVersionId,
+  onDraftMutated,
 }: DepartmentsSectionProps) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
@@ -162,11 +172,18 @@ export function DepartmentsSection({
   const [rootOnlyFilter, setRootOnlyFilter] = useState(false);
   const [parentFilterLabel, setParentFilterLabel] = useState(""); // reserved for parent picker label
 
+  const draftContentQuery = useQuery({
+    queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+    enabled: Boolean(companyId && draftVersionId),
+    queryFn: () => fetchDraftContent(companyId, draftVersionId!),
+  });
+
   const listQuery = useQuery({
     queryKey: [
       "company",
       companyId,
       "departments",
+      draftVersionId ?? "live",
       page,
       search,
       statusFilter,
@@ -176,9 +193,51 @@ export function DepartmentsSection({
       parentFilterId,
       rootOnlyFilter,
     ],
-    enabled: Boolean(companyId),
-    queryFn: async () =>
-      (
+    enabled: Boolean(companyId) && (!draftVersionId || Boolean(draftContentQuery.data)),
+    queryFn: async () => {
+      if (draftVersionId && draftContentQuery.data) {
+        const pageSize = 20;
+        let items = mapSnapshotDepartmentsToLiveList(draftContentQuery.data);
+        if (search) {
+          const q = search.toLowerCase();
+          items = items.filter(
+            (row) =>
+              row.name.toLowerCase().includes(q) ||
+              (row.code ?? "").toLowerCase().includes(q),
+          );
+        }
+        if (statusFilter) {
+          items = items.filter((row) => row.status === statusFilter);
+        }
+        if (salesFilter === "yes") {
+          items = items.filter((row) => row.isSalesUnit);
+        }
+        if (salesFilter === "no") {
+          items = items.filter((row) => !row.isSalesUnit);
+        }
+        if (levelFilterId) {
+          items = items.filter((row) => row.organizationalLevelId === levelFilterId);
+        }
+        if (unitRoleFilter) {
+          items = items.filter((row) => row.unitRole === unitRoleFilter);
+        }
+        if (rootOnlyFilter) {
+          items = items.filter((row) => !row.parent);
+        } else if (parentFilterId) {
+          items = items.filter((row) => row.parent?.id === parentFilterId);
+        }
+        const total = items.length;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        const slice = items.slice((page - 1) * pageSize, page * pageSize);
+        return {
+          success: true as const,
+          data: {
+            items: slice,
+            meta: { page, pageSize, total, totalPages },
+          },
+        };
+      }
+      return (
         await api.get<DepartmentsResponse>(
           `/companies/${encodeURIComponent(companyId)}/departments`,
           {
@@ -199,19 +258,24 @@ export function DepartmentsSection({
             },
           },
         )
-      ).data,
+      ).data;
+    },
   });
 
   const levelsQuery = useQuery({
-    queryKey: ["company", companyId, "organizational-levels"],
-    enabled: Boolean(companyId),
-    queryFn: async () =>
-      (
+    queryKey: ["company", companyId, "organizational-levels", draftVersionId ?? "live"],
+    enabled: Boolean(companyId) && (!draftVersionId || Boolean(draftContentQuery.data)),
+    queryFn: async () => {
+      if (draftVersionId && draftContentQuery.data) {
+        return mapSnapshotOrgLevelsToLive(draftContentQuery.data);
+      }
+      return (
         await api.get<{
           success: true;
           data: { id: string; name: string; rank: number }[];
         }>(`/companies/${encodeURIComponent(companyId)}/department-organizational-levels`)
-      ).data.data,
+      ).data.data;
+    },
   });
 
   type ManagerPickPosition = {
@@ -251,12 +315,19 @@ export function DepartmentsSection({
   }, [assignManagerPosition, isFormOpen, companyId, queryClient]);
 
   const invalidateDepartments = async () => {
-    await queryClient.invalidateQueries({
-      queryKey: ["company", companyId, "departments"],
-    });
-    await queryClient.invalidateQueries({
-      queryKey: ["company", companyId, "setup-progress"],
-    });
+    if (draftVersionId) {
+      await queryClient.invalidateQueries({
+        queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+      });
+      await onDraftMutated?.();
+    } else {
+      await queryClient.invalidateQueries({
+        queryKey: ["company", companyId, "departments"],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["company", companyId, "setup-progress"],
+      });
+    }
   };
 
   const resetForm = () => {
@@ -301,6 +372,23 @@ export function DepartmentsSection({
 
   const createMutation = useMutation({
     mutationFn: async () => {
+      if (draftVersionId) {
+        await createDraftDepartment(companyId, draftVersionId, {
+          name: name.trim(),
+          code: code.trim() || null,
+          description: description.trim() || null,
+          mission: mission.trim() || null,
+          process: process.trim() || null,
+          supplementaryDescription: supplementaryDescription.trim() || null,
+          parentEntityId: parentId || null,
+          organizationalLevelEntityId: organizationalLevelId || null,
+          managerPositionEntityId: null,
+          status: "ACTIVE",
+          isSalesUnit,
+          unitRole: unitRole || null,
+        });
+        return;
+      }
       const res = await api.post<{
         success: true;
         data: { id: string };
@@ -348,6 +436,21 @@ export function DepartmentsSection({
   const updateMutation = useMutation({
     mutationFn: async () => {
       if (!editingDept) {
+        return;
+      }
+      if (draftVersionId) {
+        await updateDraftDepartment(companyId, draftVersionId, editingDept.id, {
+          name: name.trim(),
+          code: code.trim() || null,
+          description: description.trim() || null,
+          mission: mission.trim() || null,
+          process: process.trim() || null,
+          supplementaryDescription: supplementaryDescription.trim() || null,
+          parentEntityId: parentId || null,
+          organizationalLevelEntityId: organizationalLevelId || null,
+          isSalesUnit,
+          unitRole: unitRole || null,
+        });
         return;
       }
       await api.patch(
@@ -398,6 +501,12 @@ export function DepartmentsSection({
       if (!deactivateTarget) {
         return;
       }
+      if (draftVersionId) {
+        await updateDraftDepartment(companyId, draftVersionId, deactivateTarget.id, {
+          status: "INACTIVE",
+        });
+        return;
+      }
       await api.post(
         `/companies/${encodeURIComponent(companyId)}/departments/${encodeURIComponent(deactivateTarget.id)}/deactivate`,
       );
@@ -415,6 +524,10 @@ export function DepartmentsSection({
   const hardDeleteMutation = useMutation({
     mutationFn: async () => {
       if (!hardDeleteTarget) {
+        return;
+      }
+      if (draftVersionId) {
+        await deleteDraftDepartment(companyId, draftVersionId, hardDeleteTarget.id);
         return;
       }
       await api.delete(

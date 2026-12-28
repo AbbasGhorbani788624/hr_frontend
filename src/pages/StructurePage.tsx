@@ -1,17 +1,13 @@
-import { useSearchParams } from "react-router";
+import { useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { useCompany } from "../company/CompanyContext";
 import { useStructureStepCompletion } from "../hooks/useStructureStepCompletion";
 import { CompanyAdminPage } from "../components/company/CompanyAdminPage";
-import { DepartmentsSection } from "../components/organization/DepartmentsSection";
-import { PositionsManagementSection } from "../components/positions/PositionsManagementSection";
 import {
   StructureFlowStepper,
   type StructureStepId,
 } from "../components/structure/StructureFlowStepper";
-import { StructureJobsStep } from "../components/structure/StructureJobsStep";
-import { OrgStructureOverviewPanel } from "../components/structure/OrgStructureOverviewPanel";
-import { OrgStructureVersionsPanel } from "../components/structure/OrgStructureVersionsPanel";
-import { StructureEmployeePlacementSection } from "../components/structure/StructureEmployeePlacementSection";
+import { StructureDesignSteps } from "../components/structure/StructureDesignSteps";
 import { searchParamsForStructureStep } from "../components/structure/structureStepSearchParams";
 
 const stepParam = (value: string | null): StructureStepId => {
@@ -32,57 +28,55 @@ const stepParam = (value: string | null): StructureStepId => {
 
 export function StructurePage() {
   const { companyId, companyName } = useCompany();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const step = stepParam(searchParams.get("step"));
   const completionQuery = useStructureStepCompletion(companyId);
 
+  useEffect(() => {
+    if (step === "versions") {
+      navigate("/org-structure/versions", { replace: true });
+    }
+  }, [navigate, step]);
+
   const setStep = (id: StructureStepId) => {
+    if (id === "versions") {
+      navigate("/org-structure/versions");
+      return;
+    }
     setSearchParams(searchParamsForStructureStep(searchParams, id));
   };
 
   return (
     <CompanyAdminPage title="" subtitle="" hidePageHeader>
-      <StructureFlowStepper
-        active={step}
-        onSelect={setStep}
-        completion={completionQuery.data}
-        completionLoading={completionQuery.isLoading}
-      />
-
-      <div className="mt-6">
-        {step === "units" &&
-          (companyId ? (
-            <DepartmentsSection companyId={companyId} assignManagerPosition={false} />
-          ) : (
-            <StructureTenantGate />
-          ))}
-        {step === "jobs" && companyId ? (
-          <StructureJobsStep companyId={companyId} />
-        ) : null}
-        {step === "positions" && (
-          <PositionsManagementSection
-            companyId={companyId}
-            showLegacyCompetencyTools={false}
-            showDepartmentField
-            showHierarchyField
+      {companyId ? (
+        <StructureDesignSteps
+          step={step}
+          onStepChange={setStep}
+          companyId={companyId}
+          companyName={companyName}
+          completion={completionQuery.data}
+          completionLoading={completionQuery.isLoading}
+          onVersionsStep={() => navigate("/org-structure/versions")}
+        />
+      ) : (
+        <>
+          <StructureFlowStepper
+            active={step}
+            onSelect={setStep}
+            completion={completionQuery.data}
+            completionLoading={completionQuery.isLoading}
           />
-        )}
-        {step === "assignments" &&
-          (companyId ? (
-            <StructureEmployeePlacementSection companyId={companyId} />
-          ) : (
+          <div className="mt-6">
             <StructureTenantGate />
-          ))}
-        {step === "overview" && companyId ? (
-          <OrgStructureOverviewPanel companyId={companyId} companyName={companyName} />
-        ) : null}
-        {step === "versions" &&
-          (companyId ? (
-            <OrgStructureVersionsPanel companyId={companyId} companyName={companyName} />
-          ) : (
-            <StructureTenantGate />
-          ))}
-      </div>
+          </div>
+        </>
+      )}
+      {step === "versions" && companyId ? (
+        <div className="mt-6 flex items-center gap-2 p-4 text-sm text-text-secondary">
+          در حال انتقال به صفحه نسخه‌ها…
+        </div>
+      ) : null}
     </CompanyAdminPage>
   );
 }

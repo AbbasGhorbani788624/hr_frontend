@@ -1,4 +1,5 @@
 import type { OrgStructureVersionContent } from "./orgStructureVersionTypes";
+import { effectiveVersionPositionJobLinks } from "./deriveVersionPositionJobLinks";
 
 export function mapVersionContentToFlowInput(content: OrgStructureVersionContent) {
   const deptById = new Map(
@@ -49,7 +50,7 @@ export function mapVersionContentToFlowInput(content: OrgStructureVersionContent
     title: j.title,
   }));
 
-  const positionJobLinks = content.positionJobLinks.map((l) => ({
+  const positionJobLinks = effectiveVersionPositionJobLinks(content).map((l) => ({
     positionId: l.positionEntityId,
     jobId: l.jobEntityId,
     validFrom: l.validFrom,

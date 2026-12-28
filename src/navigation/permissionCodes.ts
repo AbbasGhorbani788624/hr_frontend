@@ -35,6 +35,8 @@ export const ASSIGNABLE_PERMISSION_CODES = [
   "employee_competencies.approve",
   "profile.ai_compare.read",
   "organization.audit.read",
+  "org_structure.version.approve",
+  "org_structure.version.publish",
 ] as const;
 
 export type AssignablePermissionCode =

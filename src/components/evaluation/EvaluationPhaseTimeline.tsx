@@ -78,7 +78,7 @@ export function EvaluationPhaseTimeline({
                 </p>
               </div>
               <span
-                className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${phaseStatusBadgeClass(visualStatus)}`}
+                className={`inline-flex shrink-0 text-xs font-semibold ${phaseStatusBadgeClass(visualStatus)}`}
               >
                 {evaluationPhaseTimelineStatusLabel(phase, visualStatus)}
               </span>
@@ -201,7 +201,7 @@ function CompactPhaseRow({
             {evaluationPhaseLabel(phase.phase)}
           </p>
           <span
-            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${phaseStatusBadgeClass(visualStatus)}`}
+            className={`inline-flex text-xs font-semibold ${phaseStatusBadgeClass(visualStatus)}`}
           >
             {evaluationPhaseTimelineStatusLabel(phase, visualStatus)}
           </span>

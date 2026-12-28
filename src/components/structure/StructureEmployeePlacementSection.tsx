@@ -1,5 +1,7 @@
 import { Select } from "../ui/Select";
 import { useEffect, useMemo, useState } from "react";
+import { fetchDraftContent } from "../../lib/orgStructureVersionDraftApi";
+import { createDraftPlacementAdapter } from "../../lib/structure-adapters/draftPlacementAdapter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { LoaderCircle } from "lucide-react";
@@ -161,10 +163,32 @@ async function saveEmployeePlacement(
 
 export function StructureEmployeePlacementSection({
   companyId,
+  draftVersionId,
+  onDraftMutated,
 }: {
   companyId: string;
+  draftVersionId?: string;
+  onDraftMutated?: () => Promise<void>;
 }) {
   const queryClient = useQueryClient();
+
+  const draftContentQuery = useQuery({
+    queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+    enabled: Boolean(companyId && draftVersionId),
+    queryFn: () => fetchDraftContent(companyId, draftVersionId!),
+  });
+
+  const placementAdapter = useMemo(() => {
+    if (!draftVersionId || !draftContentQuery.data) {
+      return null;
+    }
+    return createDraftPlacementAdapter(
+      companyId,
+      draftVersionId,
+      draftContentQuery.data,
+      queryClient,
+    );
+  }, [companyId, draftVersionId, draftContentQuery.data, queryClient]);
   const [page, setPage] = useState(1);
   const {
     draft: searchDraft,
@@ -200,9 +224,52 @@ export function StructureEmployeePlacementSection({
       filterPositionId,
       filterJobId,
     ],
-    enabled: Boolean(companyId),
-    queryFn: async () =>
-      (
+    enabled: Boolean(companyId) && (!draftVersionId || Boolean(placementAdapter)),
+    queryFn: async () => {
+      if (placementAdapter) {
+        const result = await placementAdapter.listEmployeeRows({
+          page,
+          limit: pageSize,
+          search: search || undefined,
+        });
+        let rows = result.rows;
+        if (filterPositionId) {
+          rows = rows.filter((row) => row.activePositionId === filterPositionId);
+        }
+        if (filterJobId) {
+          rows = rows.filter((row) => row.activeJobId === filterJobId);
+        }
+        const data: EmployeeRow[] = rows.map((row) => {
+          const nameParts = row.displayName.trim().split(/\s+/);
+          return {
+            id: row.employeeId,
+            employeeCode: row.employeeCode,
+            employmentStatus: "ACTIVE",
+            person: {
+              firstName: nameParts[0] ?? row.displayName,
+              lastName: nameParts.slice(1).join(" "),
+            },
+            user: null,
+            orgContext: {
+              workDepartmentName: null,
+              positionTitle: row.activePositionTitle,
+              jobTitle: row.activeJobTitle,
+              positionAssignmentTiming: row.positionStatus ?? "—",
+              jobAssignmentTiming: row.jobStatus ?? "—",
+            },
+          };
+        });
+        return {
+          success: true as const,
+          data,
+          pagination: {
+            page,
+            total: result.total,
+            totalPages: result.totalPages,
+          },
+        };
+      }
+      return (
         await api.get<{
           success: true;
           data: EmployeeRow[];
@@ -227,17 +294,29 @@ export function StructureEmployeePlacementSection({
             ...(filterJobId ? { jobId: filterJobId } : {}),
           },
         })
-      ).data,
+      ).data;
+    },
   });
 
   const catalogsQuery = useQuery({
-    queryKey: ["company", companyId, "structure-placement", "catalogs"],
-    queryFn: async () => ({
-      jobs: await fetchAllActiveJobs(),
-      positions: await fetchAllActivePositions(),
-      departments: await fetchAllActiveDepartments(companyId),
-    }),
-    enabled: Boolean(companyId),
+    queryKey: [
+      "company",
+      companyId,
+      "structure-placement",
+      "catalogs",
+      draftVersionId ?? "live",
+    ],
+    queryFn: async () => {
+      if (placementAdapter) {
+        return placementAdapter.getCatalogs();
+      }
+      return {
+        jobs: await fetchAllActiveJobs(),
+        positions: await fetchAllActivePositions(),
+        departments: await fetchAllActiveDepartments(companyId),
+      };
+    },
+    enabled: Boolean(companyId) && (!draftVersionId || Boolean(placementAdapter)),
   });
 
   const assignmentPrefillQuery = useQuery({
@@ -248,9 +327,31 @@ export function StructureEmployeePlacementSection({
       "prefill",
       modalEmployee?.id,
     ],
-    enabled: Boolean(companyId && modalEmployee),
+    enabled: Boolean(companyId && modalEmployee) && (!draftVersionId || Boolean(placementAdapter)),
     queryFn: async () => {
       const employeeId = modalEmployee!.id;
+      if (placementAdapter) {
+        const snapshot = await placementAdapter.getEmployeeAssignments(employeeId);
+        return {
+          positionRows: snapshot.positionAssignments.map((row) => ({
+            id: row.id,
+            positionId: row.positionEntityId,
+            workDepartmentId: row.workDepartmentEntityId,
+            status: row.status,
+            startDate: row.startDate,
+            endDate: row.endDate,
+            isPrimary: row.isPrimary,
+          })),
+          jobRows: snapshot.jobAssignments.map((row) => ({
+            id: row.id,
+            jobId: row.jobEntityId,
+            status: row.status,
+            startDate: row.startDate,
+            endDate: row.endDate,
+            isPrimary: row.isPrimary,
+          })),
+        };
+      }
       const [positions, jobs] = await Promise.all([
         api.get<{ success: true; data: PositionAssignment[] }>(
           `/companies/${encodeURIComponent(companyId)}/employees/${encodeURIComponent(employeeId)}/position-assignments`,
@@ -295,6 +396,16 @@ export function StructureEmployeePlacementSection({
       if (!prefill) {
         throw new Error("در حال بارگذاری انتساب‌های فعلی…");
       }
+      if (placementAdapter) {
+        await placementAdapter.applyPlacement(modalEmployee.id, {
+          positionEntityId: form.positionId,
+          jobEntityId: form.jobId,
+          workDepartmentEntityId: form.workDepartmentId || null,
+          startDate: form.startDate,
+          previousPositionEndDate: form.previousPositionEndDate,
+        });
+        return;
+      }
       await saveEmployeePlacement(
         companyId,
         modalEmployee.id,
@@ -306,15 +417,20 @@ export function StructureEmployeePlacementSection({
     onSuccess: async () => {
       toast.success("جایگاه سازمانی ذخیره شد.");
       setModalEmployee(null);
-      await queryClient.invalidateQueries({
-        queryKey: ["company", companyId, "structure-placement"],
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ["company", companyId, "employees"],
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ["company", companyId, "structure-step-completion"],
-      });
+      if (placementAdapter) {
+        await placementAdapter.invalidateQueries();
+        await onDraftMutated?.();
+      } else {
+        await queryClient.invalidateQueries({
+          queryKey: ["company", companyId, "structure-placement"],
+        });
+        await queryClient.invalidateQueries({
+          queryKey: ["company", companyId, "employees"],
+        });
+        await queryClient.invalidateQueries({
+          queryKey: ["company", companyId, "structure-step-completion"],
+        });
+      }
     },
     onError: (err) => {
       const message =

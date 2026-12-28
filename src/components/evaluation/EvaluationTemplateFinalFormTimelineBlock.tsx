@@ -16,6 +16,7 @@ type Props = {
   submitted: boolean;
   authorName?: string | null;
   submittedAt?: string | null;
+  recapAfterAnalysis?: boolean;
 };
 
 export function EvaluationTemplateFinalFormTimelineBlock({
@@ -29,6 +30,7 @@ export function EvaluationTemplateFinalFormTimelineBlock({
   submitted,
   authorName,
   submittedAt,
+  recapAfterAnalysis = false,
 }: Props) {
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const roleLabel = "ارزیاب";
@@ -85,6 +87,12 @@ export function EvaluationTemplateFinalFormTimelineBlock({
 
       <div className="mt-3">
         <h3 className="text-sm font-bold text-text-primary">{formTitle}</h3>
+        {recapAfterAnalysis ? (
+          <p className="mt-1 text-[11px] leading-5 text-text-secondary">
+            پاسخ‌های ثبت‌شده ارزیاب پس از تحلیل نهایی — سؤال‌ها و توضیحات همان‌طور که
+            در فرم وارد شده نمایش داده می‌شود.
+          </p>
+        ) : null}
         {questions.length ? (
           <ol className="mt-3 space-y-3">
             {questions.map((question, index) => (

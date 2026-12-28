@@ -4,7 +4,10 @@ import {
   filterParticipationAssignmentsForKartable,
   type ParticipationKartableBucketFilter,
 } from "../../../evaluation/evaluationParticipationDisplay";
-import { partitionParticipationAssignments } from "../../../evaluation/participationCartablePartition";
+import {
+  partitionParticipationAssignments,
+  participationAssignmentsForWorkTab,
+} from "../../../evaluation/participationCartablePartition";
 import { ParticipationActionsSection } from "./ParticipationActionsSection";
 import { ParticipationArchivesByCycle } from "./ParticipationArchivesSection";
 import { ParticipationKartableToolbar } from "./ParticipationKartableToolbar";
@@ -41,17 +44,21 @@ export function ParticipationRoleCartablePanel({
     assignments,
     role,
   );
+  const workTabAssignments = useMemo(
+    () => participationAssignmentsForWorkTab(assignments, lens),
+    [assignments, lens],
+  );
   const counterparty = lens === "evaluator" ? "EVALUATEE" : "EVALUATOR";
   const emphasizeCycle = lens === "evaluator";
 
   const filteredActive = useMemo(
     () =>
-      filterParticipationAssignmentsForKartable(active, {
+      filterParticipationAssignmentsForKartable(workTabAssignments, {
         searchQuery,
         bucketFilter,
         lens,
       }),
-    [active, searchQuery, bucketFilter, lens],
+    [workTabAssignments, searchQuery, bucketFilter, lens],
   );
 
   const filteredArchives = useMemo(
@@ -66,12 +73,12 @@ export function ParticipationRoleCartablePanel({
 
   if (section === "actions") {
     const showEmptyFiltered =
-      active.length > 0 && filteredActive.length === 0;
-    const actionsEmpty = active.length === 0;
+      workTabAssignments.length > 0 && filteredActive.length === 0;
+    const actionsEmpty = workTabAssignments.length === 0;
 
     return (
       <div className="space-y-4">
-        {active.length > 0 ? (
+        {workTabAssignments.length > 0 ? (
           <ParticipationKartableToolbar
             searchQuery={searchQuery}
             onSearchQueryChange={onSearchQueryChange}
@@ -79,7 +86,7 @@ export function ParticipationRoleCartablePanel({
             onBucketFilterChange={onBucketFilterChange}
             showBucketFilter
             resultCount={filteredActive.length}
-            totalCount={active.length}
+            totalCount={workTabAssignments.length}
           />
         ) : null}
 

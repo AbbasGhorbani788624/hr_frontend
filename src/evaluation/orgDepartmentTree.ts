@@ -79,3 +79,54 @@ export function findDepartmentSubtree(
 
 export const ORG_SCOPE_SCROLL_CLASS =
   "max-h-[min(22rem,48vh)] overflow-y-auto overscroll-contain rounded-xl border border-border/70 bg-background/40 p-2";
+
+/** مرحلهٔ محدوده در ویزارد دوره — فضای عمودی بیشتر، بدون اسکرول تو‌در‌تو اضافی */
+export const ORG_SCOPE_COMPOSE_SCROLL_CLASS =
+  "min-h-[min(20rem,40vh)] max-h-[min(36rem,calc(100vh-12rem))] overflow-y-auto overscroll-contain";
+
+export function findDepartmentAncestorPath(
+  departments: EvaluationDepartment[],
+  targetId: string,
+): string[] | null {
+  const byId = new Map(departments.map((department) => [department.id, department]));
+  const path: string[] = [];
+  let current: string | null | undefined = targetId;
+  while (current) {
+    path.unshift(current);
+    const department = byId.get(current);
+    current = department?.parentId ?? null;
+  }
+  return path.length > 0 ? path : null;
+}
+
+export function departmentMatchesSearch(
+  department: EvaluationDepartment,
+  normalizedQuery: string,
+): boolean {
+  if (!normalizedQuery) {
+    return true;
+  }
+  return department.name.trim().toLowerCase().includes(normalizedQuery);
+}
+
+export function filterDepartmentTreeBySearch(
+  nodes: DepartmentNode[],
+  normalizedQuery: string,
+): DepartmentNode[] {
+  if (!normalizedQuery) {
+    return nodes;
+  }
+  const walk = (node: DepartmentNode): DepartmentNode | null => {
+    const childMatches = node.children
+      .map(walk)
+      .filter((child): child is DepartmentNode => child !== null);
+    const selfMatch = departmentMatchesSearch(node, normalizedQuery);
+    if (selfMatch || childMatches.length > 0) {
+      return { ...node, children: childMatches };
+    }
+    return null;
+  };
+  return nodes
+    .map(walk)
+    .filter((node): node is DepartmentNode => node !== null);
+}

@@ -36,6 +36,15 @@ import type {
   PositionType,
   PositionRecord,
 } from "./positionSchema";
+import {
+  createDraftPosition,
+  deleteDraftPosition,
+  fetchDraftContent,
+  replaceDraftPositionRelations,
+  updateDraftPosition,
+} from "../../lib/orgStructureVersionDraftApi";
+import { mapSnapshotPositionsToLiveRecords } from "../../lib/structureDraftMappers";
+import type { OrgStructureVersionContent } from "../../lib/orgStructureVersionTypes";
 
 type PositionsResponse = {
   success: true;
@@ -71,50 +80,138 @@ function isStatusFilter(value: string): value is StatusFilter {
   return value === "" || value === "ACTIVE" || value === "INACTIVE";
 }
 
+function toDraftPositionBody(payload: PositionPayload) {
+  const isManagerial = payload.isManagerial || payload.positionType === "MANAGERIAL";
+  return {
+    title: payload.title,
+    purpose: payload.purpose,
+    description: payload.description,
+    positionType: payload.positionType,
+    managementLevel: payload.managementLevel,
+    capacity: payload.capacity,
+    isManagerial,
+    status: payload.status,
+    departmentEntityId: payload.departmentId ?? null,
+  };
+}
+
+async function syncDraftPositionParent(
+  companyId: string,
+  draftVersionId: string,
+  content: OrgStructureVersionContent,
+  childPositionId: string,
+  parentPositionId: string | null | undefined,
+) {
+  if (parentPositionId === undefined) {
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  let relations = content.positionRelations.filter(
+    (row) =>
+      !(
+        row.childPositionEntityId === childPositionId &&
+        row.status === "ACTIVE" &&
+        !row.endDate
+      ),
+  );
+  if (parentPositionId) {
+    const parent = content.positions.find((row) => row.entityId === parentPositionId);
+    const child = content.positions.find((row) => row.entityId === childPositionId);
+    relations = [
+      ...relations,
+      {
+        entityId: crypto.randomUUID(),
+        childPositionEntityId: childPositionId,
+        parentPositionEntityId: parentPositionId,
+        parentPositionTitle: parent?.title ?? "—",
+        childPositionTitle: child?.title ?? "—",
+        status: "ACTIVE" as const,
+        startDate: today,
+        endDate: null,
+      },
+    ];
+  }
+  await replaceDraftPositionRelations(companyId, draftVersionId, relations);
+}
+
 export function PositionsManagementSection({
   companyId,
   showLegacyCompetencyTools = true,
   showDepartmentField = false,
   showHierarchyField = false,
+  draftVersionId,
+  onDraftMutated,
 }: {
   companyId: string;
   showLegacyCompetencyTools?: boolean;
   showDepartmentField?: boolean;
   showHierarchyField?: boolean;
+  draftVersionId?: string;
+  onDraftMutated?: () => Promise<void>;
 }) {
   const queryClient = useQueryClient();
+
+  const draftContentQuery = useQuery({
+    queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+    enabled: Boolean(companyId && draftVersionId),
+    queryFn: () => fetchDraftContent(companyId, draftVersionId!),
+  });
+
   const positionOptionsQuery = useQuery({
-    queryKey: ["company", "positions", "parent-options"],
-    enabled: showHierarchyField,
-    queryFn: async () =>
-      (
+    queryKey: ["company", "positions", "parent-options", draftVersionId ?? "live"],
+    enabled: showHierarchyField && (!draftVersionId || Boolean(draftContentQuery.data)),
+    queryFn: async () => {
+      if (draftVersionId && draftContentQuery.data) {
+        return draftContentQuery.data.positions
+          .filter((row) => row.status === "ACTIVE")
+          .map((row) => ({ id: row.entityId, title: row.title }));
+      }
+      return (
         await api.get<{
           success: true;
           data: { id: string; title: string }[];
         }>("/company/positions", {
           params: { page: 1, limit: 100, status: "ACTIVE" },
         })
-      ).data.data,
+      ).data.data;
+    },
   });
 
   const relationsQuery = useQuery({
-    queryKey: ["company", "position-relations"],
-    enabled: showHierarchyField,
-    queryFn: async () =>
-      (
+    queryKey: ["company", "position-relations", draftVersionId ?? "live"],
+    enabled: showHierarchyField && (!draftVersionId || Boolean(draftContentQuery.data)),
+    queryFn: async () => {
+      if (draftVersionId && draftContentQuery.data) {
+        return draftContentQuery.data.positionRelations
+          .filter((row) => row.status === "ACTIVE" && !row.endDate)
+          .map((row) => ({
+            childPositionId: row.childPositionEntityId,
+            parentPositionId: row.parentPositionEntityId,
+          }));
+      }
+      return (
         await api.get<{
           success: true;
           data: { childPositionId: string; parentPositionId: string }[];
         }>("/company/positions/relations", {
           params: { includeHistory: false },
         })
-      ).data.data,
+      ).data.data;
+    },
   });
 
   const departmentsQuery = useQuery({
-    queryKey: ["company", companyId, "departments", "for-positions"],
-    enabled: showDepartmentField && Boolean(companyId),
+    queryKey: ["company", companyId, "departments", "for-positions", draftVersionId ?? "live"],
+    enabled:
+      showDepartmentField &&
+      Boolean(companyId) &&
+      (!draftVersionId || Boolean(draftContentQuery.data)),
     queryFn: async () => {
+      if (draftVersionId && draftContentQuery.data) {
+        return draftContentQuery.data.departments
+          .filter((row) => row.status === "ACTIVE")
+          .map((row) => ({ id: row.entityId, name: row.name }));
+      }
       const res = await api.get<{
         success: true;
         data: { items: { id: string; name: string }[] };
@@ -167,7 +264,7 @@ export function PositionsManagementSection({
       "position-hierarchy-history",
       activePosition?.id ?? "none",
     ],
-    enabled: showHierarchyField && Boolean(activePosition?.id),
+    enabled: showHierarchyField && Boolean(activePosition?.id) && !draftVersionId,
     queryFn: async () =>
       (
         await api.get<{
@@ -196,6 +293,67 @@ export function PositionsManagementSection({
 
   useEffect(() => {
     let isMounted = true;
+
+    const loadDraftList = () => {
+      if (!draftVersionId || !draftContentQuery.data) {
+        return;
+      }
+      let items = mapSnapshotPositionsToLiveRecords(
+        draftContentQuery.data,
+      ) as PositionRecord[];
+      if (search) {
+        const q = search.toLowerCase();
+        items = items.filter(
+          (row) =>
+            row.title.toLowerCase().includes(q) ||
+            row.positionCode.toLowerCase().includes(q),
+        );
+      }
+      if (statusFilter) {
+        items = items.filter((row) => row.status === statusFilter);
+      }
+      if (departmentFilterId) {
+        items = items.filter((row) => row.departmentId === departmentFilterId);
+      }
+      if (positionTypeFilter) {
+        items = items.filter((row) => row.positionType === positionTypeFilter);
+      }
+      const total = items.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const slice = items.slice((page - 1) * pageSize, page * pageSize);
+      if (isMounted) {
+        setPositions(slice);
+        setPagination({
+          page,
+          limit: pageSize,
+          total,
+          totalPages,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
+        });
+        setLoadError("");
+        setIsLoading(false);
+      }
+    };
+
+    if (draftVersionId) {
+      if (!draftContentQuery.data) {
+        if (draftContentQuery.isError && isMounted) {
+          setLoadError(
+            getApiErrorMessage(draftContentQuery.error, "دریافت فهرست پست‌ها انجام نشد."),
+          );
+          setIsLoading(false);
+        }
+        return () => {
+          isMounted = false;
+        };
+      }
+      loadDraftList();
+      return () => {
+        isMounted = false;
+      };
+    }
+
     const params = {
       page,
       limit: pageSize,
@@ -230,7 +388,18 @@ export function PositionsManagementSection({
     return () => {
       isMounted = false;
     };
-  }, [loadAttempt, page, search, statusFilter, departmentFilterId, positionTypeFilter]);
+  }, [
+    loadAttempt,
+    page,
+    search,
+    statusFilter,
+    departmentFilterId,
+    positionTypeFilter,
+    draftVersionId,
+    draftContentQuery.data,
+    draftContentQuery.isError,
+    draftContentQuery.error,
+  ]);
 
   const hasListFilters =
     Boolean(search.trim()) ||
@@ -253,7 +422,51 @@ export function PositionsManagementSection({
     setLoadAttempt((attempt) => attempt + 1);
   };
 
+  const invalidateDraftPositions = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+    });
+    await onDraftMutated?.();
+  };
+
   const savePosition = async (payload: PositionPayload) => {
+    if (draftVersionId) {
+      const content = draftContentQuery.data;
+      if (!content) {
+        throw new Error("محتوای پیش‌نویس هنوز بارگذاری نشده است.");
+      }
+      const draftBody = toDraftPositionBody(payload);
+      let positionId = activePosition?.id;
+      if (activePosition) {
+        await updateDraftPosition(companyId, draftVersionId, activePosition.id, draftBody);
+        toast.success("پست سازمانی با موفقیت ویرایش شد.");
+      } else {
+        const created = await createDraftPosition(companyId, draftVersionId, draftBody);
+        positionId = created.entityId;
+        toast.success("پست سازمانی با موفقیت ایجاد شد.");
+      }
+      if (showHierarchyField && positionId) {
+        const refreshed = await fetchDraftContent(companyId, draftVersionId);
+        await syncDraftPositionParent(
+          companyId,
+          draftVersionId,
+          refreshed,
+          positionId,
+          payload.parentPositionId ?? null,
+        );
+      }
+      setOperationError("");
+      setActivePosition(undefined);
+      setPage(1);
+      refreshPositions();
+      await invalidateDraftPositions();
+      if (showHierarchyField) {
+        void relationsQuery.refetch();
+        void positionOptionsQuery.refetch();
+      }
+      return;
+    }
+
     if (activePosition) {
       await api.patch(
         `/company/positions/${encodeURIComponent(activePosition.id)}`,
@@ -288,10 +501,17 @@ export function PositionsManagementSection({
     setOperationError("");
 
     try {
-      await api.patch(
-        `/company/positions/${encodeURIComponent(position.id)}`,
-        { status: "INACTIVE" },
-      );
+      if (draftVersionId) {
+        await updateDraftPosition(companyId, draftVersionId, position.id, {
+          status: "INACTIVE",
+        });
+        await invalidateDraftPositions();
+      } else {
+        await api.patch(
+          `/company/positions/${encodeURIComponent(position.id)}`,
+          { status: "INACTIVE" },
+        );
+      }
       toast.success("پست غیرفعال شد.");
       setPositionToDeactivate(null);
       setPage(1);
@@ -315,7 +535,12 @@ export function PositionsManagementSection({
     setOperationError("");
 
     try {
-      await api.delete(`/company/positions/${encodeURIComponent(position.id)}`);
+      if (draftVersionId) {
+        await deleteDraftPosition(companyId, draftVersionId, position.id);
+        await invalidateDraftPositions();
+      } else {
+        await api.delete(`/company/positions/${encodeURIComponent(position.id)}`);
+      }
       toast.success("پست سازمانی به‌صورت دائمی حذف شد.");
       setPositionToDelete(null);
       setPage(1);

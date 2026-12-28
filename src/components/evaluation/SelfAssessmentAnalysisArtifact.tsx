@@ -1,6 +1,7 @@
 import { LoaderCircle, Sparkles } from "lucide-react";
 import { Button } from "../ui/Button";
 import type { EvaluationSelfAssessment } from "../../evaluation/api";
+import { SelfAssessmentAnalysisView } from "./assignment/SelfAssessmentAnalysisView";
 
 type Props = {
   assessment?: EvaluationSelfAssessment | null;
@@ -66,8 +67,6 @@ export function SelfAssessmentAnalysisArtifact({
     return null;
   }
 
-  const { analysis } = assessment;
-
   return (
     <section className="rounded-2xl border border-success/30 bg-surface p-4 shadow-sm">
       <span className="mb-2 inline-flex size-9 items-center justify-center rounded-xl bg-success/10 text-success">
@@ -77,36 +76,17 @@ export function SelfAssessmentAnalysisArtifact({
         نتیجه تحلیل خودارزیابی
       </h2>
       <p className="mt-1 text-xs text-text-secondary">
-        خروجی رسمی تحلیل — جدا از پاسخ‌های گفت‌وگوی دستیار
+        همان قالب نمایشی گفتگوی هوش مصنوعی (نمودار و جداول)
       </p>
-      <p className="mt-3 text-sm leading-7 text-text-primary">
-        {analysis.summary}
-      </p>
-      {analysis.strengths.length > 0 ? (
-        <MotionList title="نقاط قوت" items={analysis.strengths} />
-      ) : null}
-      {analysis.growthAreas.length > 0 ? (
-        <MotionList title="زمینه‌های قابل بهبود" items={analysis.growthAreas} />
-      ) : null}
-      {analysis.goalAlignmentNotes ? (
-        <p className="mt-3 rounded-xl bg-background/80 p-3 text-xs leading-6 text-text-secondary">
-          <span className="font-semibold text-text-primary">هم‌راستایی با اهداف: </span>
-          {analysis.goalAlignmentNotes}
-        </p>
-      ) : null}
+      <div className="mt-3">
+        <SelfAssessmentAnalysisView
+          analysis={assessment.analysis}
+          formContext={{
+            schema: assessment.formSchema,
+            responses: assessment.responses,
+          }}
+        />
+      </div>
     </section>
-  );
-}
-
-function MotionList({ title, items }: { title: string; items: string[] }) {
-  return (
-    <div className="mt-3">
-      <p className="text-xs font-semibold text-text-primary">{title}</p>
-      <ul className="mt-1 list-disc pr-5 text-xs leading-6 text-text-secondary">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </div>
   );
 }

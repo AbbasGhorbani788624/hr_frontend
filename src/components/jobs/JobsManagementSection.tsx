@@ -1,6 +1,6 @@
 import { Select } from "../ui/Select";
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LoaderCircle, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
@@ -20,6 +20,12 @@ import {
   useDebouncedSearch,
 } from "../../hooks/useDebouncedSearch";
 import type { JobPayload, JobStatus } from "./jobSchema";
+import {
+  createDraftJob,
+  deleteDraftJob,
+  fetchDraftContent,
+} from "../../lib/orgStructureVersionDraftApi";
+import { mapSnapshotJobsToLiveRecords } from "../../lib/structureDraftMappers";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { SearchableCompanyCatalogSelect } from "../filters/SearchableCompanyCatalogSelect";
 import { SearchableListSelect } from "../ui/SearchableListSelect";
@@ -49,12 +55,23 @@ function isStatusFilter(value: string): value is StatusFilter {
 }
 
 export function JobsManagementSection({
-  companyId: _companyId,
+  companyId,
   showCareerHierarchy = false,
+  draftVersionId,
+  onDraftMutated,
 }: {
   companyId: string;
   showCareerHierarchy?: boolean;
+  draftVersionId?: string;
+  onDraftMutated?: () => Promise<void>;
 }) {
+  const queryClient = useQueryClient();
+  const draftContentQuery = useQuery({
+    queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+    enabled: Boolean(companyId && draftVersionId),
+    queryFn: () => fetchDraftContent(companyId, draftVersionId!),
+  });
+
   const [jobs, setJobs] = useState<JobRecord[]>([]);
   const [pagination, setPagination] = useState<
     JobsResponse["pagination"] | null
@@ -78,24 +95,39 @@ export function JobsManagementSection({
   const [page, setPage] = useState(1);
 
   const jobFamiliesQuery = useQuery({
-    queryKey: ["company", "job-families", "list-filter"],
-    queryFn: async () =>
-      (
+    queryKey: ["company", "job-families", "list-filter", draftVersionId ?? "live"],
+    enabled: !draftVersionId || Boolean(draftContentQuery.data),
+    queryFn: async () => {
+      if (draftVersionId && draftContentQuery.data) {
+        return draftContentQuery.data.jobFamilies.map((row) => ({
+          id: row.entityId,
+          name: row.name,
+        }));
+      }
+      return (
         await api.get<{
           success: true;
           data: { id: string; name: string }[];
         }>("/company/job-families")
-      ).data.data,
+      ).data.data;
+    },
   });
 
   const parentJobOptionsQuery = useQuery({
-    queryKey: ["company", "jobs", "parent-filter-options"],
-    queryFn: async () =>
-      (
+    queryKey: ["company", "jobs", "parent-filter-options", draftVersionId ?? "live"],
+    enabled: !draftVersionId || Boolean(draftContentQuery.data),
+    queryFn: async () => {
+      if (draftVersionId && draftContentQuery.data) {
+        return mapSnapshotJobsToLiveRecords(draftContentQuery.data).filter(
+          (row) => row.status === "ACTIVE",
+        ) as JobRecord[];
+      }
+      return (
         await api.get<JobsResponse>("/company/jobs", {
           params: { page: 1, limit: 100, status: "ACTIVE" },
         })
-      ).data.data,
+      ).data.data;
+    },
   });
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [activeJob, setActiveJob] = useState<JobRecord | null | undefined>(
@@ -109,6 +141,58 @@ export function JobsManagementSection({
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
   useEffect(() => {
     let isMounted = true;
+
+    if (draftVersionId) {
+      if (!draftContentQuery.data) {
+        if (draftContentQuery.isError && isMounted) {
+          setLoadError(
+            getApiErrorMessage(draftContentQuery.error, "دریافت فهرست مشاغل انجام نشد."),
+          );
+          setIsLoading(false);
+        }
+        return () => {
+          isMounted = false;
+        };
+      }
+      let items = mapSnapshotJobsToLiveRecords(draftContentQuery.data) as JobRecord[];
+      if (search) {
+        const q = search.toLowerCase();
+        items = items.filter(
+          (row) =>
+            row.title.toLowerCase().includes(q) ||
+            (row.code ?? "").toLowerCase().includes(q),
+        );
+      }
+      if (statusFilter) {
+        items = items.filter((row) => row.status === statusFilter);
+      }
+      if (jobFamilyFilterId) {
+        items = items.filter((row) => row.jobFamilyId === jobFamilyFilterId);
+      }
+      if (parentJobFilterId) {
+        items = items.filter((row) => row.parentJobId === parentJobFilterId);
+      }
+      const total = items.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const slice = items.slice((page - 1) * pageSize, page * pageSize);
+      if (isMounted) {
+        setJobs(slice);
+        setPagination({
+          page,
+          limit: pageSize,
+          total,
+          totalPages,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
+        });
+        setLoadError("");
+        setIsLoading(false);
+      }
+      return () => {
+        isMounted = false;
+      };
+    }
+
     const params = {
       page,
       limit: pageSize,
@@ -143,7 +227,18 @@ export function JobsManagementSection({
     return () => {
       isMounted = false;
     };
-  }, [loadAttempt, page, search, statusFilter, jobFamilyFilterId, parentJobFilterId]);
+  }, [
+    loadAttempt,
+    page,
+    search,
+    statusFilter,
+    jobFamilyFilterId,
+    parentJobFilterId,
+    draftVersionId,
+    draftContentQuery.data,
+    draftContentQuery.isError,
+    draftContentQuery.error,
+  ]);
 
   const hasListFilters =
     Boolean(search.trim()) ||
@@ -166,7 +261,41 @@ export function JobsManagementSection({
     setLoadAttempt((attempt) => attempt + 1);
   };
 
+  const invalidateDraftJobs = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+    });
+    await onDraftMutated?.();
+  };
+
   const saveJob = async (payload: Partial<JobPayload>) => {
+    if (draftVersionId) {
+      if (activeJob) {
+        toast.error(
+          "ویرایش شغل در پیش‌نویس از همین فرم پشتیبانی نمی‌شود؛ شغل جدید اضافه کنید یا شغل فعلی را حذف کنید.",
+        );
+        return;
+      }
+      await createDraftJob(companyId, draftVersionId, {
+        title: payload.title,
+        code: payload.code ?? undefined,
+        jobFamilyEntityId: payload.jobFamilyId ?? null,
+        jobLevelEntityId: payload.jobLevelId ?? null,
+        parentJobEntityId: payload.parentJobId ?? null,
+        purpose: payload.purpose ?? null,
+        supplementaryDescription: payload.supplementaryDescription ?? null,
+        qualificationConditions: payload.qualificationConditions ?? null,
+        status: payload.status ?? "ACTIVE",
+      });
+      toast.success("شغل با موفقیت ایجاد شد.");
+      setOperationError("");
+      setActiveJob(undefined);
+      setPage(1);
+      refreshJobs();
+      await invalidateDraftJobs();
+      return;
+    }
+
     if (activeJob) {
       await api.patch(
         `/company/jobs/${encodeURIComponent(activeJob.id)}`,
@@ -194,9 +323,14 @@ export function JobsManagementSection({
     setOperationError("");
 
     try {
-      await api.patch(`/company/jobs/${encodeURIComponent(job.id)}`, {
-        status: "INACTIVE",
-      });
+      if (draftVersionId) {
+        await deleteDraftJob(companyId, draftVersionId, job.id);
+        await invalidateDraftJobs();
+      } else {
+        await api.patch(`/company/jobs/${encodeURIComponent(job.id)}`, {
+          status: "INACTIVE",
+        });
+      }
       toast.success("شغل غیرفعال شد.");
       setJobToDeactivate(null);
       setPage(1);
@@ -220,7 +354,12 @@ export function JobsManagementSection({
     setOperationError("");
 
     try {
-      await api.delete(`/company/jobs/${encodeURIComponent(job.id)}`);
+      if (draftVersionId) {
+        await deleteDraftJob(companyId, draftVersionId, job.id);
+        await invalidateDraftJobs();
+      } else {
+        await api.delete(`/company/jobs/${encodeURIComponent(job.id)}`);
+      }
       toast.success("شغل به‌صورت دائمی حذف شد.");
       setJobToDelete(null);
       setPage(1);

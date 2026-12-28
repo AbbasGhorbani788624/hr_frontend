@@ -9,6 +9,7 @@ export const orgStructureVersionStatusLabel: Record<string, string> = {
 export const orgStructureVersionSourceLabel: Record<string, string> = {
   LIVE_STRUCTURE: "ثبت از ساختار جاری",
   BASE_VERSION: "ایجاد از نسخهٔ مبنا",
+  BLANK: "طراحی از صفر",
 };
 
 export function isOrgStructureEffectiveFromFuture(
@@ -16,6 +17,30 @@ export function isOrgStructureEffectiveFromFuture(
   todayIso = new Date().toISOString().slice(0, 10),
 ): boolean {
   return Boolean(validFrom && validFrom > todayIso);
+}
+
+/** نشان نقش نسخه در سطح شرکت (جدول فهرست) */
+export function versionCompanyRoleBadgeLabel(
+  version: { id: string; status: string },
+  publishedVersionId: string | null,
+  operationalVersionId: string | null,
+): string | null {
+  if (operationalVersionId === version.id) {
+    return "عملیاتی جاری";
+  }
+  if (publishedVersionId === version.id) {
+    return "رسمی جاری";
+  }
+  if (version.status === "PROPOSED") {
+    return null;
+  }
+  if (version.status === "SUPERSEDED") {
+    return "منتشرشده قدیمی";
+  }
+  if (version.status === "PUBLISHED") {
+    return "منتشرشده قدیمی";
+  }
+  return null;
 }
 
 export function versionOperationalBadgeLabel(
@@ -41,14 +66,14 @@ export function versionOperationalBadgeLabel(
 export function versionStatusClass(status: string): string {
   switch (status) {
     case "PUBLISHED":
-      return "bg-success/15 text-success";
+      return "text-success";
     case "APPROVED":
-      return "bg-primary/15 text-primary";
+      return "text-primary";
     case "PROPOSED":
-      return "bg-warning/15 text-warning";
+      return "text-warning";
     case "SUPERSEDED":
-      return "bg-text-secondary/10 text-text-secondary";
+      return "text-text-secondary";
     default:
-      return "bg-border text-text-secondary";
+      return "text-text-secondary";
   }
 }

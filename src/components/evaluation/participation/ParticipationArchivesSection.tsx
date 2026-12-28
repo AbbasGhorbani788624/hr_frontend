@@ -136,12 +136,12 @@ export function ParticipationArchivesByCycle({
                     {toFarsiNumber(String(group.assignments.length))} مورد سابقه
                   </span>
                   {statusCounts.completed > 0 ? (
-                    <span className="rounded-full bg-success/15 px-2 py-0.5 text-success">
+                    <span className="text-success">
                       {toFarsiNumber(String(statusCounts.completed))} پایان‌یافته
                     </span>
                   ) : null}
                   {statusCounts.closed > 0 ? (
-                    <span className="rounded-full bg-danger/10 px-2 py-0.5 text-danger">
+                    <span className="text-danger">
                       {toFarsiNumber(String(statusCounts.closed))} بسته‌شده
                     </span>
                   ) : null}

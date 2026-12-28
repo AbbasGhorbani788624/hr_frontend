@@ -1,12 +1,20 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, getApiErrorMessage } from "../../../lib/api";
+import {
+  buildOrgStructureVersionTimeline,
+  type OrgStructureOperationalActivationItem,
+  type OrgStructureVersionStatusHistoryItem,
+} from "../../../lib/buildOrgStructureVersionTimeline";
 import type {
   OrgStructurePublishPreflight,
   OrgStructureVersionActivateResult,
   OrgStructureVersionMeta,
   OrgStructureVersionPublishResult,
+  OrgStructureVersionWorkflowCapabilities,
 } from "../../../lib/orgStructureVersionTypes";
+import { VersionHistoryTimeline } from "./VersionHistoryTimeline";
+import { VersionOperationalActivationsSection } from "./VersionOperationalActivationsSection";
 import {
   orgStructureVersionSourceLabel,
   orgStructureVersionStatusLabel,
@@ -17,23 +25,51 @@ import { formatPersianDate } from "../../../utils/persianDate";
 import { toFarsiNumber } from "../../../utils/TofarsiNumber";
 import { Button } from "../../ui/Button";
 import { PublishPreflightDisplay } from "./PublishPreflightDisplay";
+import {
+  canEnableActivateAction,
+  canEnablePublishAction,
+  formatOrgStructureActivationError,
+  isPreflightCheckboxDisabled,
+} from "../../../lib/orgStructureVersionWorkflowUi";
+import { calendarTodayIso } from "../../../utils/calendarToday";
+import { isOrgStructureEffectiveFromFuture } from "../../../lib/orgStructureVersionLabels";
+import { VersionDraftMetaLifecycleSection } from "./draft/VersionDraftMetaLifecycleSection";
 
 export function VersionWorkflowSection({
   companyId,
   version,
   baseVersionLabel,
+  baseVersionNumber,
+  capabilities,
+  workflowCapabilitiesReady,
+  workflowCapabilitiesLoading,
+  workflowCapabilitiesError,
   onBack,
   onViewSnapshot,
+  onOpenDraft,
+  onVersionDeleted,
 }: {
   companyId: string;
   version: OrgStructureVersionMeta;
   baseVersionLabel: string | null;
+  baseVersionNumber: number | null;
+  capabilities: OrgStructureVersionWorkflowCapabilities | null;
+  workflowCapabilitiesReady: boolean;
+  workflowCapabilitiesLoading: boolean;
+  workflowCapabilitiesError: string | null;
   onBack: () => void;
   onViewSnapshot: () => void;
+  onOpenDraft?: () => void;
+  onVersionDeleted?: () => void;
 }) {
   const queryClient = useQueryClient();
+  const decreeTodayMax = calendarTodayIso();
   const [effectiveFrom, setEffectiveFrom] = useState(() =>
-    version.validFrom ?? new Date().toISOString().slice(0, 10),
+    version.validFrom ?? decreeTodayMax,
+  );
+  const approveDateInFuture = isOrgStructureEffectiveFromFuture(
+    effectiveFrom,
+    decreeTodayMax,
   );
   const [resolutionReference, setResolutionReference] = useState(
     version.resolutionReference ?? "",
@@ -45,6 +81,70 @@ export function VersionWorkflowSection({
 
   const isActivatable =
     version.status === "PUBLISHED" || version.status === "SUPERSEDED";
+
+  const canApprove = Boolean(workflowCapabilitiesReady && capabilities?.canApprove);
+  const canPublish = Boolean(workflowCapabilitiesReady && capabilities?.canPublish);
+  const canActivate = Boolean(workflowCapabilitiesReady && capabilities?.canActivate);
+  const canManageDraft = Boolean(workflowCapabilitiesReady && capabilities?.canCreate);
+
+  const statusHistoryQuery = useQuery({
+    queryKey: ["company", companyId, "org-structure-status-history", version.id],
+    queryFn: async () =>
+      (
+        await api.get<{
+          success: true;
+          data: { items: OrgStructureVersionStatusHistoryItem[] };
+        }>(
+          `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(version.id)}/status-history`,
+        )
+      ).data.data.items,
+  });
+
+  const operationalHistoryQuery = useQuery({
+    queryKey: ["company", companyId, "org-structure-operational-history"],
+    queryFn: async () =>
+      (
+        await api.get<{
+          success: true;
+          data: { items: OrgStructureOperationalActivationItem[] };
+        }>(
+          `/companies/${encodeURIComponent(companyId)}/org-structure/operational-activation-history`,
+        )
+      ).data.data.items,
+  });
+
+  const operationalForVersion = useMemo(
+    () =>
+      (operationalHistoryQuery.data ?? []).filter(
+        (row) => row.activatedVersionId === version.id,
+      ),
+    [operationalHistoryQuery.data, version.id],
+  );
+
+  const timelineEvents = useMemo(
+    () =>
+      buildOrgStructureVersionTimeline({
+        version,
+        statusHistory: statusHistoryQuery.data ?? [],
+        operationalForVersion,
+        baseVersionNumber,
+      }),
+    [
+      version,
+      statusHistoryQuery.data,
+      operationalForVersion,
+      baseVersionNumber,
+    ],
+  );
+
+  const invalidateHistory = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: ["company", companyId, "org-structure-status-history", version.id],
+    });
+    await queryClient.invalidateQueries({
+      queryKey: ["company", companyId, "org-structure-operational-history"],
+    });
+  };
 
   const preflightQuery = useQuery({
     queryKey: ["company", companyId, "org-structure-publish-preflight", version.id],
@@ -73,6 +173,11 @@ export function VersionWorkflowSection({
       await queryClient.invalidateQueries({
         queryKey: ["company", companyId, "org-structure-versions"],
       });
+      await queryClient.invalidateQueries({
+        queryKey: ["company", companyId, "org-structure-publish-preflight", version.id],
+      });
+      setPublishConfirm(false);
+      await invalidateHistory();
     },
   });
 
@@ -103,6 +208,11 @@ export function VersionWorkflowSection({
       await queryClient.invalidateQueries({
         queryKey: ["company", companyId, "org-structure-versions"],
       });
+      await queryClient.invalidateQueries({
+        queryKey: ["company", companyId, "org-structure-publish-preflight", version.id],
+      });
+      setPublishConfirm(false);
+      await invalidateHistory();
     },
   });
 
@@ -119,6 +229,10 @@ export function VersionWorkflowSection({
       await queryClient.invalidateQueries({
         queryKey: ["company", companyId, "org-structure-versions"],
       });
+      await queryClient.invalidateQueries({
+        queryKey: ["company", companyId, "org-structure-activate-preflight", version.id],
+      });
+      await invalidateHistory();
     },
   });
 
@@ -135,16 +249,57 @@ export function VersionWorkflowSection({
       await queryClient.invalidateQueries({
         queryKey: ["company", companyId, "org-structure-versions"],
       });
+      await queryClient.invalidateQueries({
+        queryKey: ["company", companyId, "org-structure-activate-preflight", version.id],
+      });
+      await invalidateHistory();
     },
   });
 
   const locked = version.status === "ARCHIVED";
 
-  const canPublish =
-    version.status === "APPROVED" &&
-    !preflightQuery.data?.hasBlockingConflicts &&
-    publishConfirm &&
-    !publishMutation.isPending;
+  const publishPreflightBlocking = preflightQuery.data?.hasBlockingConflicts === true;
+  const publishCheckboxDisabled = isPreflightCheckboxDisabled({
+    preflightLoading: preflightQuery.isLoading,
+    preflightError: preflightQuery.isError,
+    preflightSuccess: preflightQuery.isSuccess,
+    hasBlockingConflicts: publishPreflightBlocking,
+  });
+
+  const activatePreflightBlocking = activatePreflightQuery.data?.hasBlockingConflicts === true;
+  const activateCheckboxDisabled = isPreflightCheckboxDisabled({
+    preflightLoading: activatePreflightQuery.isLoading,
+    preflightError: activatePreflightQuery.isError,
+    preflightSuccess: activatePreflightQuery.isSuccess,
+    hasBlockingConflicts: activatePreflightBlocking,
+  });
+
+  const publishReady = canEnablePublishAction({
+    versionStatus: version.status,
+    preflightLoading: preflightQuery.isLoading,
+    preflightSuccess: preflightQuery.isSuccess,
+    preflightError: preflightQuery.isError,
+    hasBlockingConflicts: publishPreflightBlocking,
+    publishConfirm,
+    publishPending: publishMutation.isPending,
+  });
+
+  const activateReady = canEnableActivateAction({
+    preflightLoading: activatePreflightQuery.isLoading,
+    preflightSuccess: activatePreflightQuery.isSuccess,
+    preflightError: activatePreflightQuery.isError,
+    hasBlockingConflicts: activatePreflightBlocking,
+    activateConfirm,
+    activatePending: activateMutation.isPending,
+  });
+
+  const reapplyReady =
+    reapplyConfirm &&
+    !reapplyMutation.isPending &&
+    activatePreflightQuery.isSuccess &&
+    !activatePreflightQuery.isError &&
+    !activatePreflightQuery.isLoading &&
+    !activatePreflightBlocking;
 
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-surface p-4">
@@ -159,24 +314,80 @@ export function VersionWorkflowSection({
         version={version}
         baseVersionLabel={baseVersionLabel}
         onViewSnapshot={onViewSnapshot}
+        onOpenDraft={onOpenDraft}
       />
 
-      {version.status === "PROPOSED" ? (
+      <VersionDraftMetaLifecycleSection
+        companyId={companyId}
+        version={version}
+        canManage={canManageDraft}
+        onDeleted={onVersionDeleted}
+      />
+
+      {workflowCapabilitiesError ? (
+        <p className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+          {workflowCapabilitiesError}
+        </p>
+      ) : workflowCapabilitiesLoading && !workflowCapabilitiesReady ? (
+        <p className="text-sm text-text-secondary">در حال بارگذاری مجوزهای گردش کار…</p>
+      ) : null}
+
+      <div className="space-y-3 rounded-xl border border-border bg-background/30 p-3">
+        <h4 className="text-sm font-bold text-text-primary">خط زمانی نسخه</h4>
+        <VersionHistoryTimeline
+          events={timelineEvents}
+          loading={statusHistoryQuery.isLoading}
+          errorMessage={
+            statusHistoryQuery.isError
+              ? getApiErrorMessage(statusHistoryQuery.error, "بارگذاری تاریخچه ناموفق بود.")
+              : null
+          }
+        />
+      </div>
+
+      <div className="space-y-2 rounded-xl border border-border bg-background/30 p-3">
+        <h4 className="text-sm font-bold text-text-primary">جزئیات عملیاتی‌سازی</h4>
+        <p className="text-xs text-text-secondary">
+          رویدادهای اعمال Snapshot روی ساختار عملیاتی برای همین نسخه.
+        </p>
+        <VersionOperationalActivationsSection
+          items={operationalForVersion}
+          loading={operationalHistoryQuery.isLoading}
+          errorMessage={
+            operationalHistoryQuery.isError
+              ? getApiErrorMessage(
+                  operationalHistoryQuery.error,
+                  "بارگذاری تاریخ عملیاتی‌سازی ناموفق بود.",
+                )
+              : null
+          }
+        />
+      </div>
+
+      {version.status === "PROPOSED" && canApprove ? (
         <div className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3">
           <h4 className="text-sm font-bold text-text-primary">تصویب نسخه</h4>
           <p className="text-xs text-text-secondary">
-            پس از تصویب، محتوای Snapshot قفل می‌شود. تاریخ اثر مصوبه به‌صورت اطلاعات تاریخی
-            ثبت می‌شود؛ اعمال عملیاتی جداگانه توسط مدیر انجام می‌شود.
+            تاریخ مصوبه (decree) تاریخ رسمی نسخه است و می‌تواند در گذشته باشد. تغییر
+            ساختار عملیاتی فقط پس از انتشار و{" "}
+            <strong>عملیاتی‌سازی موفق</strong> با تاریخ همان روز اعمال می‌شود — انتشار
+            ساختار Live را تغییر نمی‌دهد.
           </p>
           <label className="block text-sm font-medium">
-            تاریخ اثرگذاری *
+            تاریخ مصوبه *
             <input
               type="date"
+              max={decreeTodayMax}
               className="mt-1 w-full max-w-xs rounded-xl border border-border bg-background px-3 py-2 text-sm"
               value={effectiveFrom}
               onChange={(e) => setEffectiveFrom(e.target.value)}
             />
           </label>
+          {approveDateInFuture ? (
+            <p className="text-sm text-danger">
+              تاریخ مصوبه نمی‌تواند بعد از امروز ({toFarsiNumber(decreeTodayMax)}) باشد.
+            </p>
+          ) : null}
           <label className="block text-sm font-medium">
             مرجع مصوبه
             <input
@@ -205,12 +416,19 @@ export function VersionWorkflowSection({
           <Button
             type="button"
             variant="primary"
-            disabled={approveMutation.isPending || !effectiveFrom}
+            disabled={approveMutation.isPending || !effectiveFrom || approveDateInFuture}
             onClick={() => approveMutation.mutate()}
           >
             {approveMutation.isPending ? "در حال تصویب…" : "تصویب نسخه"}
           </Button>
         </div>
+      ) : null}
+
+      {version.status === "PROPOSED" && workflowCapabilitiesReady && !canApprove ? (
+        <p className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm text-text-secondary">
+          برای تصویب این نسخه به مجوز تصویب نسخه ساختار نیاز دارید؛ تاریخچه را می‌توانید
+          مشاهده کنید.
+        </p>
       ) : null}
 
       {version.status === "APPROVED" ? (
@@ -236,7 +454,7 @@ export function VersionWorkflowSection({
               className="mt-1"
               checked={publishConfirm}
               onChange={(e) => setPublishConfirm(e.target.checked)}
-              disabled={preflightQuery.data?.hasBlockingConflicts}
+              disabled={publishCheckboxDisabled}
             />
             <span>تأیید می‌کنم این نسخه رسماً منتشر شود (بدون تغییر ساختار عملیاتی).</span>
           </label>
@@ -250,14 +468,20 @@ export function VersionWorkflowSection({
               نسخه منتشر شد. در صورت نیاز، از بخش عملیاتی‌سازی استفاده کنید.
             </p>
           ) : null}
-          <Button
-            type="button"
-            variant="primary"
-            disabled={!canPublish || preflightQuery.isLoading}
-            onClick={() => publishMutation.mutate()}
-          >
-            {publishMutation.isPending ? "در حال انتشار…" : "انتشار نسخه"}
-          </Button>
+          {canPublish ? (
+            <Button
+              type="button"
+              variant="primary"
+              disabled={!publishReady}
+              onClick={() => publishMutation.mutate()}
+            >
+              {publishMutation.isPending ? "در حال انتشار…" : "انتشار نسخه"}
+            </Button>
+          ) : workflowCapabilitiesReady ? (
+            <p className="text-sm text-text-secondary">
+              برای انتشار رسمی به مجوز انتشار نسخه ساختار نیاز دارید.
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -265,16 +489,24 @@ export function VersionWorkflowSection({
         <div className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3">
           <h4 className="text-sm font-bold text-text-primary">عملیاتی‌سازی ساختار</h4>
           <p className="text-xs text-text-secondary">
-            Snapshot این نسخه روی جداول عملیاتی اعمال می‌شود. تاریخ بازه‌های ساختاری برابر{" "}
-            <strong>امروز</strong> است؛ تاریخ اثر مصوبه (
-            {version.validFrom ? formatPersianDate(version.validFrom) : "—"}) فقط اطلاعات
-            تاریخی است.
+            اعمال Snapshot روی ساختار عملیاتی با تاریخ{" "}
+            <strong>روز موفقیت این عملیات</strong> انجام می‌شود. تاریخ مصوبه (
+            {version.validFrom ? formatPersianDate(version.validFrom) : "—"}) فقط شناسنامه
+            رسمی نسخه است و بازهٔ گذشتهٔ آن باعث اعمال بازگشتی روی Live نمی‌شود.
           </p>
           <PublishPreflightDisplay
             preflight={activatePreflightQuery.data ?? null}
             loading={activatePreflightQuery.isLoading}
             phase="ACTIVATE"
           />
+          {activatePreflightQuery.isError ? (
+            <p className="text-sm text-danger">
+              {getApiErrorMessage(
+                activatePreflightQuery.error,
+                "پیش‌پرواز عملیاتی‌سازی ناموفق بود.",
+              )}
+            </p>
+          ) : null}
           {!version.isOperationalForCompany ? (
             <>
               <label className="flex items-start gap-2 text-sm text-text-secondary">
@@ -283,13 +515,16 @@ export function VersionWorkflowSection({
                   className="mt-1"
                   checked={activateConfirm}
                   onChange={(e) => setActivateConfirm(e.target.checked)}
-                  disabled={activatePreflightQuery.data?.hasBlockingConflicts}
+                  disabled={activateCheckboxDisabled}
                 />
                 <span>تأیید می‌کنم این نسخه به‌عنوان ساختار عملیاتی شرکت اعمال شود.</span>
               </label>
               {activateMutation.isError ? (
                 <p className="text-sm text-danger">
-                  {getApiErrorMessage(activateMutation.error, "عملیاتی‌سازی ناموفق بود.")}
+                  {formatOrgStructureActivationError(
+                    activateMutation.error,
+                    "عملیاتی‌سازی ناموفق بود.",
+                  )}
                 </p>
               ) : null}
               {activateMutation.isSuccess && !activateMutation.data?.skipped ? (
@@ -298,51 +533,60 @@ export function VersionWorkflowSection({
               {activateMutation.isSuccess && activateMutation.data?.skipped ? (
                 <p className="text-sm text-warning">{activateMutation.data.message}</p>
               ) : null}
-              <Button
-                type="button"
-                variant="primary"
-                disabled={
-                  !activateConfirm ||
-                  activateMutation.isPending ||
-                  activatePreflightQuery.data?.hasBlockingConflicts ||
-                  activatePreflightQuery.isLoading
-                }
-                onClick={() => activateMutation.mutate()}
-              >
-                {activateMutation.isPending ? "در حال اعمال…" : "عملیاتی کردن این نسخه"}
-              </Button>
+              {canActivate ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={!activateReady}
+                  onClick={() => activateMutation.mutate()}
+                >
+                  {activateMutation.isPending ? "در حال اعمال…" : "عملیاتی کردن این نسخه"}
+                </Button>
+              ) : workflowCapabilitiesReady ? (
+                <p className="text-sm text-text-secondary">
+                  برای عملیاتی‌سازی به مجوز انتشار/عملیاتی‌سازی نسخه نیاز دارید.
+                </p>
+              ) : null}
             </>
           ) : (
             <>
               <p className="text-sm text-success">این نسخه اکنون ساختار عملیاتی شرکت است.</p>
-              <label className="flex items-start gap-2 text-sm text-text-secondary">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={reapplyConfirm}
-                  onChange={(e) => setReapplyConfirm(e.target.checked)}
-                />
-                <span>
-                  می‌خواهم Snapshot همین نسخه را دوباره روی ساختار عملیاتی بازاعمال کنم (تاریخ
-                  ساختاری جدید از امروز).
-                </span>
-              </label>
-              {reapplyMutation.isError ? (
-                <p className="text-sm text-danger">
-                  {getApiErrorMessage(reapplyMutation.error, "بازاعمال ناموفق بود.")}
-                </p>
+              {canActivate ? (
+                <>
+                  <label className="flex items-start gap-2 text-sm text-text-secondary">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={reapplyConfirm}
+                      onChange={(e) => setReapplyConfirm(e.target.checked)}
+                      disabled={activateCheckboxDisabled}
+                    />
+                    <span>
+                      می‌خواهم Snapshot همین نسخه را دوباره روی ساختار عملیاتی بازاعمال کنم
+                      (تاریخ ساختاری جدید از امروز).
+                    </span>
+                  </label>
+                  {reapplyMutation.isError ? (
+                    <p className="text-sm text-danger">
+                      {formatOrgStructureActivationError(
+                        reapplyMutation.error,
+                        "بازاعمال ناموفق بود.",
+                      )}
+                    </p>
+                  ) : null}
+                  {reapplyMutation.isSuccess ? (
+                    <p className="text-sm text-success">بازاعمال Snapshot انجام شد.</p>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={!reapplyReady}
+                    onClick={() => reapplyMutation.mutate()}
+                  >
+                    {reapplyMutation.isPending ? "در حال بازاعمال…" : "بازاعمال Snapshot عملیاتی"}
+                  </Button>
+                </>
               ) : null}
-              {reapplyMutation.isSuccess ? (
-                <p className="text-sm text-success">بازاعمال Snapshot انجام شد.</p>
-              ) : null}
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={!reapplyConfirm || reapplyMutation.isPending}
-                onClick={() => reapplyMutation.mutate()}
-              >
-                {reapplyMutation.isPending ? "در حال بازاعمال…" : "بازاعمال Snapshot عملیاتی"}
-              </Button>
             </>
           )}
         </div>
@@ -367,10 +611,12 @@ function VersionMetaSummary({
   version: v,
   baseVersionLabel,
   onViewSnapshot,
+  onOpenDraft,
 }: {
   version: OrgStructureVersionMeta;
   baseVersionLabel: string | null;
   onViewSnapshot: () => void;
+  onOpenDraft?: () => void;
 }) {
   const operationalBadge = versionOperationalBadgeLabel(v);
   return (
@@ -379,7 +625,7 @@ function VersionMetaSummary({
         <span className="text-text-secondary">شماره: </span>
         <span className="font-bold">{toFarsiNumber(String(v.versionNumber))}</span>
         <span
-          className={`mr-2 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${versionStatusClass(v.status)}`}
+          className={`mr-2 inline-flex text-xs font-semibold ${versionStatusClass(v.status)}`}
         >
           {orgStructureVersionStatusLabel[v.status] ?? v.status}
         </span>
@@ -398,13 +644,24 @@ function VersionMetaSummary({
         <p className="sm:col-span-2 text-text-secondary">{v.description}</p>
       ) : null}
       <MetaFields v={v} baseVersionLabel={baseVersionLabel} />
-      <button
-        type="button"
-        className="sm:col-span-2 text-right text-sm font-semibold text-primary"
-        onClick={onViewSnapshot}
-      >
-        مشاهده Snapshot (فقط‌خواندنی)
-      </button>
+      <div className="flex flex-col gap-1 sm:col-span-2">
+        {v.status === "PROPOSED" && onOpenDraft ? (
+          <button
+            type="button"
+            className="text-right text-sm font-semibold text-primary"
+            onClick={onOpenDraft}
+          >
+            طراحی / ویرایش پیش‌نویس
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="text-right text-sm font-semibold text-primary"
+          onClick={onViewSnapshot}
+        >
+          مشاهده Snapshot (فقط‌خواندنی)
+        </button>
+      </div>
     </div>
   );
 }
@@ -417,46 +674,62 @@ function MetaFields({
   baseVersionLabel: string | null;
 }) {
   return (
-    <>
-      <div>
-        <span className="text-text-secondary">ایجاد: </span>
-        {formatPersianDate(v.createdAt.slice(0, 10))}
-        {v.createdByName ? ` — ${v.createdByName}` : ""}
-      </div>
-      <div>
-        <span className="text-text-secondary">Snapshot تاریخ: </span>
-        {formatPersianDate(v.captureAsOfDate)}
-      </div>
-      <div>
-        <span className="text-text-secondary">تصویب: </span>
-        {v.approvedAt ? formatPersianDate(v.approvedAt.slice(0, 10)) : "—"}
-        {v.approvedByName ? ` — ${v.approvedByName}` : ""}
-      </div>
-      <div>
-        <span className="text-text-secondary">انتشار: </span>
-        {v.publishedAt ? formatPersianDate(v.publishedAt.slice(0, 10)) : "—"}
-      </div>
-      {v.operationalAppliedAt ? (
+  <div className="sm:col-span-2 space-y-3">
+      <div className="grid gap-2 sm:grid-cols-2">
         <div>
-          <span className="text-text-secondary">فعال‌سازی عملیاتی: </span>
-          {formatPersianDate(v.operationalAppliedAt.slice(0, 10))}
+          <span className="text-text-secondary">ایجاد: </span>
+          {formatPersianDate(v.createdAt.slice(0, 10))}
+          {v.createdByName ? ` — ${v.createdByName}` : ""}
         </div>
-      ) : null}
-      <div>
-        <span className="text-text-secondary">تاریخ اثر: </span>
-        {v.validFrom ? formatPersianDate(v.validFrom) : "—"}
-        {v.validTo ? ` تا ${formatPersianDate(v.validTo)}` : ""}
+        <div>
+          <span className="text-text-secondary">Snapshot تاریخ: </span>
+          {formatPersianDate(v.captureAsOfDate)}
+        </div>
+      </div>
+      <div className="block rounded-lg border border-border/70 bg-background/60 p-2">
+        <p className="text-xs font-bold text-text-primary">تاریخ‌ها</p>
+        <div className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+          <div>
+            <p className="text-[11px] text-text-secondary">تاریخ تصویب</p>
+            <p>
+              {v.approvedAt ? formatPersianDate(v.approvedAt) : "—"}
+              {v.approvedByName ? (
+                <span className="block text-xs text-text-secondary">{v.approvedByName}</span>
+              ) : null}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-text-secondary">تاریخ مصوبه</p>
+            <p>
+              {v.validFrom ? formatPersianDate(v.validFrom) : "—"}
+              {v.validTo ? (
+                <span className="block text-xs text-text-secondary">
+                  تا {formatPersianDate(v.validTo)}
+                </span>
+              ) : null}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-text-secondary">تاریخ اجرای واقعی (عملیاتی)</p>
+            <p>{v.operationalAppliedAt ? formatPersianDate(v.operationalAppliedAt) : "—"}</p>
+          </div>
+        </div>
+        {v.publishedAt ? (
+          <p className="mt-2 text-xs text-text-secondary">
+            تاریخ انتشار رسمی: {formatPersianDate(v.publishedAt)}
+          </p>
+        ) : null}
       </div>
       <div>
         <span className="text-text-secondary">مصوبه: </span>
         {v.resolutionReference ?? "—"}
       </div>
       {baseVersionLabel ? (
-        <div className="sm:col-span-2">
+        <div>
           <span className="text-text-secondary">نسخه مبنا (بازیابی): </span>
           {baseVersionLabel}
         </div>
       ) : null}
-    </>
+    </div>
   );
 }
