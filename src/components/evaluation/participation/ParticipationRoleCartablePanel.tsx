@@ -40,7 +40,7 @@ export function ParticipationRoleCartablePanel({
   archivesCount = 0,
 }: ParticipationRoleCartablePanelProps) {
   const role = lens === "evaluatee" ? "EVALUATEE" : "EVALUATOR";
-  const { active, archives } = partitionParticipationAssignments(
+  const { archives } = partitionParticipationAssignments(
     assignments,
     role,
   );
@@ -97,7 +97,7 @@ export function ParticipationRoleCartablePanel({
         ) : null}
 
         {actionsEmpty ? (
-          <motionlessEmptyActive
+          <MotionlessEmptyActive
             archivesCount={archivesCount}
             onGoToArchives={onGoToArchives}
           />
@@ -159,7 +159,7 @@ export function ParticipationRoleCartablePanel({
   );
 }
 
-function motionlessEmptyActive({
+function MotionlessEmptyActive({
   archivesCount,
   onGoToArchives,
 }: {

@@ -5,6 +5,7 @@ import {
   listLockedGoalsForChat,
   SELF_ASSESSMENT_SUPPLEMENTARY_NOTE_QUESTION_ID,
 } from "../../evaluation/evaluationGoalContextChat";
+import { parseRatingScaleScore } from "../../evaluation/evaluationRatingScaleResponse";
 import { FINAL_EVALUATION_SUPPLEMENTARY_NOTE_QUESTION_ID } from "../../evaluation/evaluationFinalEvaluationConstants";
 import { Button } from "../ui/Button";
 import { Textarea } from "../ui/Textarea";
@@ -57,8 +58,7 @@ export function EvaluationSelfAssessmentInlineChatForm({
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const firstMissingGoal = boardGoals.find((goal) => {
-    const value = responses[goal.id];
-    return value === null || value === undefined || value === "";
+    return parseRatingScaleScore(responses[goal.id]) == null;
   });
 
   const supplementaryValue =

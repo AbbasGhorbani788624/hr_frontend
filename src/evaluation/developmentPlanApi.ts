@@ -67,6 +67,29 @@ export type DevelopmentPlan = {
   canWrite?: boolean;
 };
 
+export type DevelopmentPlanActionCatalogItem = {
+  actionId: string;
+  assignmentId: string;
+  planId: string;
+  planStatus: DevelopmentPlanStatus;
+  cycleId: string | null;
+  cycleTitle: string;
+  evaluatorName: string;
+  sortOrder: number;
+  title: string;
+  startDate: string;
+  endDate: string;
+  progressPercent: number;
+  updatedAt: string;
+};
+
+export type DevelopmentPlanActionCatalogPage = {
+  items: DevelopmentPlanActionCatalogItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
 export type DevelopmentPlanSummary = {
   planId: string;
   assignmentId: string;
@@ -91,6 +114,35 @@ const assignmentPath = (companyId: string, assignmentId: string) =>
 export async function listDevelopmentPlanSummaries(companyId: string) {
   const { data } = await api.get<{ data: DevelopmentPlanSummary[] }>(
     `${companyPath(companyId)}/evaluation/development-plans`,
+  );
+  return data.data;
+}
+
+export async function listDevelopmentPlanActionCatalog(
+  companyId: string,
+  query: {
+    q?: string;
+    planStatus?: DevelopmentPlanStatus;
+    page?: number;
+    pageSize?: number;
+  },
+) {
+  const params = new URLSearchParams();
+  if (query.q?.trim()) {
+    params.set("q", query.q.trim());
+  }
+  if (query.planStatus) {
+    params.set("planStatus", query.planStatus);
+  }
+  if (query.page) {
+    params.set("page", String(query.page));
+  }
+  if (query.pageSize) {
+    params.set("pageSize", String(query.pageSize));
+  }
+  const qs = params.toString();
+  const { data } = await api.get<{ data: DevelopmentPlanActionCatalogPage }>(
+    `${companyPath(companyId)}/evaluation/development-plan-actions${qs ? `?${qs}` : ""}`,
   );
   return data.data;
 }
@@ -140,7 +192,12 @@ export async function generateDevelopmentActions(
 export async function patchDevelopmentActionDates(
   companyId: string,
   assignmentId: string,
-  updates: { actionId: string; startDate: string; endDate: string }[],
+  updates: {
+    actionId: string;
+    startDate: string;
+    endDate: string;
+    prerequisiteActionId?: string | null;
+  }[],
 ) {
   const { data } = await api.patch<{ data: DevelopmentPlan }>(
     `${assignmentPath(companyId, assignmentId)}/development-plan/action-dates`,

@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { listDevelopmentPlanSummaries } from "../../../evaluation/developmentPlanApi";
+import { developmentPlanHref } from "./developmentPlanRoutes";
 import { developmentPlanStatusLabel } from "../../../evaluation/developmentPlanDisplay";
 import { formatPersianDate } from "../../../evaluation/evaluationParticipationDisplay";
 import { getApiErrorMessage } from "../../../lib/api";
@@ -40,6 +41,19 @@ export function DevelopmentPlanListTable({ companyId }: { companyId: string }) {
   }
 
   return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-text-secondary">
+          هر ردیف یک ارزیابی (دوره + ارزیاب) است؛ از لینک کنار برای مرور توصیه‌ها و اقدامات
+          به تفکیک دوره استفاده کنید.
+        </p>
+        <Link
+          to="/evaluation/participation/development-plan-actions"
+          className="rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs font-bold text-primary"
+        >
+          اقدامات و توصیه‌ها به تفکیک دوره
+        </Link>
+      </div>
     <div className="overflow-x-auto rounded-xl border border-border">
       <table className="min-w-full text-start text-sm">
         <thead className="border-b border-border bg-background/80 text-xs font-semibold text-text-secondary">
@@ -72,7 +86,7 @@ export function DevelopmentPlanListTable({ companyId }: { companyId: string }) {
               <td className="px-3 py-3 text-text-secondary">{row.evaluatorName}</td>
               <td className="px-3 py-3">
                 <Link
-                  to={`/evaluation/participation/assignments/${encodeURIComponent(row.assignmentId)}/development-plan`}
+                  to={developmentPlanHref(row.assignmentId, "participation")}
                   className="text-xs font-bold text-primary hover:underline"
                 >
                   مشاهده جدول
@@ -86,6 +100,7 @@ export function DevelopmentPlanListTable({ companyId }: { companyId: string }) {
         میانگین پیشرفت در جدول جزئیات هر دوره قابل ثبت است (
         {toFarsiNumber(String(rows.length))} مورد)
       </p>
+    </div>
     </div>
   );
 }

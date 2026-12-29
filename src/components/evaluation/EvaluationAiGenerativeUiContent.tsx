@@ -12,6 +12,7 @@ import {
   displayEvaluationAiMessageContent,
   isEvaluationAssignmentAiProviderErrorContent,
 } from "../../evaluation/evaluationAiProviderError";
+import { isFinalEvaluationAnalysisFailureContent } from "../../evaluation/evaluationFinalEvaluationTimeline";
 import {
   resolveEvaluationGenerativeUiResponse,
   stripSelfAssessmentFormBlocksFromResponse,
@@ -91,7 +92,8 @@ export function EvaluationAiGenerativeUiContent({
     }
     if (
       plainFallback &&
-      !isEvaluationAssignmentAiProviderErrorContent(message.content)
+      !isEvaluationAssignmentAiProviderErrorContent(message.content) &&
+      !isFinalEvaluationAnalysisFailureContent(message.content)
     ) {
       return (
         <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-text-primary">

@@ -25,6 +25,10 @@ import {
 } from "./evaluationAssignmentAiOutcome";
 import { getEvaluationErrorMessage } from "./evaluationErrorCopy";
 import {
+  invalidateParticipationAfterAssignmentProgress,
+  participationWorkbenchQueryKey,
+} from "./evaluationParticipationQueryKeys";
+import {
   TRI_PARTY_GOALS_GATE_CLOSED_MESSAGE,
   TRI_PARTY_GOALS_GATE_EXPIRED_MESSAGE,
   TRI_PARTY_GOALS_GATE_MESSAGE,
@@ -179,6 +183,12 @@ export function EvaluationAssignmentInitialAiSection({
         queryClient.refetchQueries({
           queryKey: evaluationAiMessagesKey(companyId, assignmentId),
         }),
+        invalidateParticipationAfterAssignmentProgress(
+          queryClient,
+          companyId,
+          assignmentId,
+          "selfAssessment",
+        ),
       ]);
     },
     onError: (error) =>
@@ -217,6 +227,12 @@ export function EvaluationAssignmentInitialAiSection({
         queryClient.invalidateQueries({
           queryKey: evaluationAiConversationKey(companyId, assignmentId),
         }),
+        invalidateParticipationAfterAssignmentProgress(
+          queryClient,
+          companyId,
+          assignmentId,
+          "selfAssessment",
+        ),
       ]);
     },
     onError: (error) =>
@@ -668,7 +684,7 @@ export function EvaluationAssignmentInitialAiSection({
             layoutVariant="fullscreen"
             extraInvalidateQueryKeys={[
               evaluationSelfAssessmentKey(companyId, assignmentId),
-              ["evaluation", companyId, "participation-workbench"],
+              participationWorkbenchQueryKey(companyId),
             ]}
             goalAnchoredChat={initialGoalAnchoredChat}
             selfAssessmentChat={

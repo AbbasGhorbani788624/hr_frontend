@@ -1,4 +1,5 @@
 import type {
+  EvaluationAssignment,
   EvaluationCycle,
   EvaluationParticipationAssignment,
   EvaluationPhaseDisplayStatus,
@@ -223,12 +224,18 @@ export function groupParticipationAssignmentsByCycle(
 
   const groups: EvaluationParticipationCycleGroup[] = [];
   for (const [cycleId, rawItems] of byCycleId) {
-    const assignmentsForCycle = dedupeParticipationAssignments(rawItems);
-    const evaluatorAssignments = assignmentsForCycle.filter(
-      (item) => item.participationRole === "EVALUATOR",
+    const assignmentsForCycle = sortParticipationAssignmentsNewestFirst(
+      dedupeParticipationAssignments(rawItems),
     );
-    const evaluateeAssignments = assignmentsForCycle.filter(
-      (item) => item.participationRole === "EVALUATEE",
+    const evaluatorAssignments = sortParticipationAssignmentsNewestFirst(
+      assignmentsForCycle.filter(
+        (item) => item.participationRole === "EVALUATOR",
+      ),
+    );
+    const evaluateeAssignments = sortParticipationAssignmentsNewestFirst(
+      assignmentsForCycle.filter(
+        (item) => item.participationRole === "EVALUATEE",
+      ),
     );
     const cycle =
       assignmentsForCycle.find((item) => item.cycle)?.cycle ?? null;
@@ -393,50 +400,19 @@ function phaseRemainingSortKey(
   return ms;
 }
 
-function comparePhaseRemaining(
-  a: EvaluationParticipationAssignment,
-  b: EvaluationParticipationAssignment,
-): number {
-  const ra = phaseRemainingSortKey(a);
-  const rb = phaseRemainingSortKey(b);
-  if (ra != null && rb != null && ra !== rb) {
-    return ra - rb;
-  }
-  if (ra != null && rb == null) {
-    return -1;
-  }
-  if (ra == null && rb != null) {
-    return 1;
-  }
-  return (
-    assignmentParticipationSortTimestamp(b) -
-    assignmentParticipationSortTimestamp(a)
-  );
-}
-
-/** نیازمند اقدام: تأخیر → نزدیک‌ترین مهلت → جدیدترین به‌روزرسانی */
+/** کارتابل: جدیدترین `updatedAt` (یا created/closed) بالاتر — هم‌تراز با بک‌اند workbench. */
 export function sortParticipationActionRequiredByUrgency(
   assignments: EvaluationParticipationAssignment[],
-  lens: "evaluatee" | "evaluator",
+  _lens: "evaluatee" | "evaluator",
 ): EvaluationParticipationAssignment[] {
-  return [...assignments].sort((a, b) => {
-    const sa = resolveParticipationAction(a, lens);
-    const sb = resolveParticipationAction(b, lens);
-    if (sa.overdue !== sb.overdue) {
-      return sa.overdue ? -1 : 1;
-    }
-  if (a.phaseOverdue !== b.phaseOverdue) {
-      return a.phaseOverdue ? -1 : 1;
-    }
-    return comparePhaseRemaining(a, b);
-  });
+  return sortParticipationAssignmentsNewestFirst(assignments);
 }
 
-/** منتظر دیگران: نزدیک‌ترین مهلت → جدیدترین به‌روزرسانی */
+/** @see sortParticipationActionRequiredByUrgency */
 export function sortParticipationWaitingByUrgency(
   assignments: EvaluationParticipationAssignment[],
 ): EvaluationParticipationAssignment[] {
-  return [...assignments].sort(comparePhaseRemaining);
+  return sortParticipationAssignmentsNewestFirst(assignments);
 }
 
 export type UrgentParticipationPick = {
@@ -1069,10 +1045,11 @@ export function evaluationPhaseTimelineStatusLabel(
 
 /** Poll assignment detail while phase deadlines passed but scheduler may not have run yet. */
 export function assignmentSchedulePollIntervalMs(
-  assignment: Pick<
-    EvaluationParticipationAssignment,
-    "status" | "phaseOverdue" | "phaseTimeline"
-  > | undefined,
+  assignment:
+    | Pick<EvaluationAssignment, "status" | "phaseTimeline"> & {
+        phaseOverdue?: boolean;
+      }
+    | undefined,
 ): number | false {
   if (!assignment || assignment.status !== "ACTIVE") {
     return false;

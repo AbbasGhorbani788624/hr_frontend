@@ -66,6 +66,7 @@ type Props = {
   ) => Promise<boolean>;
   providerErrorHumanMessageId?: string | null;
   onRetryProviderError?: (humanMessageId: string) => void;
+  onRetryFinalAnalysis?: (aiMessageId: string) => void;
   showFormBuilderCta?: boolean;
   onFormBuilderCta?: () => void;
   formBuilderBusy?: boolean;
@@ -105,6 +106,7 @@ export function EvaluationAiMessageTimeline({
   onFormSubmitReply,
   providerErrorHumanMessageId = null,
   onRetryProviderError,
+  onRetryFinalAnalysis,
   showFormBuilderCta = false,
   onFormBuilderCta,
   formBuilderBusy = false,
@@ -293,6 +295,7 @@ export function EvaluationAiMessageTimeline({
           posterRole={posterRole}
           onFormSubmitReply={onFormSubmitReply}
           onRetryProviderError={onRetryProviderError}
+          onRetryFinalAnalysis={onRetryFinalAnalysis}
           providerErrorHumanMessageId={providerErrorHumanMessageId}
           suppressSelfAssessmentAiForm={suppressSelfAssessmentAiForm}
           suppressFinalEvaluationAiForm={suppressFinalEvaluationAiForm}
@@ -377,6 +380,7 @@ function EvaluationAiMessageList({
   posterRole,
   onFormSubmitReply,
   onRetryProviderError,
+  onRetryFinalAnalysis,
   providerErrorHumanMessageId,
   suppressSelfAssessmentAiForm,
   suppressFinalEvaluationAiForm,
@@ -393,6 +397,7 @@ function EvaluationAiMessageList({
     submission: FormSubmission,
   ) => Promise<boolean>;
   onRetryProviderError?: (humanMessageId: string) => void;
+  onRetryFinalAnalysis?: (aiMessageId: string) => void;
   providerErrorHumanMessageId?: string | null;
   suppressSelfAssessmentAiForm?: boolean;
   suppressFinalEvaluationAiForm?: boolean;
@@ -459,6 +464,7 @@ function EvaluationAiMessageList({
         posterRole={posterRole}
         onFormSubmitReply={onFormSubmitReply}
         onRetryHumanMessage={onRetryProviderError}
+        onRetryFinalAnalysis={onRetryFinalAnalysis}
         providerErrorHumanMessageId={providerErrorHumanMessageId}
         showEphemeralProviderError={
           Boolean(providerErrorHumanMessageId) &&
@@ -508,6 +514,7 @@ function MotionFragment({
   posterRole,
   onFormSubmitReply,
   onRetryHumanMessage,
+  onRetryFinalAnalysis,
   showEphemeralProviderError,
   onRetryEphemeral,
   suppressSelfAssessmentAiForm,
@@ -523,6 +530,7 @@ function MotionFragment({
     submission: FormSubmission,
   ) => Promise<boolean>;
   onRetryHumanMessage?: (humanMessageId: string) => void;
+  onRetryFinalAnalysis?: (aiMessageId: string) => void;
   providerErrorHumanMessageId?: string | null;
   showEphemeralProviderError: boolean;
   onRetryEphemeral: () => void;
@@ -550,6 +558,7 @@ function MotionFragment({
       posterRole={posterRole}
       onFormSubmitReply={onFormSubmitReply}
       onRetryHumanMessage={onRetryHumanMessage}
+      onRetryFinalAnalysis={onRetryFinalAnalysis}
       suppressSelfAssessmentAiForm={suppressSelfAssessmentAiForm}
       suppressFinalEvaluationAiForm={suppressFinalEvaluationAiForm}
     />

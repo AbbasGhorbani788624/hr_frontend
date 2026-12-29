@@ -25,7 +25,7 @@ export function ParticipationAdminApprovalsPanel({
   const pendingCount = queueQuery.data?.length ?? 0;
 
   return (
-    <div className="space-y-5">
+    <div id="admin-goal-approvals" className="space-y-5">
       <div
         className="flex flex-wrap gap-2 border-b border-border pb-2"
         role="tablist"

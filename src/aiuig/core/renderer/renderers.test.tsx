@@ -644,15 +644,14 @@ describe("form schema validation", () => {
     );
 
     expect(document.querySelector('input[type="file"]')).toBeNull();
-    const roleField = await screen.findByLabelText("Role");
-    expect(roleField).toHaveValue("member");
     expect(await screen.findByLabelText("Details")).toHaveValue("Member details");
-    await user.selectOptions(roleField, "admin");
+    await user.click(screen.getByLabelText("Role"));
+    await user.click(screen.getByRole("option", { name: "Admin" }));
     expect(screen.queryByLabelText("Details")).not.toBeInTheDocument();
 
     await user.click(await screen.findByRole("button", { name: "ارسال" }));
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "پاسخ‌ها برای ادامهٔ گفت‌وگو به دستیار ارسال شد."
+      "پاسخ‌ها ارسال شد؛ تحلیل در گفتگو نمایش داده می‌شود."
     );
     expect(onFormSubmit).toHaveBeenCalledWith({
       title: "Profile",

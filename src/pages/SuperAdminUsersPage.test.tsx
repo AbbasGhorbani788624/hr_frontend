@@ -68,10 +68,12 @@ describe("SuperAdminUsersPage", () => {
     renderUsersPage();
 
     expect(
-      await screen.findByRole("button", { name: "جزئیات arman" }),
+      await screen.findByRole("button", { name: "مشاهدهٔ جزئیات کاربر" }),
     ).toBeInTheDocument();
     expect(screen.getByText("شرکت نمونه")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "جزئیات arman" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "مشاهدهٔ جزئیات کاربر" }),
+    );
 
     expect(await screen.findByRole("heading", { name: "اطلاعات arman" })).toBeInTheDocument();
     expect(screen.getAllByText("کاربر عادی").length).toBeGreaterThan(0);

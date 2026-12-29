@@ -21,9 +21,9 @@ export type EvaluationCycle = {
   status: EvaluationCycleStatus;
   startDate: string;
   endDate: string;
-  initialEndsAt: string;
-  duringEndsAt: string;
-  finalEndsAt: string;
+  initialEndsAt: string | null;
+  duringEndsAt: string | null;
+  finalEndsAt: string | null;
   activatedAt: string | null;
   updatedAt: string;
   formTemplateByRelationship?: Record<string, string>;
@@ -72,8 +72,19 @@ export type EvaluationParticipationBucket =
   | "COMPLETED"
   | "CLOSED";
 
+/** Stored phase rows returned by `mapAssignment` when Prisma includes `phases`. */
+export type EvaluationAssignmentPhase = {
+  id: string;
+  phase: "INITIAL" | "DURING" | "FINAL";
+  status: string;
+  opensAt: string;
+  closesAt: string;
+  closedAt: string | null;
+};
+
 export type EvaluationAssignment = {
   id: string;
+  companyId?: string;
   cycleId: string;
   relationship:
     | "TOP_DOWN"
@@ -106,6 +117,14 @@ export type EvaluationAssignment = {
   evaluateeGoalsApprovedAt?: string | null;
   evaluatorGoalsApprovedAt?: string | null;
   companyAdminGoalsApprovedAt?: string | null;
+  /** Present when assignment payload includes phase rows (detail/list with phases include). */
+  phases?: EvaluationAssignmentPhase[];
+  /** Enriched on GET assignment and participation read paths. */
+  phaseTimeline?: EvaluationPhaseTimelineItem[];
+  phaseOverdue?: boolean;
+  currentPhaseRemainingMs?: number | null;
+  failedPhase?: "INITIAL" | "DURING" | "FINAL" | null;
+  cycle?: EvaluationCycle;
 };
 
 export type EvaluationAssignmentSnapshot = {
@@ -124,12 +143,6 @@ export type EvaluationAssignmentSnapshot = {
 
 export type EvaluationAssignmentDetail = EvaluationAssignment & {
   finalFormSnapshot?: EvaluationAssignmentSnapshot | null;
-  cycle?: EvaluationCycle;
-  phases?: EvaluationParticipationAssignment["phases"];
-  phaseTimeline?: EvaluationPhaseTimelineItem[];
-  phaseOverdue?: boolean;
-  currentPhaseRemainingMs?: number | null;
-  failedPhase?: "INITIAL" | "DURING" | "FINAL" | null;
 };
 
 export type EvaluationActivationReadiness = {
@@ -323,14 +336,7 @@ export type EvaluationParticipationAssignment = EvaluationAssignment &
   participationBucket?: EvaluationParticipationBucket;
   selfAssessmentDisplayStatus?: SelfAssessmentDisplayStatus;
   cycle?: EvaluationCycle;
-  phases?: {
-    id: string;
-    phase: "INITIAL" | "DURING" | "FINAL";
-    status: string;
-    opensAt: string;
-    closesAt: string;
-    closedAt: string | null;
-  }[];
+  phases?: EvaluationAssignmentPhase[];
 };
 
 export type EvaluationParticipationSummary = {
@@ -1489,6 +1495,17 @@ export async function listEvaluationAssignmentAiMessages(
   return data.data;
 }
 
+export type EvaluationAssignmentAiMessagePostResult = {
+  humanMessage: EvaluationAssignmentAiMessage;
+  aiMessage: EvaluationAssignmentAiMessage | null;
+  providerError: boolean;
+  outcome: import("./evaluationAssignmentAiOutcome").AssignmentAiOutcome;
+  errorCategory: import("./evaluationAssignmentAiOutcome").AssignmentAiErrorCategory;
+  errorCode: string | null;
+  aiRunId: string | null;
+  humanMessageId: string | null;
+};
+
 export async function postEvaluationAssignmentAiMessage(
   companyId: string,
   assignmentId: string,
@@ -1514,18 +1531,10 @@ export async function postEvaluationAssignmentAiMessage(
     retryHumanMessageId: body.retryHumanMessageId ?? null,
     replyToAiMessageId: body.replyToAiMessageId ?? null,
   });
-  const { data } = await api.post<
-    ApiEnvelope<{
-      humanMessage: EvaluationAssignmentAiMessage;
-      aiMessage: EvaluationAssignmentAiMessage | null;
-      providerError: boolean;
-      outcome: import("./evaluationAssignmentAiOutcome").AssignmentAiOutcome;
-      errorCategory: import("./evaluationAssignmentAiOutcome").AssignmentAiErrorCategory;
-      errorCode: string | null;
-      aiRunId: string | null;
-      humanMessageId: string | null;
-    }>
-  >(`${assignmentPath(companyId, assignmentId)}/ai-conversation/messages`, body);
+  const { data } = await api.post<ApiEnvelope<EvaluationAssignmentAiMessagePostResult>>(
+    `${assignmentPath(companyId, assignmentId)}/ai-conversation/messages`,
+    body,
+  );
   logEvalFinalFormIo("POST ai-conversation/messages response", {
     companyId,
     assignmentId,
@@ -1718,11 +1727,13 @@ export async function submitEvaluationFinalForm(
 export async function syncEvaluationFinalAnalysisChat(
   companyId: string,
   assignmentId: string,
+  options?: { forceRetry?: boolean },
 ) {
   const { data } = await api.post<
     ApiEnvelope<{ phase: string; messageId?: string | null }>
   >(
     `${assignmentPath(companyId, assignmentId)}/final-form/sync-analysis-chat`,
+    options?.forceRetry ? { forceRetry: true } : {},
   );
   return data.data;
 }

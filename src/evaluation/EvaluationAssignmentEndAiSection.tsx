@@ -8,6 +8,7 @@ import {
   prepareEvaluationFinalForm,
   submitEvaluationFinalForm,
   type EvaluationAssignment,
+  type EvaluationAssignmentAiMessagePostResult,
   type EvaluationFinalForm,
   type EvaluationGoal,
 } from "./api";
@@ -28,6 +29,10 @@ import { EVALUATION_FINAL_FORM_BUTTON_LABEL } from "./evaluationFormBuilderLabel
 import { buildAssignmentPhaseBoundaries } from "./evaluationAssignmentPhaseTimeline";
 import { FINAL_EVALUATION_SUPPLEMENTARY_NOTE_QUESTION_ID } from "./evaluationFinalEvaluationConstants";
 import {
+  invalidateParticipationAfterAssignmentProgress,
+  participationWorkbenchQueryKey,
+} from "./evaluationParticipationQueryKeys";
+import {
   isGoalDerivedFinalFormStrategy,
   usesUnifiedFinalChat,
 } from "./evaluationFinalFormPolicy";
@@ -38,7 +43,15 @@ import { evaluationSelfAssessmentKey } from "./evaluationAiChatKeys";
 type Props = {
   companyId: string;
   assignmentId: string;
-  assignment: Pick<EvaluationAssignment, "relationship" | "phases" | "phaseTimeline">;
+  assignment: Pick<
+    EvaluationAssignment,
+    | "relationship"
+    | "phases"
+    | "phaseTimeline"
+    | "evaluatorEmployeeId"
+    | "evaluatorExternalContactId"
+    | "orgSnapshot"
+  >;
   closesAt: string | null;
   finalPhaseOpen: boolean;
   isEvaluator: boolean;
@@ -194,7 +207,8 @@ export function EvaluationAssignmentEndAiSection({
       });
 
       if (goalDerived) {
-        if (isSelfAssessmentAiProviderFailure(result)) {
+        const aiResult = result as EvaluationAssignmentAiMessagePostResult;
+        if (isSelfAssessmentAiProviderFailure(aiResult)) {
           if (!hasPersistedFinalFormQuestions) {
             setFinalUiStarted(false);
           }
@@ -204,8 +218,8 @@ export function EvaluationAssignmentEndAiSection({
           return;
         }
         if (
-          result.outcome === ASSIGNMENT_AI_OUTCOMES.FORM_CREATED ||
-          result.aiMessage
+          aiResult.outcome === ASSIGNMENT_AI_OUTCOMES.FORM_CREATED ||
+          aiResult.aiMessage
         ) {
           toast.success("فرم ارزیابی نهایی در گفتگو آماده شد.");
           return;
@@ -292,6 +306,12 @@ export function EvaluationAssignmentEndAiSection({
         ...(resultInvalidateQueryKey
           ? [queryClient.invalidateQueries({ queryKey: resultInvalidateQueryKey })]
           : []),
+        invalidateParticipationAfterAssignmentProgress(
+          queryClient,
+          companyId,
+          assignmentId,
+          "finalForm",
+        ),
       ]);
     },
     onError: (error) =>
@@ -382,6 +402,7 @@ export function EvaluationAssignmentEndAiSection({
             extraInvalidateQueryKeys={[
               finalFormKey(companyId, assignmentId),
               evaluationSelfAssessmentKey(companyId, assignmentId),
+              participationWorkbenchQueryKey(companyId),
               ...(resultInvalidateQueryKey ? [resultInvalidateQueryKey] : []),
             ]}
             selfAssessmentChat={

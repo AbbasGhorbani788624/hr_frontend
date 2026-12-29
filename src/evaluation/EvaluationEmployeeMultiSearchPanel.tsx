@@ -66,8 +66,6 @@ export function EvaluationEmployeeMultiSearchPanel({
 
   const totalPages = remoteQuery.data?.pagination?.totalPages ?? 1;
 
-  const explicitSelected = selectedEmployeeIds;
-
   return (
     <div className="space-y-3">
       <div className="relative">

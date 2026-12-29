@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { evaluationAssignmentStatusLabel } from "../../../evaluation/evaluationParticipationDisplay";
 
-function relationshipLabel(value: string | null) {
+function relationshipLabel(value: string | null | undefined) {
   const labels: Record<string, string> = {
     TOP_DOWN: "ارزیابی توسط مدیر",
     BOTTOM_UP: "ارزیابی توسط کارکنان",
@@ -14,7 +14,7 @@ function relationshipLabel(value: string | null) {
 
 type Props = {
   cycleName: string;
-  relationship: string;
+  relationship: string | null;
   evaluateeDisplayName: string;
   evaluatorDisplayName: string;
   workspaceRoleTitle: string;

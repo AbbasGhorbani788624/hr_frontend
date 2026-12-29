@@ -27,8 +27,8 @@ import { EvaluationFinalEvaluationTimelineBlock } from "../components/evaluation
 import { EvaluationSelfAssessmentTimelineBlock } from "../components/evaluation/EvaluationSelfAssessmentTimelineBlock";
 import { EvaluationTemplateFinalFormTimelineBlock } from "../components/evaluation/EvaluationTemplateFinalFormTimelineBlock";
 import type { EvaluationFinalForm } from "./api";
-import type { PhaseBoundary } from "./evaluationAssignmentPhaseTimeline";
 import { Button } from "../components/ui/Button";
+import { invalidateParticipationAfterAssignmentProgress } from "./evaluationParticipationQueryKeys";
 import {
   buildSelfAssessmentFormRequestMessage,
   evaluationAiConversationKey,
@@ -36,7 +36,11 @@ import {
   evaluationSelfAssessmentKey,
   isSelfAssessmentFormRequestMessage,
 } from "./evaluationAiChatKeys";
-import { isFinalEvaluationAnalysisAiMessage } from "./evaluationFinalEvaluationTimeline";
+import {
+  isFinalEvaluationAnalysisAiMessage,
+  isFinalEvaluationAnalysisFailureMessage,
+  isFinalEvaluationAnalysisSuccessMessage,
+} from "./evaluationFinalEvaluationTimeline";
 import { useEvaluationAiMessages } from "./hooks/useEvaluationAiMessages";
 import { useEvaluationSelfAssessment } from "./hooks/useEvaluationSelfAssessment";
 import { getApiErrorMessage } from "../lib/api";
@@ -245,6 +249,14 @@ export function EvaluationAssignmentSharedAiChat({
     () => messages.some(isFinalEvaluationAnalysisAiMessage),
     [messages],
   );
+  const hasPersistedFinalAnalysisSuccessMessage = useMemo(
+    () => messages.some(isFinalEvaluationAnalysisSuccessMessage),
+    [messages],
+  );
+  const hasPersistedFinalAnalysisFailureMessage = useMemo(
+    () => messages.some(isFinalEvaluationAnalysisFailureMessage),
+    [messages],
+  );
 
   const templateFinalSubmitted = Boolean(templateFinalFormChat?.submitted);
   const finalEvaluationSubmitting = Boolean(
@@ -253,8 +265,59 @@ export function EvaluationAssignmentSharedAiChat({
   );
   const finalAnalysisAwaiting = Boolean(
     !finalEvaluationSubmitting &&
-      !hasPersistedFinalAnalysisMessage &&
+      !hasPersistedFinalAnalysisSuccessMessage &&
+      !hasPersistedFinalAnalysisFailureMessage &&
       (finalEvaluationChat?.evaluateeSubmitted || templateFinalSubmitted),
+  );
+
+  const retryFinalAnalysisMutation = useMutation({
+    mutationFn: () =>
+      syncEvaluationFinalAnalysisChat(companyId, assignmentId, {
+        forceRetry: true,
+      }),
+    onSuccess: async (outcome) => {
+      if (outcome.phase === "delivered") {
+        toast.success("تحلیل نهایی آماده و در گفتگو نمایش داده شد.");
+      } else if (outcome.phase === "failure_notified") {
+        toast.error(
+          "تحلیل نهایی دوباره انجام نشد؛ بعداً «تلاش دوباره» را بزنید.",
+        );
+      }
+      await queryClient.invalidateQueries({
+        queryKey: evaluationAiMessagesKey(companyId, assignmentId),
+      });
+      await Promise.all(
+        extraInvalidateQueryKeys.map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, "تلاش مجدد تحلیل نهایی انجام نشد."));
+    },
+  });
+
+  const handleRetryFinalAnalysis = useCallback(
+    (_aiMessageId: string) => {
+      if (
+        retryFinalAnalysisMutation.isPending ||
+        finalEvaluationSubmitting ||
+        finalAnalysisAwaiting ||
+        !companyId ||
+        !assignmentId
+      ) {
+        return;
+      }
+      setPollFinalAnalysisMessages(true);
+      retryFinalAnalysisMutation.mutate();
+    },
+    [
+      assignmentId,
+      companyId,
+      finalAnalysisAwaiting,
+      finalEvaluationSubmitting,
+      retryFinalAnalysisMutation,
+    ],
   );
 
   useEffect(() => {
@@ -272,10 +335,22 @@ export function EvaluationAssignmentSharedAiChat({
           companyId,
           assignmentId,
         );
-        if (
-          !cancelled &&
-          (outcome.phase === "delivered" || outcome.phase === "failure_notified")
-        ) {
+        if (!cancelled && outcome.phase === "delivered") {
+          await Promise.all([
+            queryClient.invalidateQueries({
+              queryKey: evaluationAiMessagesKey(companyId, assignmentId),
+            }),
+            invalidateParticipationAfterAssignmentProgress(
+              queryClient,
+              companyId,
+              assignmentId,
+              "result",
+            ),
+            ...extraInvalidateQueryKeys.map((queryKey) =>
+              queryClient.invalidateQueries({ queryKey }),
+            ),
+          ]);
+        } else if (!cancelled && outcome.phase === "failure_notified") {
           await queryClient.invalidateQueries({
             queryKey: evaluationAiMessagesKey(companyId, assignmentId),
           });
@@ -290,7 +365,13 @@ export function EvaluationAssignmentSharedAiChat({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [finalAnalysisAwaiting, companyId, assignmentId, queryClient]);
+  }, [
+    finalAnalysisAwaiting,
+    companyId,
+    assignmentId,
+    queryClient,
+    extraInvalidateQueryKeys,
+  ]);
 
   useEffect(() => {
     const activeFinalInlineFlow = finalEvaluationChat || templateFinalFormChat;
@@ -343,7 +424,9 @@ export function EvaluationAssignmentSharedAiChat({
   ]);
 
   const finalEvaluationFlowBusy =
-    finalEvaluationSubmitting || finalAnalysisAwaiting;
+    finalEvaluationSubmitting ||
+    finalAnalysisAwaiting ||
+    retryFinalAnalysisMutation.isPending;
 
   const hasPersistedAnalysisMessage = useMemo(
     () =>
@@ -771,7 +854,8 @@ export function EvaluationAssignmentSharedAiChat({
 
     if (templateFinalFormChat?.showInlineForm && templateFinalFormChat.fill) {
       const submitted = Boolean(templateFinalFormChat.submitted);
-      const recapAfterAnalysis = submitted && hasPersistedFinalAnalysisMessage;
+      const recapAfterAnalysis =
+        submitted && hasPersistedFinalAnalysisSuccessMessage;
       const block = (
         <EvaluationTemplateFinalFormTimelineBlock
           formTitle={templateFinalFormChat.formTitle}
@@ -787,24 +871,19 @@ export function EvaluationAssignmentSharedAiChat({
           recapAfterAnalysis={recapAfterAnalysis}
         />
       );
-      if (recapAfterAnalysis) {
-        inserts.push({
-          key: "template-final-evaluation-recap",
-          after: "final_evaluation_analysis",
-          content: block,
-        });
-      } else {
-        inserts.push({
-          key: "template-final-evaluation",
-          before: "final_evaluation_analysis",
-          content: block,
-        });
-      }
+      inserts.push({
+        key: recapAfterAnalysis
+          ? "template-final-evaluation-recap"
+          : "template-final-evaluation",
+        before: "final_evaluation_analysis",
+        content: block,
+      });
     }
 
     if (finalEvaluationChat?.showInlineForm && finalEvaluationChat.fill) {
       const formSubmitted = Boolean(finalEvaluationChat.evaluateeSubmitted);
-      const recapAfterAnalysis = formSubmitted && hasPersistedFinalAnalysisMessage;
+      const recapAfterAnalysis =
+        formSubmitted && hasPersistedFinalAnalysisSuccessMessage;
       const block = (
         <EvaluationFinalEvaluationTimelineBlock
           goals={finalEvaluationChat.goals}
@@ -822,25 +901,17 @@ export function EvaluationAssignmentSharedAiChat({
           recapAfterAnalysis={recapAfterAnalysis}
         />
       );
-      if (recapAfterAnalysis) {
-        inserts.push({
-          key: "final-evaluation-recap",
-          after: "final_evaluation_analysis",
-          content: block,
-        });
-      } else {
-        inserts.push({
-          key: "final-evaluation",
-          before: "final_evaluation_analysis",
-          content: block,
-        });
-      }
+      inserts.push({
+        key: recapAfterAnalysis ? "final-evaluation-recap" : "final-evaluation",
+        before: "final_evaluation_analysis",
+        content: block,
+      });
     }
 
     return inserts;
   }, [
     finalEvaluationChat,
-    hasPersistedFinalAnalysisMessage,
+    hasPersistedFinalAnalysisSuccessMessage,
     selfAssessmentChat,
     templateFinalFormChat,
   ]);
@@ -897,6 +968,9 @@ export function EvaluationAssignmentSharedAiChat({
       providerErrorHumanMessageId={providerErrorHumanMessageId}
       onRetryProviderError={
         effectiveCanPost ? handleRetryProviderError : undefined
+      }
+      onRetryFinalAnalysis={
+        posterRole === "EVALUATOR" ? handleRetryFinalAnalysis : undefined
       }
       showFormBuilderCta={Boolean(
         formBuilder?.enabled &&

@@ -8,8 +8,6 @@ import { resolveParticipationAction } from "../../../evaluation/participationAct
 import type { ParticipationCartableView } from "./participationViewPersistence";
 import {
   getParticipationAssignmentsPageSize,
-  sortParticipationActionRequiredByUrgency,
-  sortParticipationWaitingByUrgency,
 } from "../../../evaluation/evaluationParticipationDisplay";
 import { toFarsiNumber } from "../../../utils/TofarsiNumber";
 import {
@@ -50,7 +48,7 @@ export function ParticipationActionsSection({
     <div className="space-y-5">
       <ParticipationActionGroup
         title="نیاز به اقدام شما"
-        assignments={sortParticipationActionRequiredByUrgency(needsAction, lens)}
+        assignments={needsAction}
         highlightUrgent
         lens={lens}
         counterparty={counterparty}
@@ -59,7 +57,7 @@ export function ParticipationActionsSection({
       />
       <ParticipationActionGroup
         title="منتظر دیگران"
-        assignments={sortParticipationWaitingByUrgency(waiting)}
+        assignments={waiting}
         lens={lens}
         counterparty={counterparty}
         emphasizeCycle={emphasizeCycle}

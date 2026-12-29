@@ -46,6 +46,7 @@ export function participationDisplayCtaForRow(
   assignment: EvaluationParticipationAssignment,
   actionState?: ParticipationActionState,
 ): string {
+  const actionBucketAtStart = actionState?.actionBucket;
   if (
     assignment.status === "CLOSED" ||
     assignment.status === "CANCELLED" ||
@@ -86,14 +87,17 @@ export function participationDisplayCtaForRow(
       return "ادامه ارزیابی";
     }
   }
-  const bucket = actionState?.actionBucket;
   const { cta } = participationWorkspaceLinkFromState(assignment, actionState);
   const hint = actionState?.hintFa?.trim();
   if (hint && cta.trim() === hint) {
-    return bucket === "WAITING" ? "مشاهده وضعیت" : "ادامه ارزیابی";
+    return actionBucketAtStart === "WAITING"
+      ? "مشاهده وضعیت"
+      : "ادامه ارزیابی";
   }
   if (cta.length > 28) {
-    return bucket === "WAITING" ? "مشاهده وضعیت" : "ادامه ارزیابی";
+    return actionBucketAtStart === "WAITING"
+      ? "مشاهده وضعیت"
+      : "ادامه ارزیابی";
   }
   return cta;
 }

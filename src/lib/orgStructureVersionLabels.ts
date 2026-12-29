@@ -1,6 +1,6 @@
 export const orgStructureVersionStatusLabel: Record<string, string> = {
-  PROPOSED: "پیشنهادی",
-  APPROVED: "تصویب‌شده",
+  PROPOSED: "پیش‌نویس",
+  APPROVED: "تأییدشده",
   PUBLISHED: "منتشرشده",
   SUPERSEDED: "جایگزین‌شده",
   ARCHIVED: "بایگانی‌شده",
@@ -52,10 +52,10 @@ export function versionOperationalBadgeLabel(
   },
 ): string | null {
   if (version.isOperationalForCompany) {
-    return "عملیاتی";
+    return "ساختار عملیاتی فعلی";
   }
   if (version.isPendingOperationalActivation) {
-    return "غیرعملیاتی";
+    return "منتشرشده · هنوز عملیاتی نشده";
   }
   if (version.status === "PUBLISHED" && version.isLatestPublishedForCompany) {
     return "منتشرشده";

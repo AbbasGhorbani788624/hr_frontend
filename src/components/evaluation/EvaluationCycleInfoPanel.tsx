@@ -11,7 +11,6 @@ import {
   evaluationCycleStatusLabels,
   evaluationRelationshipLabels,
 } from "../../evaluation/evaluationRelationshipLabels";
-import { toFarsiNumber } from "../../utils/TofarsiNumber";
 
 type Props = {
   cycle: EvaluationCycle;
@@ -90,10 +89,7 @@ export function EvaluationCycleInfoPanel({
           {operationalDisplay ? (
             <EvaluationCycleOperationalStatus display={operationalDisplay} />
           ) : null}
-          <p className="text-sm text-text-secondary">
-            دوره مدیریت عملکرد {toFarsiNumber(String(cycle.cycleNumber))} · شروع{" "}
-            {formatDate(cycle.startDate)} · پایان {formatDate(cycle.endDate)}
-          </p>
+         
         </div>
       </div>
 

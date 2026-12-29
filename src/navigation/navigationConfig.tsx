@@ -5,6 +5,7 @@ import {
   History,
   Home,
   LayoutDashboard,
+  ListChecks,
   Inbox,
   ShieldCheck,
   Target,
@@ -28,6 +29,8 @@ export type NavItemConfig = {
   requiredPermissions?: readonly string[];
   /** Evaluation admin remains COMPANY_ADMIN-only at API level */
   companyAdminOnly?: boolean;
+  /** Hidden unless user has an employee profile (کارتابل، پروفایل کارکنان) */
+  employeeProfileOnly?: boolean;
 };
 
 export type NavGroupConfig = {
@@ -45,12 +48,6 @@ export const platformNavGroups: NavGroupConfig[] = [
         label: "داشبورد سامانه",
         icon: LayoutDashboard,
         to: "/admin/dashboard",
-      },
-      {
-        id: "admin-profile",
-        label: "حساب کاربری",
-        icon: UserRound,
-        to: "/admin/profile",
       },
       {
         id: "admin-companies",
@@ -76,19 +73,54 @@ export const platformNavGroups: NavGroupConfig[] = [
         icon: ShieldCheck,
         to: "/admin/security",
       },
+      {
+        id: "admin-profile",
+        label: "حساب کاربری",
+        icon: UserRound,
+        to: "/admin/profile",
+      },
     ],
   },
 ];
 
+/**
+ * ترتیب از بالا به پایین: روزمره → مدیریت دورهٔ ارزیابی → پایهٔ سازمان → حساب.
+ */
 export const tenantNavGroups: NavGroupConfig[] = [
   {
-    id: "tenant-setup",
+    id: "tenant-daily",
     items: [
       {
         id: "tenant-home",
         label: "خانه",
         icon: Home,
         to: "/home",
+        companyAdminOnly: true,
+      },
+      {
+        id: "evaluation-participation",
+        label: "کارتابل ارزیابی",
+        icon: Inbox,
+        to: "/evaluation/participation",
+        employeeProfileOnly: true,
+      },
+      {
+        id: "evaluation-development-plan-actions",
+        label: "اقدامات و توصیه‌های توسعه",
+        icon: ListChecks,
+        to: "/evaluation/participation/development-plan-actions",
+        employeeProfileOnly: true,
+      },
+    ],
+  },
+  {
+    id: "tenant-eval",
+    items: [
+      {
+        id: "evaluation",
+        label: "مدیریت عملکرد",
+        icon: ClipboardCheck,
+        to: "/evaluation",
         companyAdminOnly: true,
       },
     ],
@@ -116,6 +148,13 @@ export const tenantNavGroups: NavGroupConfig[] = [
         ],
       },
       {
+        id: "people",
+        label: "کارکنان",
+        icon: UserPlus,
+        to: "/people",
+        requiredPermissions: ["employees.read"],
+      },
+      {
         id: "expectations",
         label: "عملکرد و شایستگی",
         icon: Target,
@@ -125,41 +164,44 @@ export const tenantNavGroups: NavGroupConfig[] = [
           "competency.effective.read",
         ],
       },
-      {
-        id: "people",
-        label: "کارکنان",
-        icon: UserPlus,
-        to: "/people",
-        requiredPermissions: ["employees.read"],
-      },
     ],
   },
   {
-    id: "tenant-eval",
+    id: "tenant-account",
     items: [
       {
-        id: "evaluation",
-        label: "مدیریت عملکرد",
-        icon: ClipboardCheck,
-        to: "/evaluation",
-        companyAdminOnly: true,
+        id: "profile",
+        label: "پروفایل",
+        icon: UserRound,
+        to: "/profile",
+        employeeProfileOnly: true,
       },
     ],
   },
 ];
 
+/** فقط برای سوپرادمین با پروفایل کارکن — پس از منوی سامانه */
 export const personalNavItems: NavItemConfig[] = [
   {
     id: "evaluation-participation",
     label: "کارتابل ارزیابی",
     icon: Inbox,
     to: "/evaluation/participation",
+    employeeProfileOnly: true,
+  },
+  {
+    id: "evaluation-development-plan-actions",
+    label: "اقدامات و توصیه‌های توسعه",
+    icon: ListChecks,
+    to: "/evaluation/participation/development-plan-actions",
+    employeeProfileOnly: true,
   },
   {
     id: "profile",
     label: "پروفایل",
     icon: UserRound,
     to: "/profile",
+    employeeProfileOnly: true,
   },
 ];
 
@@ -167,11 +209,15 @@ export function filterTenantNavItems(
   groups: NavGroupConfig[],
   granted: ReadonlySet<string>,
   isCompanyAdmin: boolean,
+  showEmployeeProfile = true,
 ): NavItemConfig[] {
   const items: NavItemConfig[] = [];
 
   for (const group of groups) {
     for (const item of group.items) {
+      if (item.employeeProfileOnly && !showEmployeeProfile) {
+        continue;
+      }
       if (item.companyAdminOnly && !isCompanyAdmin) {
         continue;
       }

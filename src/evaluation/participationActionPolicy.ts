@@ -141,21 +141,12 @@ function resolveEvaluateeDevelopmentPlanParticipation(
     };
   }
   if (planStatus === "NARRATIVE_READY") {
-    const merged = mergeParticipationPolicyEnrichment(assignment, enrichment);
-    if (!merged.developmentPlanActionsRequested) {
-      return {
-        actionBucket: "ACTION_REQUIRED",
-        nextAction: "REQUEST_DEVELOPMENT_ACTIONS",
-        waitingOn: null,
-        hintFaOverride:
-          "پیش‌نویس برنامه را بخوانید؛ سپس درخواست تولید اقدامات دهید",
-      };
-    }
     return {
       actionBucket: "ACTION_REQUIRED",
       nextAction: "CONTINUE_DEVELOPMENT_PLAN",
       waitingOn: null,
-      hintFaOverride: "توضیحات اجرا را وارد کنید و اقدامات را تولید کنید",
+      hintFaOverride:
+        "پیش‌نویس را بخوانید؛ افق زمانی را انتخاب کنید و اقدامات را تولید کنید",
     };
   }
   if (planStatus === "ACTIONS_DRAFT") {
@@ -211,17 +202,62 @@ function resolveEvaluatorDevelopmentPlanParticipation(
   };
 }
 
-/** Kartable `resultPublishedAt` is set only for evaluatee + PUBLISHED. */
+/** Kartable `resultPublishedAt` is evaluatee-only; `resultStatus` is set for both roles. */
 export function isParticipationResultPublished(
   enrichment: ParticipationPolicyEnrichment,
 ): boolean {
-  if (
-    enrichment.resultStatus != null &&
-    enrichment.resultStatus !== "PUBLISHED"
-  ) {
+  if (enrichment.resultStatus === "PUBLISHED") {
+    return true;
+  }
+  if (enrichment.resultStatus === "DRAFT") {
     return false;
   }
   return Boolean(enrichment.resultPublishedAt);
+}
+
+function awaitingFinalAnalysisPublish(
+  enrichment: ParticipationPolicyEnrichment,
+): boolean {
+  return (
+    enrichment.finalFormStatus === "SUBMITTED" &&
+    !isParticipationResultPublished(enrichment)
+  );
+}
+
+/** پس از ارسال فرم نهایی تا قبل از انتشار: ارزیاب اقدام، ارزیابی‌شونده منتظر. */
+function resolveAwaitingFinalAnalysisPublishState(
+  assignment: ParticipationPolicyAssignment,
+  lens: Exclude<ParticipationPolicyLens, "admin">,
+  enrichment: ParticipationPolicyEnrichment,
+): ParticipationActionState | null {
+  if (!awaitingFinalAnalysisPublish(enrichment)) {
+    return null;
+  }
+  if (lens === "evaluator") {
+    return finalizeState(
+      assignment,
+      "evaluator",
+      {
+        actionBucket: "ACTION_REQUIRED",
+        nextAction: "COMPLETE_FINAL_EVALUATION",
+        waitingOn: null,
+        hintFaOverride:
+          "تحلیل یا انتشار نتیجه هنوز کامل نشده؛ از گفتگوی ارزیابی پایانی «تلاش مجدد» کنید",
+      },
+      enrichment,
+    );
+  }
+  return finalizeState(
+    assignment,
+    "evaluatee",
+    {
+      actionBucket: "WAITING",
+      nextAction: "WAITING",
+      waitingOn: "EVALUATOR",
+      hintFaOverride: "در انتظار تحلیل و انتشار نتیجه توسط ارزیاب",
+    },
+    enrichment,
+  );
 }
 
 export function shouldShowEvaluateeResultWaiting(options: {
@@ -302,9 +338,42 @@ function resolveDuringContinueState(
   return finalizeState(assignment, lens, {
     actionBucket: "WAITING",
     nextAction: "NONE",
-    waitingOn: "SYSTEM",
-    hintFaOverride: "ادامه فرآیند در مرحله حین دوره",
+    waitingOn: null,
+    hintFaOverride:
+      "مرحله حین دوره — گفتگو با دستیار اختیاری است؛ ادامه در زمان مقرر",
   });
+}
+
+/** ارزیاب فقط «منتظر دیگران» تا خودارزیابی + تحلیل AI تمام شود (بررسی بعدی اختیاری). */
+function resolveEvaluatorSelfAssessmentWatchState(
+  assignment: ParticipationPolicyAssignment,
+): ParticipationActionState | null {
+  if (
+    assignment.status !== "ACTIVE" ||
+    assignment.currentPhase !== "INITIAL" ||
+    !goalsAreLocked(assignment)
+  ) {
+    return null;
+  }
+  const self = selfStatus(assignment);
+  if (self === "NOT_STARTED" || self === "DRAFT") {
+    return finalizeState(assignment, "evaluator", {
+      actionBucket: "WAITING",
+      nextAction: "WAITING",
+      waitingOn: "EVALUATEE",
+      hintFaOverride:
+        "در انتظار تکمیل خودارزیابی توسط ارزیابی‌شونده (الزامی)",
+    });
+  }
+  if (self === "SUBMITTED") {
+    return finalizeState(assignment, "evaluator", {
+      actionBucket: "WAITING",
+      nextAction: "WAITING",
+      waitingOn: "EVALUATEE",
+      hintFaOverride: "در انتظار تحلیل خودارزیابی توسط هوش مصنوعی",
+    });
+  }
+  return null;
 }
 
 function resolveEvaluatorGoalProposalState(
@@ -390,16 +459,6 @@ function selfStatus(
   assignment: ParticipationPolicyAssignment,
 ): SelfAssessmentDisplayStatus {
   return assignment.selfAssessmentDisplayStatus ?? "NOT_STARTED";
-}
-
-function canEvaluatorReviewSelfAssessment(
-  assignment: ParticipationPolicyAssignment,
-) {
-  const self = selfStatus(assignment);
-  return (
-    assignment.status === "ACTIVE" &&
-    (self === "SUBMITTED" || self === "ANALYZED")
-  );
 }
 
 function workspaceTabForNextAction(
@@ -516,7 +575,9 @@ function ctaLabelForState(
     case "REVIEW_SELF_ASSESSMENT":
       return "ادامه: بررسی خودارزیابی";
     case "COMPLETE_FINAL_EVALUATION":
-      return "تکمیل ارزیابی پایانی";
+      return enrichment.finalFormStatus === "SUBMITTED"
+        ? "ادامه: تحلیل و انتشار نتیجه"
+        : "تکمیل ارزیابی پایانی";
     case "VIEW_RESULT":
       return isParticipationResultPublished(enrichment)
         ? "مشاهدهٔ نتیجه"
@@ -547,7 +608,7 @@ function waitingHint(waitingOn: WaitingOn | null): string {
     case "EVALUATEE":
       return "در انتظار اقدام ارزیابی‌شونده";
     case "COMPANY_ADMIN":
-      return "در انتظار تأیید مدیر شرکت";
+      return "در انتظار تأیید مدیر برای اهداف عملکردی";
     case "SYSTEM":
       return "مهلت گذشته یا در انتظار پردازش سیستم";
     default:
@@ -584,44 +645,78 @@ function actionHint(nextAction: NextAction): string {
   }
 }
 
+/** منتظر «خود کاربر» = همان نقش باید در سطل نیازمند اقدام باشد، نه منتظر دیگران. */
+function coerceSelfWaitingToActionRequired(
+  assignment: ParticipationPolicyAssignment,
+  lens: ParticipationPolicyLens,
+  partial: FinalizePartial,
+): FinalizePartial {
+  if (partial.actionBucket !== "WAITING" || lens === "admin") {
+    return partial;
+  }
+  const waitingOnSelf =
+    (lens === "evaluator" && partial.waitingOn === "EVALUATOR") ||
+    (lens === "evaluatee" && partial.waitingOn === "EVALUATEE");
+  if (!waitingOnSelf) {
+    return partial;
+  }
+  const finalPhaseAction =
+    assignment.currentPhase === "FINAL"
+      ? ("COMPLETE_FINAL_EVALUATION" as const)
+      : partial.nextAction === "WAITING" || partial.nextAction === "NONE"
+        ? ("PROPOSE_GOALS" as const)
+        : partial.nextAction;
+  return {
+    actionBucket: "ACTION_REQUIRED",
+    nextAction: finalPhaseAction,
+    waitingOn: null,
+    hintFaOverride: partial.hintFaOverride,
+  };
+}
+
 function finalizeState(
   assignment: ParticipationPolicyAssignment,
   lens: ParticipationPolicyLens,
   partial: FinalizePartial,
   enrichment: ParticipationPolicyEnrichment = {},
 ): ParticipationActionState {
+  const normalized = coerceSelfWaitingToActionRequired(
+    assignment,
+    lens,
+    partial,
+  );
   const overdue = resolveOverdue(assignment);
   const workspaceTab = workspaceTabForNextAction(
     assignment,
-    partial.nextAction,
+    normalized.nextAction,
   );
   const merged = mergeParticipationPolicyEnrichment(assignment, enrichment);
   const hintFa =
-    partial.hintFaOverride ??
-    (partial.actionBucket === "WAITING"
-      ? waitingHint(partial.waitingOn)
-      : partial.actionBucket === "CLOSED"
+    normalized.hintFaOverride ??
+    (normalized.actionBucket === "WAITING"
+      ? waitingHint(normalized.waitingOn)
+      : normalized.actionBucket === "CLOSED"
         ? "این تخصیص بسته شده است"
-        : partial.actionBucket === "COMPLETED"
+        : normalized.actionBucket === "COMPLETED"
           ? "این تخصیص به پایان رسیده است"
-          : actionHint(partial.nextAction));
+          : actionHint(normalized.nextAction));
   let hint = hintFa;
   if (
     overdue &&
-    partial.actionBucket !== "CLOSED" &&
-    partial.actionBucket !== "COMPLETED"
+    normalized.actionBucket !== "CLOSED" &&
+    normalized.actionBucket !== "COMPLETED"
   ) {
     hint = `${hint} · مهلت مرحله گذشته است`;
   }
   const ctaLabel = ctaLabelForState(
     assignment,
     lens,
-    partial.nextAction,
-    partial.waitingOn,
+    normalized.nextAction,
+    normalized.waitingOn,
     merged,
   );
   return {
-    ...partial,
+    ...normalized,
     overdue,
     workspaceTab,
     hintFa: hint,
@@ -791,6 +886,8 @@ function resolveEvaluateeAction(
       actionBucket: "WAITING",
       nextAction: "WAITING",
       waitingOn: "EVALUATOR",
+      hintFaOverride:
+        "در انتظار ایجاد و ارسال اهداف عملکردی توسط ارزیاب",
     });
   }
 
@@ -800,6 +897,8 @@ function resolveEvaluateeAction(
         actionBucket: "WAITING",
         nextAction: "WAITING",
         waitingOn: "EVALUATOR",
+        hintFaOverride:
+          "در انتظار تأیید اهداف توسط ارزیاب",
       });
     }
     if (!assignment.companyAdminGoalsApprovedAt) {
@@ -807,6 +906,8 @@ function resolveEvaluateeAction(
         actionBucket: "WAITING",
         nextAction: "WAITING",
         waitingOn: "COMPANY_ADMIN",
+        hintFaOverride:
+          "در انتظار تأیید مدیر برای اهداف عملکردی",
       });
     }
     if (!assignment.evaluateeGoalsApprovedAt) {
@@ -834,6 +935,8 @@ function resolveEvaluateeAction(
         actionBucket: "WAITING",
         nextAction: "WAITING",
         waitingOn: "EVALUATOR",
+        hintFaOverride:
+          "خودارزیابی انجام شد؛ گفتگوی آغاز دوره برای شما اختیاری است",
       },
       enrichment,
     );
@@ -878,6 +981,15 @@ function resolveEvaluateeFinalPhaseState(
   assignment: ParticipationPolicyAssignment,
   enrichment: ParticipationPolicyEnrichment,
 ): ParticipationActionState {
+  const awaitingPublish = resolveAwaitingFinalAnalysisPublishState(
+    assignment,
+    "evaluatee",
+    enrichment,
+  );
+  if (awaitingPublish) {
+    return awaitingPublish;
+  }
+
   const submitter = getFinalFormSubmitterRole(assignment);
   if (submitter === "EVALUATEE" && enrichment.finalFormStatus != null) {
     if (enrichment.finalFormStatus !== "SUBMITTED") {
@@ -892,17 +1004,6 @@ function resolveEvaluateeFinalPhaseState(
         enrichment,
       );
     }
-    return finalizeState(
-      assignment,
-      "evaluatee",
-      {
-        actionBucket: "WAITING",
-        nextAction: "WAITING",
-        waitingOn: "SYSTEM",
-        hintFaOverride: "در انتظار تحلیل و انتشار نتیجه",
-      },
-      enrichment,
-    );
   }
 
   if (submitter === "EVALUATEE" && enrichment.finalFormStatus == null) {
@@ -926,20 +1027,6 @@ function resolveEvaluateeFinalPhaseState(
         actionBucket: "ACTION_REQUIRED",
         nextAction: "VIEW_RESULT",
         waitingOn: null,
-      },
-      enrichment,
-    );
-  }
-
-  if (enrichment.finalFormStatus === "SUBMITTED") {
-    return finalizeState(
-      assignment,
-      "evaluatee",
-      {
-        actionBucket: "WAITING",
-        nextAction: "WAITING",
-        waitingOn: "SYSTEM",
-        hintFaOverride: "در انتظار تحلیل و انتشار نتیجه",
       },
       enrichment,
     );
@@ -1010,6 +1097,8 @@ function resolveEvaluatorAction(
         actionBucket: "WAITING",
         nextAction: "WAITING",
         waitingOn: "COMPANY_ADMIN",
+        hintFaOverride:
+          "در انتظار تأیید مدیر برای اهداف عملکردی",
       });
     }
     if (!assignment.evaluateeGoalsApprovedAt) {
@@ -1017,20 +1106,21 @@ function resolveEvaluatorAction(
         actionBucket: "WAITING",
         nextAction: "WAITING",
         waitingOn: "EVALUATEE",
+        hintFaOverride:
+          "در انتظار تأیید اهداف توسط ارزیابی‌شونده",
       });
     }
   }
 
-  if (assignment.status === "ACTIVE" && assignment.currentPhase === "FINAL") {
-    return resolveEvaluatorFinalPhaseState(assignment, enrichment);
+  const selfAssessmentWatch = resolveEvaluatorSelfAssessmentWatchState(
+    assignment,
+  );
+  if (selfAssessmentWatch) {
+    return selfAssessmentWatch;
   }
 
-  if (canEvaluatorReviewSelfAssessment(assignment)) {
-    return finalizeState(assignment, "evaluator", {
-      actionBucket: "ACTION_REQUIRED",
-      nextAction: "REVIEW_SELF_ASSESSMENT",
-      waitingOn: null,
-    });
+  if (assignment.status === "ACTIVE" && assignment.currentPhase === "FINAL") {
+    return resolveEvaluatorFinalPhaseState(assignment, enrichment);
   }
 
   if (!initialEditable && assignment.currentPhase === "INITIAL") {
@@ -1059,6 +1149,15 @@ function resolveEvaluatorFinalPhaseState(
   assignment: ParticipationPolicyAssignment,
   enrichment: ParticipationPolicyEnrichment,
 ): ParticipationActionState {
+  const awaitingPublish = resolveAwaitingFinalAnalysisPublishState(
+    assignment,
+    "evaluator",
+    enrichment,
+  );
+  if (awaitingPublish) {
+    return awaitingPublish;
+  }
+
   const submitter = getFinalFormSubmitterRole(assignment);
   if (submitter === "EVALUATOR" && enrichment.finalFormStatus != null) {
     if (enrichment.finalFormStatus !== "SUBMITTED") {
@@ -1073,17 +1172,6 @@ function resolveEvaluatorFinalPhaseState(
         enrichment,
       );
     }
-    return finalizeState(
-      assignment,
-      "evaluator",
-      {
-        actionBucket: "WAITING",
-        nextAction: "WAITING",
-        waitingOn: "SYSTEM",
-        hintFaOverride: "در انتظار تحلیل و انتشار نتیجه",
-      },
-      enrichment,
-    );
   }
 
   if (submitter === "EVALUATOR" && enrichment.finalFormStatus == null) {
@@ -1094,20 +1182,6 @@ function resolveEvaluatorFinalPhaseState(
         actionBucket: "WAITING",
         nextAction: "NONE",
         waitingOn: "EVALUATOR",
-      },
-      enrichment,
-    );
-  }
-
-  if (enrichment.finalFormStatus === "SUBMITTED") {
-    return finalizeState(
-      assignment,
-      "evaluator",
-      {
-        actionBucket: "WAITING",
-        nextAction: "WAITING",
-        waitingOn: "SYSTEM",
-        hintFaOverride: "در انتظار تحلیل و انتشار نتیجه",
       },
       enrichment,
     );
@@ -1190,7 +1264,33 @@ export function splitActiveParticipationByBucket(
     }
   }
 
-  return { actionRequired, waiting };
+  return {
+    actionRequired: sortAssignmentsByRecencyDesc(actionRequired),
+    waiting: sortAssignmentsByRecencyDesc(waiting),
+  };
+}
+
+function sortAssignmentsByRecencyDesc(
+  assignments: ParticipationPolicyAssignment[],
+): ParticipationPolicyAssignment[] {
+  return [...assignments].sort(
+    (a, b) =>
+      participationAssignmentRecencyMs(b) - participationAssignmentRecencyMs(a),
+  );
+}
+
+function participationAssignmentRecencyMs(
+  assignment: ParticipationPolicyAssignment,
+): number {
+  const row = assignment as ParticipationPolicyAssignment & {
+    updatedAt?: string;
+    createdAt?: string;
+    closedAt?: string | null;
+  };
+  const updated = row.updatedAt ? Date.parse(row.updatedAt) : 0;
+  const created = row.createdAt ? Date.parse(row.createdAt) : 0;
+  const closed = row.closedAt ? Date.parse(row.closedAt) : 0;
+  return updated || closed || created || 0;
 }
 
 export function isAdminGoalsApprovalPending(
@@ -1213,26 +1313,16 @@ export function isAdminGoalsApprovalPending(
 }
 
 /**
- * Audit reference scenarios (workbench-shaped data; no finalForm/result unless noted).
- * | # | Lens | Conditions | Bucket | nextAction | waitingOn |
- * |---|------|------------|--------|------------|-----------|
- * | 1 | evaluatee | !submitted | WAITING | WAITING | EVALUATOR |
- * | 2 | evaluatee | pending, !evaluatorOk | WAITING | WAITING | EVALUATOR |
- * | 3 | evaluatee | pending, evaluatorOk, !adminOk | WAITING | WAITING | COMPANY_ADMIN |
- * | 4 | evaluatee | pending, eval+admin ok, !evaluateeOk | ACTION_REQUIRED | APPROVE_GOALS | — |
- * | 5 | evaluatee | locked, self NOT_STARTED/DRAFT | ACTION_REQUIRED | COMPLETE_SELF_ASSESSMENT | — |
- * | 6 | evaluatee | self SUBMITTED/ANALYZED | WAITING | WAITING | EVALUATOR |
- * | 7 | evaluatee | COMPLETED + resultPublishedAt | ACTION_REQUIRED | VIEW_RESULT | — |
- * | 8 | evaluatee | COMPLETED, no publish data | COMPLETED | NONE | — |
- * | 9 | evaluator | tri-party, INITIAL editable, !pending | ACTION_REQUIRED | PROPOSE_GOALS | — |
- * | 10 | evaluator | pending, !evaluatorOk | ACTION_REQUIRED | APPROVE_GOALS | — |
- * | 11 | evaluator | pending, evaluatorOk, !adminOk | WAITING | WAITING | COMPANY_ADMIN |
- * | 12 | evaluator | pending, eval+admin ok, !evaluateeOk | WAITING | WAITING | EVALUATEE |
- * | 13 | evaluator | ACTIVE, self SUBMITTED | ACTION_REQUIRED | REVIEW_SELF_ASSESSMENT | — |
- * | 14 | evaluator | FINAL, submitter EVALUATOR, finalForm DRAFT | ACTION_REQUIRED | COMPLETE_FINAL_EVALUATION | — |
- * | 15 | evaluator | FINAL, submitter EVALUATOR, no finalForm data | WAITING | NONE | EVALUATOR |
- * | 16 | evaluator | external submitter assignment | WAITING | WAITING | EVALUATOR |
- * | 17 | admin | PENDING_APPROVAL, !adminOk, INITIAL editable | ACTION_REQUIRED | APPROVE_GOALS | — |
- * | 18 | any | CLOSED/CANCELLED | CLOSED | NONE | — |
- * | 19 | any | INITIAL expired (not editable) | WAITING | WAITING | SYSTEM |
+ * «منتظر دیگران» — مرجع کسب‌وکار (فاز آغاز: چت اختیاری؛ خودارزیابی اجباری برای ارزیابی‌شونده).
+ *
+ * ارزیاب: تأیید مدیر (COMPANY_ADMIN) · تأیید ارزیابی‌شونده (EVALUATEE) · تکمیل/تحلیل خودارزیابی (EVALUATEE).
+ * ارزیابی‌شونده: ایجاد/توافق اهداف (EVALUATOR) · تأیید مدیر (COMPANY_ADMIN) · تحلیل نهایی (EVALUATOR در FINAL).
+ * حین دوره: هر دو طرف معمولاً بدون اقدام اجباری (چت اختیاری).
+ *
+ * Audit rows (workbench-shaped):
+ * | # | Lens | Conditions | Bucket | waitingOn |
+ * | 1–6 | evaluatee | goals/self (see resolveEvaluateeAction) | … |
+ * | 11–12 | evaluator | goals pending admin/evaluatee | WAITING | COMPANY_ADMIN / EVALUATEE |
+ * | 13 | evaluator | INITIAL locked, self NOT_STARTED/DRAFT/SUBMITTED | WAITING | EVALUATEE |
+ * | 14+ | evaluator | FINAL analysis publish | ACTION_REQUIRED or evaluatee WAITING EVALUATOR |
  */

@@ -405,7 +405,10 @@ export function VersionDraftPositionsSection({
               disabled={deleteMutation.isPending}
               onClick={() => {
                 if (
-                  window.confirm(`پست «${selectedPos.title}» از این نسخه حذف شود؟ روابط وابسته نیز حذف می‌شوند.`)
+                  selectedId &&
+                  window.confirm(
+                    `پست «${selectedPos.title}» از این نسخه حذف شود؟ روابط وابسته نیز حذف می‌شوند.`,
+                  )
                 ) {
                   deleteMutation.mutate(selectedId);
                 }

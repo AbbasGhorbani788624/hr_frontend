@@ -97,7 +97,7 @@ describe("ChatApp", () => {
     await user.click(await screen.findByRole("button", { name: "ارسال" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "پاسخ‌ها برای ادامهٔ گفت‌وگو به دستیار ارسال شد."
+      "پاسخ‌ها ارسال شد؛ تحلیل در گفتگو نمایش داده می‌شود."
     );
     expect(sendMessage).toHaveBeenCalledWith(
       "پاسخ‌های فرم «Profile» را برای ادامهٔ گفت‌وگو در نظر بگیر:\n- نام نمایشی (display_name): \"آرمان\""

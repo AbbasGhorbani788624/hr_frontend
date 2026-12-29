@@ -192,7 +192,7 @@ export function VersionDraftAssignmentsSection({
       />
 
       <Modal
-        open={placementOpen}
+        isOpen={placementOpen}
         onClose={() => setPlacementOpen(false)}
         title="انتساب کارمند در Snapshot"
       >

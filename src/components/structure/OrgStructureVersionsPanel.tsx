@@ -251,6 +251,12 @@ export function OrgStructureVersionsPanel({
       <VersionWorkflowSection
         companyId={companyId}
         version={selectedMeta}
+        operationalVersionId={listQuery.data?.operationalVersionId ?? null}
+        operationalVersion={
+          listQuery.data?.operationalVersionId
+            ? (versions.find((v) => v.id === listQuery.data?.operationalVersionId) ?? null)
+            : null
+        }
         baseVersionLabel={baseVersionLabel}
         baseVersionNumber={baseVersionNumber}
         capabilities={workflowCaps}
@@ -627,9 +633,6 @@ function VersionRow({
         >
           {orgStructureVersionStatusLabel[version.status] ?? version.status}
         </span>
-        {version.status === "PROPOSED" ? (
-          <span className="mr-1 mt-1 block text-[10px] text-warning">پیشنهادی</span>
-        ) : null}
       </td>
       <td className="px-3 py-2 text-xs">
         {formatPersianDate(version.createdAt.slice(0, 10))}

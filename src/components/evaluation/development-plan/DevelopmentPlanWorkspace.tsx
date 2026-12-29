@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   type DevelopmentHorizon,
@@ -7,13 +7,24 @@ import {
   generateDevelopmentActions,
   getDevelopmentPlan,
   requestDevelopmentPlan,
-  requestDevelopmentPlanActions,
   patchDevelopmentActionDates,
   patchDevelopmentActionProgress,
 } from "../../../evaluation/developmentPlanApi";
+import { invalidateParticipationWorkbench } from "../../../evaluation/evaluationParticipationQueryKeys";
 import { getApiErrorMessage } from "../../../lib/api";
-import { DevelopmentPlanGanttTable } from "./DevelopmentPlanGanttTable";
-import { DevelopmentPlanActionFooter, DevelopmentPlanDesktopStickyActionBar, DevelopmentPlanStickyActionBar } from "./DevelopmentPlanActionFooter";
+import {
+  DevelopmentPlanActionsSection,
+  useDevelopmentPlanDateDraft,
+  useDevelopmentPlanPrerequisiteDraft,
+} from "./DevelopmentPlanActionsSection";
+import {
+  buildActionPatchPayload,
+  buildDateDraftFromPlan,
+} from "./developmentPlanActionUtils";
+import {
+  autoFixDevelopmentPlanScheduling,
+  buildAutoAlignedDateDraft,
+} from "./developmentPlanSchedulingFix";
 import { DevelopmentPlanFocusAreas } from "./DevelopmentPlanFocusAreas";
 import { DevelopmentPlanGenerateForm } from "./DevelopmentPlanGenerateForm";
 import { DevelopmentPlanIdentityBar } from "./DevelopmentPlanIdentityBar";
@@ -23,6 +34,10 @@ import { DevelopmentPlanStepper } from "./DevelopmentPlanStepper";
 import { DevelopmentPlanSummary } from "./DevelopmentPlanSummary";
 import { buildDevelopmentPlanNarrativeViewModel } from "./developmentPlanNarrativeViewModel";
 import { buildDevelopmentPlanStepperModel } from "./developmentPlanStepperState";
+import {
+  formatDevelopmentPlanActionsError,
+  formatDevelopmentPlanNarrativeError,
+} from "../../../evaluation/developmentPlanDisplay";
 
 export function DevelopmentPlanWorkspace({
   companyId,
@@ -34,12 +49,6 @@ export function DevelopmentPlanWorkspace({
   const queryClient = useQueryClient();
   const [contextNotes, setContextNotes] = useState("");
   const [horizon, setHorizon] = useState<DevelopmentHorizon>("THREE_TO_SIX_MONTHS");
-  const [dateDraft, setDateDraft] = useState<
-    Record<string, { startDate: string; endDate: string }>
-  >({});
-  const [stickyCtaVisible, setStickyCtaVisible] = useState(false);
-  const readinessCtaRef = useRef<HTMLElement>(null);
-
   const query = useQuery({
     queryKey: ["evaluation", companyId, assignmentId, "development-plan"],
     queryFn: () => getDevelopmentPlan(companyId, assignmentId),
@@ -60,9 +69,7 @@ export function DevelopmentPlanWorkspace({
     void queryClient.invalidateQueries({
       queryKey: ["evaluation", companyId, "development-plan-summaries"],
     });
-    void queryClient.invalidateQueries({
-      queryKey: ["evaluation", companyId, "participation-workbench"],
-    });
+    void invalidateParticipationWorkbench(queryClient, companyId);
   };
 
   const requestMutation = useMutation({
@@ -76,62 +83,19 @@ export function DevelopmentPlanWorkspace({
     },
   });
 
-  const requestActionsMutation = useMutation({
-    mutationFn: () => requestDevelopmentPlanActions(companyId, assignmentId),
-    onSuccess: () => {
-      toast.success("آمادگی برای تدوین اقدامات ثبت شد.");
-      invalidate();
-    },
-    onError: (error) => {
-      toast.error(
-        getApiErrorMessage(error, "ثبت تأیید آمادگی ناموفق بود."),
-      );
-    },
-  });
-
   const generateMutation = useMutation({
     mutationFn: () =>
       generateDevelopmentActions(companyId, assignmentId, {
         contextNotes,
         horizon,
       }),
-    onSuccess: (plan) => {
-      toast.success("اقدامات تولید شد؛ تاریخ‌ها را بازبینی و تأیید کنید.");
-      const draft: Record<string, { startDate: string; endDate: string }> = {};
-      for (const action of plan.actions) {
-        draft[action.id] = {
-          startDate: action.startDate,
-          endDate: action.endDate,
-        };
-      }
-      setDateDraft(draft);
+    onSuccess: (nextPlan) => {
+      toast.success("اقدامات تولید شد؛ تاریخ‌ها خودکار تنظیم شدند — در صورت نیاز ویرایش و تأیید کنید.");
+      setDateDraft(buildAutoAlignedDateDraft(nextPlan));
       invalidate();
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error, "تولید اقدامات ناموفق بود."));
-    },
-  });
-
-  const saveDatesMutation = useMutation({
-    mutationFn: (updates: { actionId: string; startDate: string; endDate: string }[]) =>
-      patchDevelopmentActionDates(companyId, assignmentId, updates),
-    onSuccess: () => {
-      toast.success("تاریخ‌ها ذخیره شد.");
-      invalidate();
-    },
-    onError: (error) => {
-      toast.error(getApiErrorMessage(error, "ذخیره تاریخ‌ها ناموفق بود."));
-    },
-  });
-
-  const confirmMutation = useMutation({
-    mutationFn: () => confirmDevelopmentPlan(companyId, assignmentId),
-    onSuccess: () => {
-      toast.success("برنامه تأیید شد؛ از این پس فقط پیشرفت قابل ویرایش است.");
-      invalidate();
-    },
-    onError: (error) => {
-      toast.error(getApiErrorMessage(error, "تأیید برنامه ناموفق بود."));
     },
   });
 
@@ -156,6 +120,40 @@ export function DevelopmentPlanWorkspace({
   });
 
   const plan = query.data;
+  const [dateDraft, setDateDraft] = useDevelopmentPlanDateDraft(plan);
+  const [prerequisiteDraft, setPrerequisiteDraft] =
+    useDevelopmentPlanPrerequisiteDraft(plan);
+
+  const finalizePlanMutation = useMutation({
+    mutationFn: async () => {
+      if (!plan) {
+        throw new Error("برنامه یافت نشد");
+      }
+      const alignedDraft = autoFixDevelopmentPlanScheduling(
+        plan,
+        dateDraft,
+        prerequisiteDraft,
+      );
+      const updates = buildActionPatchPayload(
+        plan,
+        alignedDraft,
+        prerequisiteDraft,
+      );
+      await patchDevelopmentActionDates(companyId, assignmentId, updates);
+      return confirmDevelopmentPlan(companyId, assignmentId);
+    },
+    onSuccess: (nextPlan) => {
+      toast.success("برنامه ذخیره و تأیید شد؛ از این پس فقط پیشرفت قابل ویرایش است.");
+      setDateDraft(buildDateDraftFromPlan(nextPlan));
+      invalidate();
+    },
+    onError: (error) => {
+      toast.error(
+        getApiErrorMessage(error, "ذخیره زمان‌بندی یا تأیید برنامه ناموفق بود."),
+      );
+    },
+  });
+
   const narrativeViewModel = useMemo(
     () => buildDevelopmentPlanNarrativeViewModel(plan?.planContent ?? null),
     [plan?.planContent],
@@ -169,47 +167,6 @@ export function DevelopmentPlanWorkspace({
         : null,
     [plan, hasNarrative],
   );
-
-  const showRequestActionsPanel = Boolean(
-    plan &&
-      plan.canWrite &&
-      plan.status === "NARRATIVE_READY" &&
-      hasNarrative &&
-      !plan.actionsRequested,
-  );
-
-  useEffect(() => {
-    const target = readinessCtaRef.current;
-    if (!target || !showRequestActionsPanel) {
-      setStickyCtaVisible(false);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setStickyCtaVisible(!entry.isIntersecting);
-      },
-      { root: null, threshold: 0, rootMargin: "0px" },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [showRequestActionsPanel, plan?.updatedAt]);
-
-  const dateUpdates = useMemo(() => {
-    if (!plan) {
-      return [];
-    }
-    return plan.actions.map((action) => {
-      const draft = dateDraft[action.id] ?? {
-        startDate: action.startDate,
-        endDate: action.endDate,
-      };
-      return {
-        actionId: action.id,
-        startDate: draft.startDate,
-        endDate: draft.endDate,
-      };
-    });
-  }, [dateDraft, plan]);
 
   if (query.isLoading) {
     return <DevelopmentPlanLoadingSkeleton />;
@@ -251,14 +208,29 @@ export function DevelopmentPlanWorkspace({
   const narrativeMissingAfterReady =
     plan.status === "NARRATIVE_READY" && !hasNarrative;
   const showGenerateForm =
-    canEditAsEvaluatee &&
-    plan.status === "NARRATIVE_READY" &&
-    Boolean(plan.actionsRequested);
+    canEditAsEvaluatee && plan.status === "NARRATIVE_READY" && hasNarrative;
 
-  const readinessBusy = requestActionsMutation.isPending;
+  const showActionsStickyPad =
+    plan.actions.length > 0 &&
+    canEditAsEvaluatee &&
+    plan.status === "ACTIONS_DRAFT";
+
+  const narrativeErrorMessage = formatDevelopmentPlanNarrativeError(
+    plan.narrativeError,
+  );
+  const actionsErrorMessage = formatDevelopmentPlanActionsError(plan.actionsError);
+  const showNarrativeErrorAlert =
+    narrativeErrorMessage != null &&
+    plan.status !== "GENERATING_NARRATIVE" &&
+    (plan.status === "FAILED" ||
+      (plan.status === "NARRATIVE_READY" && !hasNarrative));
+  const showActionsErrorAlert =
+    actionsErrorMessage != null &&
+    plan.status !== "GENERATING_ACTIONS" &&
+    (plan.status === "NARRATIVE_READY" || plan.status === "ACTIONS_DRAFT");
 
   return (
-    <div className="space-y-6 pb-20 sm:pb-8">
+    <div className={`space-y-6 ${showActionsStickyPad ? "pb-28" : "pb-8"}`}>
       <DevelopmentPlanIdentityBar plan={plan} />
       {stepperModel ? <DevelopmentPlanStepper model={stepperModel} /> : null}
 
@@ -269,16 +241,35 @@ export function DevelopmentPlanWorkspace({
         <DevelopmentPlanGeneratingBanner phase="actions" />
       ) : null}
 
-      {(plan.narrativeError || plan.actionsError) && (
-        <div
-          className="rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"
-          role="alert"
-        >
-          {plan.narrativeError ?? plan.actionsError}
-        </div>
-      )}
+      {showNarrativeErrorAlert ? (
+        <DevelopmentPlanPhaseErrorAlert
+          title="تهیه پیش‌نویس برنامه"
+          message={narrativeErrorMessage}
+          retryLabel="درخواست مجدد برنامه پیشنهادی"
+          retryPending={requestMutation.isPending}
+          onRetry={
+            canEditAsEvaluatee ? () => requestMutation.mutate() : undefined
+          }
+        />
+      ) : null}
 
-      {canEditAsEvaluatee && plan.status === "FAILED" ? (
+      {showActionsErrorAlert ? (
+        <DevelopmentPlanPhaseErrorAlert
+          title="تولید اقدامات اجرایی"
+          message={actionsErrorMessage}
+          retryLabel="تلاش مجدد تولید اقدامات"
+          retryPending={generateMutation.isPending}
+          onRetry={
+            canEditAsEvaluatee && hasNarrative
+              ? () => generateMutation.mutate()
+              : undefined
+          }
+        />
+      ) : null}
+
+      {canEditAsEvaluatee &&
+      plan.status === "FAILED" &&
+      !showNarrativeErrorAlert ? (
         <button
           type="button"
           disabled={requestMutation.isPending}
@@ -321,17 +312,6 @@ export function DevelopmentPlanWorkspace({
         </div>
       ) : null}
 
-      {showRequestActionsPanel ? (
-        <DevelopmentPlanActionFooter
-          ref={readinessCtaRef}
-          title="مرحله بعد: تدوین اقدامات توسعه‌ای"
-          description="پس از بررسی پیش‌نویس تحلیل، آمادگی ورود به مرحله تدوین اقدامات توسعه‌ای را تأیید کنید."
-          buttonLabel="تأیید آمادگی برای اقدامات"
-          busy={readinessBusy}
-          onAction={() => requestActionsMutation.mutate()}
-        />
-      ) : null}
-
       {showGenerateForm ? (
         <DevelopmentPlanGenerateForm
           contextNotes={contextNotes}
@@ -344,71 +324,73 @@ export function DevelopmentPlanWorkspace({
       ) : null}
 
       {plan.actions.length > 0 ? (
-        <section className="space-y-4" aria-labelledby="dev-plan-actions-table">
-          <h2 id="dev-plan-actions-table" className="text-base font-bold text-text-primary">
-            اقدامات اجرایی
-          </h2>
-          <DevelopmentPlanGanttTable
-            plan={plan}
-            readOnly={!canEditAsEvaluatee}
-            dateDraft={dateDraft}
-            onDateDraftChange={(actionId, patch) =>
-              setDateDraft((prev) => ({
-                ...prev,
-                [actionId]: {
-                  startDate:
-                    patch.startDate ??
-                    prev[actionId]?.startDate ??
-                    plan.actions.find((a) => a.id === actionId)?.startDate ??
-                    "",
-                  endDate:
-                    patch.endDate ??
-                    prev[actionId]?.endDate ??
-                    plan.actions.find((a) => a.id === actionId)?.endDate ??
-                    "",
-                },
-              }))
-            }
-            onProgressChange={(actionId, progressPercent) =>
-              progressMutation.mutate({ actionId, progressPercent })
-            }
-          />
-
-          {canEditAsEvaluatee && plan.status === "ACTIONS_DRAFT" ? (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={saveDatesMutation.isPending}
-                onClick={() => saveDatesMutation.mutate(dateUpdates)}
-                className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold"
-              >
-                ذخیره تاریخ‌ها
-              </button>
-              <button
-                type="button"
-                disabled={confirmMutation.isPending}
-                onClick={() => confirmMutation.mutate()}
-                className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white"
-              >
-                تأیید نهایی برنامه
-              </button>
-            </div>
-          ) : null}
-        </section>
+        <DevelopmentPlanActionsSection
+          plan={plan}
+          readOnly={!canEditAsEvaluatee}
+          dateDraft={dateDraft}
+          prerequisiteDraft={prerequisiteDraft}
+          onDateDraftChange={(actionId, patch) =>
+            setDateDraft((prev) => ({
+              ...prev,
+              [actionId]: {
+                startDate:
+                  patch.startDate ??
+                  prev[actionId]?.startDate ??
+                  plan.actions.find((a) => a.id === actionId)?.startDate ??
+                  "",
+                endDate:
+                  patch.endDate ??
+                  prev[actionId]?.endDate ??
+                  plan.actions.find((a) => a.id === actionId)?.endDate ??
+                  "",
+              },
+            }))
+          }
+          onPrerequisiteDraftChange={(actionId, prerequisiteActionId) =>
+            setPrerequisiteDraft(actionId, prerequisiteActionId)
+          }
+          confirming={finalizePlanMutation.isPending}
+          onConfirmPlan={() => finalizePlanMutation.mutate()}
+          onProgressCommit={(actionId, progressPercent) =>
+            progressMutation.mutate({ actionId, progressPercent })
+          }
+        />
       ) : null}
 
-      <DevelopmentPlanStickyActionBar
-        buttonLabel="تأیید آمادگی برای اقدامات"
-        busy={readinessBusy}
-        onAction={() => requestActionsMutation.mutate()}
-        visible={showRequestActionsPanel && stickyCtaVisible}
-      />
-      <DevelopmentPlanDesktopStickyActionBar
-        buttonLabel="تأیید آمادگی برای اقدامات"
-        busy={readinessBusy}
-        onAction={() => requestActionsMutation.mutate()}
-        visible={showRequestActionsPanel && stickyCtaVisible}
-      />
+    </div>
+  );
+}
+
+function DevelopmentPlanPhaseErrorAlert({
+  title,
+  message,
+  retryLabel,
+  retryPending,
+  onRetry,
+}: {
+  title: string;
+  message: string;
+  retryLabel: string;
+  retryPending: boolean;
+  onRetry?: () => void;
+}) {
+  return (
+    <div
+      className="rounded-xl border border-danger/30 bg-danger/5 px-4 py-3"
+      role="alert"
+    >
+      <h2 className="text-sm font-bold text-text-primary">{title}</h2>
+      <p className="mt-2 text-sm leading-7 text-danger">{message}</p>
+      {onRetry ? (
+        <button
+          type="button"
+          disabled={retryPending}
+          onClick={onRetry}
+          className="mt-3 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+        >
+          {retryPending ? "در حال تلاش…" : retryLabel}
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -246,7 +246,7 @@ export function DashboardHeader() {
               <div
                 role="menu"
                 aria-label="منوی حساب"
-                className="absolute left-0 top-[calc(100%+0.5rem)] w-60 overflow-hidden rounded-2xl border border-border bg-surface p-1.5 shadow-xl"
+                className="absolute left-0 top-[calc(100%+0.5rem)] w-40 overflow-hidden rounded-2xl border border-border bg-surface p-1.5 shadow-xl"
               >
                 <Button
                   type="button"

@@ -4,6 +4,7 @@ import {
   buildGoalChatCriterionOptions,
   type GoalChatCriterionOption,
 } from "../../evaluation/evaluationGoalContextChat";
+import { parseRatingScaleScore } from "../../evaluation/evaluationRatingScaleResponse";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 
 type Props = {
@@ -131,11 +132,12 @@ export function EvaluationLockedGoalCriteriaBoard({
                 }`}
               >
                 {levelOptions.map((option) => {
-                  const ratedScore = Number(
-                    selfAssessmentRatings?.[goal.id] ?? NaN,
+                  const ratedScore = parseRatingScaleScore(
+                    selfAssessmentRatings?.[goal.id],
                   );
                   const active = selfAssessmentFillActive
                     ? typeof option.levelScore === "number" &&
+                      ratedScore != null &&
                       ratedScore === option.levelScore
                     : selectedCriterionId === option.id;
                   const levelCardClass = `flex h-full w-full flex-col rounded-lg border p-3 text-right text-xs ${

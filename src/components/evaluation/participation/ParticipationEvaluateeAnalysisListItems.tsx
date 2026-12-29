@@ -11,6 +11,11 @@ import {
 import { evaluationAnalysisFormContextFromForm } from "../../../evaluation/evaluationGoalAnalysisGenerative";
 import { selfAssessmentStatusLabel } from "../../../evaluation/evaluationAiChatFormat";
 import {
+  participationHubFinalFormKey,
+  participationHubFinalResultKey,
+  participationHubSelfAssessmentKey,
+} from "../../../evaluation/evaluationParticipationQueryKeys";
+import {
   EvaluationPublishedResultSummary,
   PublishedEvaluationResultDetail,
   normalizePublishedSnapshotForView,
@@ -40,7 +45,7 @@ export function SelfAssessmentListCard({
   const canShowAnalysis = canOpenSelfAssessmentAnalysis(status);
 
   const query = useQuery({
-    queryKey: ["evaluation", companyId, assignment.id, "hub-self-assessment"],
+    queryKey: participationHubSelfAssessmentKey(companyId, assignment.id),
     queryFn: () => getEvaluationSelfAssessment(companyId, assignment.id),
     enabled: expanded && canShowAnalysis && Boolean(companyId),
   });
@@ -129,13 +134,13 @@ export function FinalAnalysisListCard({
   const published = Boolean(assignment.resultPublishedAt);
 
   const query = useQuery({
-    queryKey: ["evaluation", companyId, assignment.id, "hub-final-result"],
+    queryKey: participationHubFinalResultKey(companyId, assignment.id),
     queryFn: () => getEvaluationResult(companyId, assignment.id),
     enabled: expanded && published && Boolean(companyId),
   });
 
   const finalFormQuery = useQuery({
-    queryKey: ["evaluation", companyId, assignment.id, "hub-final-form"],
+    queryKey: participationHubFinalFormKey(companyId, assignment.id),
     queryFn: () => getEvaluationFinalForm(companyId, assignment.id),
     enabled: expanded && published && Boolean(companyId),
   });

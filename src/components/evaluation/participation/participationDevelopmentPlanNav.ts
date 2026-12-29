@@ -1,5 +1,7 @@
+import { developmentPlanHref } from "../development-plan/developmentPlanRoutes";
+
 export function participationDevelopmentPlanHref(assignmentId: string): string {
-  return `/evaluation/participation/assignments/${encodeURIComponent(assignmentId)}/development-plan?from=participation`;
+  return developmentPlanHref(assignmentId, "participation");
 }
 
 export function isDevelopmentPlanParticipationAction(

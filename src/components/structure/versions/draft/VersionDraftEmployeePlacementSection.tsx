@@ -14,7 +14,6 @@ import {
 } from "../../../ui/tableStyles";
 import { DebouncedSearchField, useDebouncedSearch } from "../../../../hooks/useDebouncedSearch";
 import { PaginationControls } from "../../../ui/PaginationControls";
-import { toFarsiNumber } from "../../../../utils/TofarsiNumber";
 import { formatPersianDate } from "../../../profile/profileTableUtils";
 import { VersionDraftImportWizard } from "./VersionDraftImportWizard";
 
@@ -300,7 +299,7 @@ export function VersionDraftEmployeePlacementSection({
       />
 
       <Modal
-        open={Boolean(placementEmployeeId)}
+        isOpen={Boolean(placementEmployeeId)}
         onClose={() => setPlacementEmployeeId(null)}
         title={`انتساب Snapshot — ${placementName ?? ""}`}
       >
@@ -390,7 +389,7 @@ export function VersionDraftEmployeePlacementSection({
       </Modal>
 
       <Modal
-        open={Boolean(detailEmployeeId)}
+        isOpen={Boolean(detailEmployeeId)}
         onClose={() => setDetailEmployeeId(null)}
         title="تاریخچه انتساب در Snapshot"
       >

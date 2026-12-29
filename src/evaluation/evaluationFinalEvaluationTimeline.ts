@@ -1,5 +1,33 @@
 import type { EvaluationAssignmentAiMessage } from "./api";
 
+/** Must match backend `evaluation-final-result-chat.service.js`. */
+export const FINAL_EVALUATION_ANALYSIS_FAILURE_SIGNAL =
+  "تحلیل و انتشار نتیجه در این لحظه انجام نشد";
+
+export function isFinalEvaluationAnalysisFailureContent(
+  content: string | null | undefined,
+): boolean {
+  return String(content ?? "").includes(FINAL_EVALUATION_ANALYSIS_FAILURE_SIGNAL);
+}
+
+export function isFinalEvaluationAnalysisFailureMessage(
+  message: EvaluationAssignmentAiMessage,
+): boolean {
+  return (
+    message.senderRole === "AI" &&
+    isFinalEvaluationAnalysisFailureContent(message.content)
+  );
+}
+
+export function isFinalEvaluationAnalysisSuccessMessage(
+  message: EvaluationAssignmentAiMessage,
+): boolean {
+  return (
+    isFinalEvaluationAnalysisAiMessage(message) &&
+    !isFinalEvaluationAnalysisFailureContent(message.content)
+  );
+}
+
 export function isFinalEvaluationAnalysisAiMessage(
   message: EvaluationAssignmentAiMessage,
 ): boolean {

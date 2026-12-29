@@ -11,6 +11,7 @@ import { ProfileOrgContextSection } from "../components/profile/ProfileOrgContex
 import { ProfileAssignmentContextBanner } from "../components/profile/ProfileAssignmentContextBanner";
 import { api } from "../lib/api";
 import type { ProfileResolutionData } from "../components/profile/profileInsightsTypes";
+import { useDocumentTitle } from "../navigation/DocumentTitleProvider";
 
 export function EmployeeDetailPage() {
   const { employeeId = "" } = useParams();
@@ -43,6 +44,10 @@ export function EmployeeDetailPage() {
   const employeeName =
     resolutionQuery.data?.context.employee &&
     `${resolutionQuery.data.context.employee.firstName ?? ""} ${resolutionQuery.data.context.employee.lastName ?? ""}`.trim();
+
+  useDocumentTitle(
+    employeeName ? `پروفایل: ${employeeName}` : undefined,
+  );
 
   return (
     <CompanyAdminPage

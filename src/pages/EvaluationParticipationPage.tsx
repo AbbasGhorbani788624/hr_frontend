@@ -19,7 +19,6 @@ import { useQuery } from "@tanstack/react-query";
 import { ParticipationEvaluateeFinalAnalysisPanel } from "../components/evaluation/participation/ParticipationEvaluateeFinalAnalysisPanel";
 import { ParticipationEvaluateeSelfAssessmentsPanel } from "../components/evaluation/participation/ParticipationEvaluateeSelfAssessmentsPanel";
 import {
-  countAnalyzedSelfAssessments,
   filterEvaluateeFinalAnalysisHub,
   filterEvaluateeSelfAssessmentHub,
 } from "../components/evaluation/participation/participateEvaluateeAnalysisHub";
@@ -146,12 +145,22 @@ export function EvaluationParticipationPage() {
     view === "evaluatee" || view === "evaluator" ? view : "evaluatee";
 
   useEffect(() => {
+  const wantAdminGoalsQueue = searchParams.get("adminGoals") === "1";
+  if (wantAdminGoalsQueue && isCompanyAdmin) {
+    setViewState("admin");
+    persistParticipationView("admin");
+    requestAnimationFrame(() => {
+      document
+        .getElementById("admin-goal-approvals")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
     const viewParam = searchParams.get("view");
     const fromUrl = participationViewFromSearchParam(viewParam);
     if (fromUrl && (fromUrl !== "admin" || isCompanyAdmin)) {
       setViewState(fromUrl);
       persistParticipationView(fromUrl);
-    } else if (!viewParam) {
+    } else if (!viewParam && !wantAdminGoalsQueue) {
       setViewState((current) =>
         current === "admin" ? current : "evaluatee",
       );
@@ -227,16 +236,6 @@ export function EvaluationParticipationPage() {
   const evaluateeFinalHubList = useMemo(
     () => filterEvaluateeFinalAnalysisHub(assignments),
     [assignments],
-  );
-  const evaluateeAnalyzedCount = useMemo(
-    () => countAnalyzedSelfAssessments(evaluateeSelfHubList),
-    [evaluateeSelfHubList],
-  );
-  const evaluateePublishedFinalCount = useMemo(
-    () =>
-      evaluateeFinalHubList.filter((item) => Boolean(item.resultPublishedAt))
-        .length,
-    [evaluateeFinalHubList],
   );
   const showEvaluateeAnalysisTabs = roleForView === "evaluatee";
 

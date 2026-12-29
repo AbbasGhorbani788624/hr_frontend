@@ -149,7 +149,7 @@ type EvaluationCycleAssignmentsTableProps = {
 
 export function EvaluationCycleAssignmentsTable({
   companyId,
-  cycle,
+  cycle: _cycle,
   assignments,
 }: EvaluationCycleAssignmentsTableProps) {
   const [page, setPage] = useState(1);

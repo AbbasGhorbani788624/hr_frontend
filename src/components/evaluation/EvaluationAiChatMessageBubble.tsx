@@ -14,7 +14,9 @@ import { formatProviderErrorContextLine } from "../../evaluation/evaluationAiPro
 import {
   canRetryEvaluationAiAssistantMessage,
   canRetryEvaluationAiForHuman,
+  canRetryFinalEvaluationAnalysisMessage,
 } from "../../evaluation/evaluationAiRetry";
+import { isFinalEvaluationAnalysisFailureContent } from "../../evaluation/evaluationFinalEvaluationTimeline";
 import {
   messageHasCollectableAiForm,
   shouldHideSelfAssessmentFormOnlyAiBubble,
@@ -47,6 +49,7 @@ type Props = {
     submission: FormSubmission,
   ) => Promise<boolean>;
   onRetryHumanMessage?: (humanMessageId: string) => void;
+  onRetryFinalAnalysis?: (aiMessageId: string) => void;
   suppressSelfAssessmentAiForm?: boolean;
   suppressFinalEvaluationAiForm?: boolean;
 };
@@ -59,6 +62,7 @@ function EvaluationAiChatMessageBubbleComponent({
   posterRole = null,
   onFormSubmitReply,
   onRetryHumanMessage,
+  onRetryFinalAnalysis,
   suppressSelfAssessmentAiForm = false,
   suppressFinalEvaluationAiForm = false,
 }: Props) {
@@ -72,11 +76,13 @@ function EvaluationAiChatMessageBubbleComponent({
   );
   const isProviderError =
     isAi && isEvaluationAssignmentAiProviderErrorContent(message.content);
+  const isFinalAnalysisFailure =
+    isAi && isFinalEvaluationAnalysisFailureContent(message.content);
   const providerErrorContextLine = isProviderError
     ? formatProviderErrorContextLine(message, allMessages)
     : null;
   const showPlainText =
-    !isAi || isPending || isProviderError;
+    !isAi || isPending || isProviderError || isFinalAnalysisFailure;
   const showRetryOnAssistant =
     isProviderError &&
     canRetryEvaluationAiAssistantMessage(
@@ -96,7 +102,12 @@ function EvaluationAiChatMessageBubbleComponent({
       Boolean(isChatBusy),
       posterRole,
     );
-  const showRetry = showRetryOnAssistant || showRetryOnHuman;
+  const showRetryFinalAnalysis =
+    isFinalAnalysisFailure &&
+    canRetryFinalEvaluationAnalysisMessage(message, Boolean(isChatBusy), posterRole) &&
+    Boolean(onRetryFinalAnalysis);
+  const showRetry =
+    showRetryOnAssistant || showRetryOnHuman || showRetryFinalAnalysis;
   const hideFormOnlySelfAssessmentBubble =
     isAi &&
     shouldHideSelfAssessmentFormOnlyAiBubble(message, {
@@ -113,11 +124,13 @@ function EvaluationAiChatMessageBubbleComponent({
     !isPending;
   const hideFormOnlyBubble =
     hideFormOnlySelfAssessmentBubble || hideFormOnlyFinalEvaluationBubble;
-  const retryHumanTargetId = showRetryOnAssistant
-    ? message.humanMessageId
-    : showRetryOnHuman
-      ? message.id
-      : null;
+  const retryHumanTargetId = showRetryFinalAnalysis
+    ? null
+    : showRetryOnAssistant
+      ? message.humanMessageId
+      : showRetryOnHuman
+        ? message.id
+        : null;
 
   const { status: copyStatus, copy } = useClipboard("evaluation-ai-chat");
   const copyableText = buildEvaluationAiMessageCopyText(message);
@@ -177,7 +190,6 @@ function EvaluationAiChatMessageBubbleComponent({
           <Button
             type="button"
             aria-label={copyStatus === "success" ? "کپی شد" : "کپی پیام"}
-            title={copyStatus === "success" ? "کپی شد" : "کپی پیام"}
             className="size-8 shrink-0 rounded-lg border border-transparent text-text-secondary opacity-100 transition-opacity hover:border-border hover:bg-background hover:text-text-primary sm:opacity-0 sm:group-hover/message:opacity-100 sm:group-focus-within/message:opacity-100"
             onClick={() => void handleCopy()}
           >
@@ -198,21 +210,31 @@ function EvaluationAiChatMessageBubbleComponent({
             </p>
           ) : null}
           <p
-            role={isProviderError ? "alert" : undefined}
+            role={isProviderError || isFinalAnalysisFailure ? "alert" : undefined}
             className={`whitespace-pre-wrap text-sm leading-7 ${
-              isProviderError ? "font-semibold text-danger" : "text-text-primary"
+              isProviderError || isFinalAnalysisFailure
+                ? "font-semibold text-danger"
+                : "text-text-primary"
             }`}
           >
             {displayContent}
           </p>
         </div>
       ) : null}
-      {showRetry && retryHumanTargetId ? (
+      {showRetry && (retryHumanTargetId || showRetryFinalAnalysis) ? (
         <div className="mt-3 flex justify-end">
           <Button
             type="button"
             className="h-9 gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-text-primary"
-            onClick={() => onRetryHumanMessage?.(retryHumanTargetId)}
+            onClick={() => {
+              if (showRetryFinalAnalysis) {
+                onRetryFinalAnalysis?.(message.id);
+                return;
+              }
+              if (retryHumanTargetId) {
+                onRetryHumanMessage?.(retryHumanTargetId);
+              }
+            }}
             disabled={isChatBusy}
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -220,7 +242,7 @@ function EvaluationAiChatMessageBubbleComponent({
           </Button>
         </div>
       ) : null}
-      {isAi && !isPending ? (
+      {isAi && !isPending && !isFinalAnalysisFailure ? (
         <EvaluationAiGenerativeUiContent
           message={message}
           allMessages={allMessages}

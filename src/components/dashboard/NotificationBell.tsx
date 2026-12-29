@@ -3,7 +3,7 @@ import { Bell, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../../auth/auth-context";
-import { formatEvaluationAiMessageTime } from "../../evaluation/evaluationAiChatFormat";
+import { NotificationListItem } from "../notifications/NotificationListItem";
 import {
   fetchNotifications,
   fetchUnreadNotificationCount,
@@ -11,94 +11,51 @@ import {
   markNotificationRead,
   type AppNotification,
 } from "../../notifications/api";
-import { resolveNotificationPath } from "../../notifications/notificationNavigation";
-import { toFarsiNumber } from "../../utils/TofarsiNumber";
+import { formatNotificationUnreadBadge } from "../../notifications/notificationBadge";
+import {
+  notificationInboxRootKey,
+  notificationPreviewListKey,
+  notificationUnreadCountKey,
+} from "../../notifications/notificationQueryKeys";
 import { Button } from "../ui/Button";
-
-const unreadCountKey = ["me", "notifications", "unread-count"] as const;
-const listKey = ["me", "notifications", "list"] as const;
-
-function NotificationRow({
-  item,
-  onOpen,
-}: {
-  item: AppNotification;
-  onOpen: (item: AppNotification) => void;
-}) {
-  const path = resolveNotificationPath(item);
-  const content = (
-    <div
-      className={`rounded-xl border px-3 py-2.5 text-right transition-colors ${
-        item.isRead
-          ? "border-border bg-background/40"
-          : "border-primary/30 bg-primary/5"
-      }`}
-    >
-      <p className="text-sm font-semibold text-text-primary">{item.title}</p>
-      {item.body ? (
-        <p className="mt-1 text-xs leading-5 text-text-secondary">{item.body}</p>
-      ) : null}
-      <p className="mt-2 text-[11px] text-text-secondary/80">
-        {formatEvaluationAiMessageTime(item.createdAt)}
-      </p>
-    </div>
-  );
-
-  if (path) {
-    return (
-      <Link
-        to={path}
-        onClick={() => onOpen(item)}
-        className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-      >
-        {content}
-      </Link>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(item)}
-      className="block w-full cursor-pointer text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-    >
-      {content}
-    </button>
-  );
-}
 
 export function NotificationBell() {
   const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [markingReadId, setMarkingReadId] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   const unreadQuery = useQuery({
-    queryKey: unreadCountKey,
+    queryKey: notificationUnreadCountKey,
     queryFn: fetchUnreadNotificationCount,
     enabled: isAuthenticated,
     refetchInterval: 60_000,
   });
 
   const listQuery = useQuery({
-    queryKey: listKey,
-    queryFn: () => fetchNotifications({ limit: 25 }),
+    queryKey: notificationPreviewListKey,
+    queryFn: () => fetchNotifications({ limit: 8 }),
     enabled: isAuthenticated && open,
+    staleTime: 20_000,
   });
 
   const markReadMutation = useMutation({
     mutationFn: markNotificationRead,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: unreadCountKey });
-      void queryClient.invalidateQueries({ queryKey: listKey });
+    onSettled: () => {
+      setMarkingReadId(null);
+      void queryClient.invalidateQueries({ queryKey: notificationUnreadCountKey });
+      void queryClient.invalidateQueries({ queryKey: notificationPreviewListKey });
+      void queryClient.invalidateQueries({ queryKey: notificationInboxRootKey });
     },
   });
 
   const markAllMutation = useMutation({
     mutationFn: markAllNotificationsRead,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: unreadCountKey });
-      void queryClient.invalidateQueries({ queryKey: listKey });
+      void queryClient.invalidateQueries({ queryKey: notificationUnreadCountKey });
+      void queryClient.invalidateQueries({ queryKey: notificationPreviewListKey });
+      void queryClient.invalidateQueries({ queryKey: notificationInboxRootKey });
     },
   });
 
@@ -116,38 +73,66 @@ export function NotificationBell() {
   }, [open]);
 
   const unreadCount = unreadQuery.data ?? 0;
+  const badgeLabel = formatNotificationUnreadBadge(unreadCount);
 
   const handleOpenItem = async (item: AppNotification) => {
     setOpen(false);
-    if (!item.isRead) {
+    if (!item.isRead && !markingReadId) {
+      setMarkingReadId(item.id);
       try {
         await markReadMutation.mutateAsync(item.id);
       } catch {
-        /* ignore — navigation still useful */
+        setMarkingReadId(null);
       }
     }
   };
+
+  const isHighCountBadge = unreadCount > 99;
 
   return (
     <div ref={panelRef} className="relative">
       <Button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="relative flex size-10 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-primary-light hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/40"
+        className={`group relative flex size-10 cursor-pointer items-center justify-center rounded-xl border transition-all duration-200 ${
+          open
+            ? "border-primary bg-transparent text-primary"
+            : "border-transparent text-text-secondary hover:border-transparent hover:bg-primary-light/55 hover:text-primary dark:hover:bg-primary-light/35"
+        }`}
         aria-label="اعلان‌ها"
         aria-expanded={open}
         aria-haspopup="dialog"
       >
-        <Bell className="size-5" aria-hidden="true" />
-        {unreadCount > 0 ? (
+        <span className="relative flex size-6 items-center justify-center" aria-hidden="true">
+          {!open ? (
+            <>
+              <Bell
+                strokeWidth={1.75}
+                className="size-[1.35rem] transition-opacity duration-200 group-hover:opacity-0"
+              />
+              <Bell
+                strokeWidth={1.75}
+                className="absolute size-[1.35rem] fill-primary stroke-primary opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+              />
+              <span className="pointer-events-none absolute -left-0.5 -top-1 flex gap-0.5 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                <span className="h-1.5 w-0.5 -rotate-45 rounded-full bg-primary" />
+                <span className="h-2 w-0.5 -rotate-[18deg] rounded-full bg-primary" />
+                <span className="h-1.5 w-0.5 rotate-12 rounded-full bg-primary" />
+              </span>
+            </>
+          ) : (
+            <Bell strokeWidth={1.75} className="size-[1.35rem]" />
+          )}
+        </span>
+        {badgeLabel ? (
           <span
             dir="ltr"
-            className="absolute right-1.5 top-1.5 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+            className={`absolute z-10 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-[#dc2626] px-1 text-[11px] font-extrabold leading-none text-white shadow-[0_0_0_2px_var(--app-surface)] ${
+              isHighCountBadge ? "-right-0.5 top-0 min-w-[1.75rem]" : "right-0 top-0.5"
+            }`}
             aria-hidden="true"
           >
-            {unreadCount > 9
-              ? toFarsiNumber("9+")
-              : toFarsiNumber(String(unreadCount))}
+            {badgeLabel}
           </span>
         ) : null}
       </Button>
@@ -155,7 +140,7 @@ export function NotificationBell() {
       {open ? (
         <div
           role="dialog"
-          aria-label="لیست اعلان‌ها"
+          aria-label="پیش‌نمایش اعلان‌ها"
           className="absolute left-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface shadow-xl"
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
@@ -190,7 +175,12 @@ export function NotificationBell() {
               <ul className="space-y-2">
                 {listQuery.data?.items.map((item) => (
                   <li key={item.id}>
-                    <NotificationRow item={item} onOpen={handleOpenItem} />
+                    <NotificationListItem
+                      item={item}
+                      compact
+                      onOpen={handleOpenItem}
+                      markingReadId={markingReadId}
+                    />
                   </li>
                 ))}
               </ul>
@@ -199,11 +189,11 @@ export function NotificationBell() {
 
           <div className="border-t border-border px-3 py-2">
             <Link
-              to="/evaluation/participation"
+              to="/notifications"
               onClick={() => setOpen(false)}
               className="block rounded-lg px-2 py-2 text-center text-xs font-semibold text-primary hover:bg-primary-light"
             >
-              کارتابل مشارکت ارزیابی
+              مشاهدهٔ همهٔ اعلان‌ها
             </Link>
           </div>
         </div>

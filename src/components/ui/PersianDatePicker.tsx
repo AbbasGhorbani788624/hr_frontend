@@ -7,16 +7,20 @@ import gregorian_en from "react-date-object/locales/gregorian_en";
 import persian_fa from "react-date-object/locales/persian_fa";
 import TimePickerModule from "react-multi-date-picker/plugins/time_picker";
 
-const DatePicker = (
-  DatePickerModule as typeof DatePickerModule & {
-    default: typeof DatePickerModule;
+const resolveDefaultExport = <T,>(moduleValue: T | { default: T }): T => {
+  if (
+    moduleValue &&
+    typeof moduleValue === "object" &&
+    "default" in moduleValue &&
+    (moduleValue as { default: T }).default
+  ) {
+    return (moduleValue as { default: T }).default;
   }
-).default;
-const TimePicker = (
-  TimePickerModule as typeof TimePickerModule & {
-    default: typeof TimePickerModule;
-  }
-).default;
+  return moduleValue as T;
+};
+
+const DatePicker = resolveDefaultExport(DatePickerModule);
+const TimePicker = resolveDefaultExport(TimePickerModule);
 
 type PersianDatePickerProps = {
   id?: string;

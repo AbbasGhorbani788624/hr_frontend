@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useEvaluationAiMessages } from "../evaluation/hooks/useEvaluationAiMessages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -7,7 +7,7 @@ import {
   LoaderCircle,
   Sparkles,
 } from "lucide-react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { hasEmployeeProfile } from "../auth/authEmployee";
 import { useAuth } from "../auth/auth-context";
@@ -72,6 +72,11 @@ import {
   formatAssignmentCloseReasonDetail,
   formatPersianDateTime,
 } from "../evaluation/evaluationParticipationDisplay";
+import {
+  invalidateParticipationAfterAssignmentProgress,
+  invalidateParticipationGoalsCartable,
+  invalidateParticipationWorkbench,
+} from "../evaluation/evaluationParticipationQueryKeys";
 import {
   participationCartableBackUrl,
   participationViewFromSearchParam,
@@ -159,16 +164,6 @@ function phaseLabel(phase: string | null | undefined) {
   return "—";
 }
 
-function relationshipLabel(value: string | null) {
-  const labels: Record<string, string> = {
-    TOP_DOWN: "ارزیابی توسط مدیر",
-    BOTTOM_UP: "ارزیابی توسط کارکنان",
-    PEER: "همکار",
-    INTERNAL_CUSTOMER: "مشتری داخلی",
-    EXTERNAL_CUSTOMER: "مشتری خارجی",
-  };
-  return value ? (labels[value] ?? value) : "مشخص‌نشده";
-}
 
 export function EvaluationAssignmentPage() {
   const { assignmentId = "" } = useParams();
@@ -261,7 +256,7 @@ export function EvaluationAssignmentPage() {
     queryKey: evaluationAiConversationKey(companyId, assignmentId),
     enabled:
       Boolean(companyId && assignmentId && assignmentQuery.data) &&
-      (assignmentQuery.data.currentPhase === "DURING" ||
+      (assignmentQuery.data?.currentPhase === "DURING" ||
         workspaceTabHint === "DURING"),
     queryFn: () =>
       getEvaluationAssignmentAiConversation(companyId, assignmentId),
@@ -275,7 +270,7 @@ export function EvaluationAssignmentPage() {
       Boolean(companyId && assignmentId && assignmentQuery.data) &&
       (workspaceTabHint === "INITIAL" ||
         (!workspaceTabHint &&
-          assignmentQuery.data.currentPhase === "INITIAL")) &&
+          assignmentQuery.data?.currentPhase === "INITIAL")) &&
       arePerformanceGoalsAgreed(agreementQuery.data),
     queryFn: () =>
       getEvaluationAssignmentAiConversation(companyId, assignmentId),
@@ -373,6 +368,7 @@ export function EvaluationAssignmentPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: agreementKey }),
         queryClient.invalidateQueries({ queryKey: assignmentKey }),
+        invalidateParticipationGoalsCartable(queryClient, companyId),
       ]);
     },
     onError: (error) =>
@@ -393,6 +389,7 @@ export function EvaluationAssignmentPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: agreementKey }),
         queryClient.invalidateQueries({ queryKey: assignmentKey }),
+        invalidateParticipationGoalsCartable(queryClient, companyId),
       ]);
     },
     onError: (error) =>
@@ -424,6 +421,7 @@ export function EvaluationAssignmentPage() {
         queryClient.invalidateQueries({
           queryKey: ["profile", "person", "performance"],
         }),
+        invalidateParticipationGoalsCartable(queryClient, companyId),
       ]);
     },
     onError: (error) =>
@@ -449,6 +447,7 @@ export function EvaluationAssignmentPage() {
         queryClient.invalidateQueries({
           queryKey: ["profile", "person", "performance"],
         }),
+        invalidateParticipationGoalsCartable(queryClient, companyId),
       ]);
     },
     onError: (error) =>
@@ -484,6 +483,7 @@ export function EvaluationAssignmentPage() {
         queryClient.invalidateQueries({
           queryKey: ["profile", "person", "performance"],
         }),
+        invalidateParticipationGoalsCartable(queryClient, companyId),
       ]);
     },
     onError: (error) =>
@@ -587,6 +587,12 @@ export function EvaluationAssignmentPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: assignmentKey }),
         queryClient.invalidateQueries({ queryKey: resultKey }),
+        invalidateParticipationAfterAssignmentProgress(
+          queryClient,
+          companyId,
+          assignmentId,
+          "finalForm",
+        ),
       ]);
       toast.success(
         "فرم ارسال شد. تحلیل هوش مصنوعی آغاز شد؛ نتیجه در همین صفحه و کارتابل ارزیابی‌شونده نمایش داده می‌شود.",
@@ -595,6 +601,68 @@ export function EvaluationAssignmentPage() {
     onError: (error) =>
       toast.error(getApiErrorMessage(error, "ارسال فرم نهایی انجام نشد.")),
   });
+
+  const prevAssignmentStatusRef = useRef<string | undefined>(undefined);
+  const prevAssignmentPhaseRef = useRef<string | null | undefined>(undefined);
+  const prevResultStatusRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    const status = assignmentQuery.data?.status;
+    if (
+      status &&
+      prevAssignmentStatusRef.current &&
+      status !== prevAssignmentStatusRef.current &&
+      companyId
+    ) {
+      if (status === "COMPLETED") {
+        void invalidateParticipationAfterAssignmentProgress(
+          queryClient,
+          companyId,
+          assignmentId,
+          "result",
+        );
+      } else {
+        void invalidateParticipationWorkbench(queryClient, companyId);
+      }
+    }
+    prevAssignmentStatusRef.current = status;
+  }, [
+    assignmentQuery.data?.status,
+    assignmentId,
+    companyId,
+    queryClient,
+  ]);
+
+  useEffect(() => {
+    const phase = assignmentQuery.data?.currentPhase;
+    if (
+      phase !== undefined &&
+      prevAssignmentPhaseRef.current !== undefined &&
+      phase !== prevAssignmentPhaseRef.current &&
+      companyId
+    ) {
+      void invalidateParticipationWorkbench(queryClient, companyId);
+    }
+    prevAssignmentPhaseRef.current = phase;
+  }, [assignmentQuery.data?.currentPhase, companyId, queryClient]);
+
+  useEffect(() => {
+    const status = resultQuery.data?.status;
+    if (
+      status === "PUBLISHED" &&
+      prevResultStatusRef.current !== "PUBLISHED" &&
+      companyId &&
+      assignmentId
+    ) {
+      void invalidateParticipationAfterAssignmentProgress(
+        queryClient,
+        companyId,
+        assignmentId,
+        "result",
+      );
+    }
+    prevResultStatusRef.current = status;
+  }, [resultQuery.data?.status, assignmentId, companyId, queryClient]);
 
   useEffect(() => {
     const assignment = assignmentQuery.data;

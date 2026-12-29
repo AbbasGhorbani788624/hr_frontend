@@ -1,14 +1,22 @@
 import { ArrowRight } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { useAuth } from "../auth/auth-context";
 import { DevelopmentPlanWorkspace } from "../components/evaluation/development-plan/DevelopmentPlanWorkspace";
+import {
+  developmentPlanBackNavigation,
+  parseDevelopmentPlanFrom,
+} from "../components/evaluation/development-plan/developmentPlanRoutes";
 import { useCompany } from "../company/CompanyContext";
 import { PageHeader } from "../components/layout/PageHeader";
-import { participationCartableBackUrl } from "../components/evaluation/participation/participationViewPersistence";
 
 export function EvaluationDevelopmentPlanPage() {
   const { assignmentId: assignmentIdParam } = useParams<{ assignmentId: string }>();
   const assignmentId = assignmentIdParam?.trim() ?? "";
+  const [searchParams] = useSearchParams();
+  const back = developmentPlanBackNavigation(
+    parseDevelopmentPlanFrom(searchParams.get("from")),
+    assignmentId || undefined,
+  );
   const { user } = useAuth();
   const companyCtx = useCompany();
   const companyId =
@@ -17,11 +25,11 @@ export function EvaluationDevelopmentPlanPage() {
   return (
     <main className="mx-auto max-w-5xl space-y-4 px-3 pb-10 sm:px-4" dir="rtl">
       <Link
-        to={`${participationCartableBackUrl("evaluatee")}?tab=development-plans`}
+        to={back.to}
         className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm font-semibold text-primary hover:border-primary/40"
       >
         <ArrowRight className="size-4" aria-hidden="true" />
-        بازگشت به برنامه‌های توسعه
+        {back.labelFa}
       </Link>
 
       <PageHeader

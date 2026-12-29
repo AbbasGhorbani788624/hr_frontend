@@ -1,6 +1,7 @@
 import { Check, LoaderCircle } from "lucide-react";
 import { useMemo } from "react";
 import type { EvaluationGoal } from "../../evaluation/api";
+import { parseRatingScaleScore } from "../../evaluation/evaluationRatingScaleResponse";
 import {
   listLockedGoalsForChat,
   SELF_ASSESSMENT_SUPPLEMENTARY_NOTE_QUESTION_ID,
@@ -37,8 +38,7 @@ export function EvaluationSelfAssessmentGoalsRatingPanel({
       : "";
 
   const missingGoalRatings = lockedGoals.some((goal) => {
-    const value = responses[goal.id];
-    return value === null || value === undefined || value === "";
+    return parseRatingScaleScore(responses[goal.id]) == null;
   });
 
   if (!lockedGoals.length) {
@@ -56,7 +56,7 @@ export function EvaluationSelfAssessmentGoalsRatingPanel({
       </div>
       <ol className="space-y-4">
         {lockedGoals.map((goal, index) => {
-          const ratedScore = Number(responses[goal.id] ?? NaN);
+          const ratedScore = parseRatingScaleScore(responses[goal.id]);
           const levels = goal.ratingScale?.levels ?? [];
           return (
             <li
@@ -67,7 +67,7 @@ export function EvaluationSelfAssessmentGoalsRatingPanel({
                 {toFarsiNumber(String(index + 1))}. {goal.title}
               </p>
               {levels.length > 0 ? (
-                <motion
+                <MotionDiv
                   role="group"
                   aria-label={`سطح برای ${goal.title}`}
                   className="mt-2 flex flex-wrap gap-1.5"
@@ -91,7 +91,7 @@ export function EvaluationSelfAssessmentGoalsRatingPanel({
                       </button>
                     );
                   })}
-                </motion>
+                </MotionDiv>
               ) : null}
             </li>
           );
@@ -110,9 +110,7 @@ export function EvaluationSelfAssessmentGoalsRatingPanel({
           className="mt-2 min-h-[64px] w-full resize-y rounded-xl border border-border bg-surface px-3 py-2 text-sm"
         />
       </label>
-      <motion
-        className="flex flex-wrap items-center justify-between gap-2"
-      >
+      <MotionDiv className="flex flex-wrap items-center justify-between gap-2">
         {missingGoalRatings ? (
           <p className="text-xs text-danger" role="status">
             برای همهٔ اهداف باید سطح انتخاب شود.
@@ -135,12 +133,12 @@ export function EvaluationSelfAssessmentGoalsRatingPanel({
           )}
           ارسال خودارزیابی
         </Button>
-      </motion>
+      </MotionDiv>
     </div>
   );
 }
 
-function motion({
+function MotionDiv({
   className,
   children,
   ...rest

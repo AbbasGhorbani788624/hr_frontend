@@ -73,7 +73,7 @@ describe("SuperAdminAuditLogsPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("شرکت نمونه")).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "جزئیات رویداد audit-1" }),
+      screen.getByRole("button", { name: "مشاهدهٔ جزئیات رویداد" }),
     );
 
     expect(

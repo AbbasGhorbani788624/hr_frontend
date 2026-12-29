@@ -5,6 +5,10 @@ import type {
   EvaluationPublishedSnapshot,
   EvaluationSelfAssessmentAnalysis,
 } from "./api";
+import {
+  isNormalizedRatingScaleAnswer,
+  parseRatingScaleScore,
+} from "./evaluationRatingScaleResponse";
 
 const GOAL_CHART_LABEL_MAX = 48;
 
@@ -87,6 +91,14 @@ function formatSnapshotAnswer(
   if (value === null || value === undefined || value === "") {
     return "—";
   }
+  if (
+    question.questionType === "RATING_SCALE" &&
+    isNormalizedRatingScaleAnswer(value)
+  ) {
+    const label = value.label.trim();
+    const desc = value.description ? String(value.description).trim() : "";
+    return desc ? `${label} — ${desc}` : label;
+  }
   if (Array.isArray(value)) {
     return value.map((item) => String(item)).join("، ");
   }
@@ -142,8 +154,8 @@ export function extractGoalRatingRowsFromSchema(
     .map((question, index) => {
       const qid = String(question.id ?? "");
       const raw = qid ? answers[qid] : undefined;
-      const score = Number(raw);
-      if (!Number.isFinite(score)) {
+      const score = parseRatingScaleScore(raw);
+      if (score == null) {
         return null;
       }
       const meta = (question as FormQuestionWithMeta).metadata;

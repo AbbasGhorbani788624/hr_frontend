@@ -15,6 +15,8 @@ export type JobFormValues = {
 
 export type JobPayload = {
   title: string;
+  /** Optional in draft snapshot create; live job API may omit. */
+  code?: string | null;
   purpose: string | null;
   supplementaryDescription: string | null;
   qualificationConditions: string | null;

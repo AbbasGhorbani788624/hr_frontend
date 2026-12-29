@@ -188,7 +188,7 @@ function evaluateePublishedResultFixture(
 }
 
 describe("pickMostUrgentParticipationAction", () => {
-  it("prefers operational ACTION_REQUIRED over VIEW_RESULT", () => {
+  it("prefers operational ACTION_REQUIRED over evaluatee development-plan CTA", () => {
     const operational = evaluatorApproveGoalsFixture("operational", "c1");
     const published = evaluateePublishedResultFixture(
       "published",
@@ -202,19 +202,24 @@ describe("pickMostUrgentParticipationAction", () => {
 
     const publishedState = resolveParticipationAction(published, "evaluatee");
     expect(publishedState.actionBucket).toBe("ACTION_REQUIRED");
-    expect(publishedState.nextAction).toBe("VIEW_RESULT");
+    expect(publishedState.nextAction).toBe("REQUEST_DEVELOPMENT_PLAN");
 
     const pick = pickMostUrgentParticipationAction([published, operational]);
     expect(pick?.assignment.id).toBe("operational");
     expect(pick?.lens).toBe("evaluator");
   });
 
-  it("returns VIEW_RESULT when no operational ACTION_REQUIRED exists", () => {
+  it("returns VIEW_RESULT when no operational ACTION_REQUIRED exists and dev plan is complete", () => {
     const published = evaluateePublishedResultFixture(
       "published-only",
       "c1",
       "2026-06-02T00:00:00.000Z",
     );
+    Object.assign(published, {
+      resultStatus: "PUBLISHED",
+      developmentPlanStatus: "LOCKED",
+      developmentPlanHasOpenProgress: false,
+    });
     const state = resolveParticipationAction(published, "evaluatee");
     expect(state.nextAction).toBe("VIEW_RESULT");
 

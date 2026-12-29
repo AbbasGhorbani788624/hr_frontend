@@ -18,5 +18,16 @@ export function isNavPathActive(pathname: string, to: string): boolean {
     }
     return pathname === to || pathname.startsWith(`${to}/`);
   }
+  if (to === "/evaluation/participation") {
+    if (
+      pathname === "/evaluation/participation/development-plan-actions" ||
+      pathname.startsWith(
+        "/evaluation/participation/development-plan-actions/",
+      )
+    ) {
+      return false;
+    }
+    return pathname === to || pathname.startsWith(`${to}/`);
+  }
   return pathname === to || pathname.startsWith(`${to}/`);
 }

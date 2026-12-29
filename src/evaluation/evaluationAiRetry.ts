@@ -1,6 +1,7 @@
 import type { EvaluationAssignmentAiMessage } from "./api";
 import type { AssignmentAiPosterRole } from "./evaluationAssignmentAiFormOwnership";
 import { isEvaluationAssignmentAiProviderErrorContent } from "./evaluationAiProviderError";
+import { isFinalEvaluationAnalysisFailureContent } from "./evaluationFinalEvaluationTimeline";
 
 const HUMAN_ROLES = new Set(["EVALUATEE", "EVALUATOR"]);
 
@@ -78,6 +79,17 @@ export function canRetryEvaluationAiAssistantMessage(
   if (!isEvaluationAiProviderErrorMessage(message)) return false;
   if (!message.humanMessageId) return false;
   return canPosterRetryProviderErrorForAiMessage(posterRole, message, messages);
+}
+
+/** خطای تحلیل نهایی پس از ارسال فرم (retry از pipeline، نه ارسال مجدد پیام چت). */
+export function canRetryFinalEvaluationAnalysisMessage(
+  message: EvaluationAssignmentAiMessage,
+  isChatBusy: boolean,
+  posterRole: AssignmentAiPosterRole | null = null,
+): boolean {
+  if (isChatBusy || message.senderRole !== "AI") return false;
+  if (!isFinalEvaluationAnalysisFailureContent(message.content)) return false;
+  return posterRole === "EVALUATOR";
 }
 
 export const PROVIDER_ERROR_ROLE_LABEL: Record<AssignmentAiPosterRole, string> = {

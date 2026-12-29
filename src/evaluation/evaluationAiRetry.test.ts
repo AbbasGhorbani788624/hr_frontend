@@ -4,8 +4,10 @@ import { EVALUATION_ASSIGNMENT_AI_PROVIDER_ERROR_USER_MESSAGE } from "./evaluati
 import {
   canPosterRetryProviderErrorForAiMessage,
   canRetryEvaluationAiAssistantMessage,
+  canRetryFinalEvaluationAnalysisMessage,
   resolveProviderErrorHumanSender,
 } from "./evaluationAiRetry";
+import { FINAL_EVALUATION_ANALYSIS_FAILURE_SIGNAL } from "./evaluationFinalEvaluationTimeline";
 
 const aiError = (
   overrides: Partial<EvaluationAssignmentAiMessage> = {},
@@ -45,6 +47,27 @@ describe("resolveProviderErrorHumanSender", () => {
     );
     expect(sender?.role).toBe("EVALUATEE");
     expect(sender?.name).toBe("علی");
+  });
+});
+
+describe("canRetryFinalEvaluationAnalysisMessage", () => {
+  const finalFailure = (): EvaluationAssignmentAiMessage => ({
+    id: "ai-final",
+    conversationId: "c1",
+    senderRole: "AI",
+    senderUserId: null,
+    senderName: "هوش مصنوعی",
+    content: `تحلیل نهایی ارزیابی\n\nارزیابی نهایی ثبت شد، اما ${FINAL_EVALUATION_ANALYSIS_FAILURE_SIGNAL}.`,
+    createdAt: new Date().toISOString(),
+  });
+
+  it("allows evaluator to retry failed final analysis", () => {
+    expect(
+      canRetryFinalEvaluationAnalysisMessage(finalFailure(), false, "EVALUATOR"),
+    ).toBe(true);
+    expect(
+      canRetryFinalEvaluationAnalysisMessage(finalFailure(), false, "EVALUATEE"),
+    ).toBe(false);
   });
 });
 

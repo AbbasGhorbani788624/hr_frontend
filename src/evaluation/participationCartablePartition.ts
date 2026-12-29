@@ -68,7 +68,27 @@ export function participationAssignmentsForWorkTab(
       state.actionBucket === "WAITING"
     );
   });
-  return [...active, ...actionableCompleted];
+  const merged = [...active, ...actionableCompleted];
+  return sortMergedParticipationByRecency(merged);
+}
+
+function sortMergedParticipationByRecency(
+  assignments: ParticipationPolicyAssignment[],
+): ParticipationPolicyAssignment[] {
+  return [...assignments].sort((a, b) => {
+    const ts = (row: ParticipationPolicyAssignment) => {
+      const extended = row as ParticipationPolicyAssignment & {
+        updatedAt?: string;
+        createdAt?: string;
+        closedAt?: string | null;
+      };
+      const updated = extended.updatedAt ? Date.parse(extended.updatedAt) : 0;
+      const created = extended.createdAt ? Date.parse(extended.createdAt) : 0;
+      const closed = extended.closedAt ? Date.parse(extended.closedAt) : 0;
+      return updated || closed || created || 0;
+    };
+    return ts(b) - ts(a);
+  });
 }
 
 /** @deprecated Use resolveParticipationAction + hintFa */

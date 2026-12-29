@@ -50,7 +50,7 @@ describe("resolveParticipationAction CTA and waitingOn", () => {
     expect(state.ctaLabel).toBe("درخواست برنامه پیشنهادی");
   });
 
-  it("evaluatee COMPLETED with narrative ready and no actions request gets REQUEST_DEVELOPMENT_ACTIONS", () => {
+  it("evaluatee COMPLETED with narrative ready goes straight to continue dev plan", () => {
     const state = resolveParticipationAction(
       assignment({
         id: "e-narrative",
@@ -64,8 +64,8 @@ describe("resolveParticipationAction CTA and waitingOn", () => {
       }),
       "evaluatee",
     );
-    expect(state.nextAction).toBe("REQUEST_DEVELOPMENT_ACTIONS");
-    expect(state.ctaLabel).toBe("درخواست تولید اقدامات");
+    expect(state.nextAction).toBe("CONTINUE_DEVELOPMENT_PLAN");
+    expect(state.ctaLabel).toBe("ادامه برنامه توسعه");
   });
 
   it("evaluatee COMPLETED with locked dev plan and no open progress gets VIEW_RESULT", () => {
@@ -131,9 +131,19 @@ describe("resolveParticipationAction CTA and waitingOn", () => {
       }),
       "evaluatee",
     );
-    expect(waitingAnalysis.waitingOn).toBe("SYSTEM");
-    expect(waitingAnalysis.ctaLabel).toBe("در انتظار تحلیل و انتشار نتیجه");
+    expect(waitingAnalysis.actionBucket).toBe("WAITING");
+    expect(waitingAnalysis.waitingOn).toBe("EVALUATOR");
+    expect(waitingAnalysis.ctaLabel).toBe("در انتظار اقدام ارزیاب");
     expect(waitingAnalysis.ctaLabel).not.toBe(VIEW_RESULT_CTA);
+  });
+
+  it("treats resultStatus PUBLISHED as published even without evaluatee timestamp", () => {
+    expect(
+      isParticipationResultPublished({
+        resultStatus: "PUBLISHED",
+        resultPublishedAt: null,
+      }),
+    ).toBe(true);
   });
 
   it("does not allow VIEW_RESULT when resultStatus is not PUBLISHED", () => {
@@ -189,7 +199,7 @@ describe("resolveParticipationAction CTA and waitingOn", () => {
     expect(state.ctaLabel).toBe("تکمیل ارزیابی پایانی");
   });
 
-  it("evaluator ACTIVE FINAL submitted form waits for analysis and publish", () => {
+  it("evaluator ACTIVE FINAL submitted form requires continuing analysis publish", () => {
     const state = resolveParticipationAction(
       assignment({
         id: "r-submitted",
@@ -200,12 +210,12 @@ describe("resolveParticipationAction CTA and waitingOn", () => {
       }),
       "evaluator",
     );
-    expect(state.actionBucket).toBe("WAITING");
-    expect(state.waitingOn).toBe("SYSTEM");
-    expect(state.ctaLabel).toBe("در انتظار تحلیل و انتشار نتیجه");
+    expect(state.actionBucket).toBe("ACTION_REQUIRED");
+    expect(state.nextAction).toBe("COMPLETE_FINAL_EVALUATION");
+    expect(state.ctaLabel).toBe("ادامه: تحلیل و انتشار نتیجه");
   });
 
-  it("evaluator ACTIVE FINAL missing form waits on the real submitter", () => {
+  it("evaluator ACTIVE FINAL missing form requires evaluator action", () => {
     const state = resolveParticipationAction(
       assignment({
         id: "r-missing-form",
@@ -216,8 +226,8 @@ describe("resolveParticipationAction CTA and waitingOn", () => {
       }),
       "evaluator",
     );
-    expect(state.waitingOn).toBe("EVALUATOR");
-    expect(state.ctaLabel).toBe("در انتظار اقدام ارزیاب");
+    expect(state.actionBucket).toBe("ACTION_REQUIRED");
+    expect(state.nextAction).toBe("COMPLETE_FINAL_EVALUATION");
     expect(state.ctaLabel).not.toBe(VIEW_RESULT_CTA);
   });
 
@@ -288,6 +298,39 @@ describe("resolveParticipationAction CTA and waitingOn", () => {
     expect(evaluatorWaitingEvaluatee.ctaLabel).toBe(
       "در انتظار اقدام ارزیابی‌شونده",
     );
+  });
+
+  it("evaluator waits on evaluatee until self-assessment is analyzed", () => {
+    const waitingForm = resolveParticipationAction(
+      assignment({
+        id: "r-self-draft",
+        participationRole: "EVALUATOR",
+        status: "ACTIVE",
+        currentPhase: "INITIAL",
+        goalsWorkflowStatus: "LOCKED",
+        goalsLockedAt: "2026-02-01T00:00:00.000Z",
+        selfAssessmentDisplayStatus: "DRAFT",
+      }),
+      "evaluator",
+    );
+    expect(waitingForm.actionBucket).toBe("WAITING");
+    expect(waitingForm.waitingOn).toBe("EVALUATEE");
+
+    const waitingAi = resolveParticipationAction(
+      assignment({
+        id: "r-self-submitted",
+        participationRole: "EVALUATOR",
+        status: "ACTIVE",
+        currentPhase: "INITIAL",
+        goalsWorkflowStatus: "LOCKED",
+        goalsLockedAt: "2026-02-01T00:00:00.000Z",
+        selfAssessmentDisplayStatus: "SUBMITTED",
+      }),
+      "evaluator",
+    );
+    expect(waitingAi.actionBucket).toBe("WAITING");
+    expect(waitingAi.waitingOn).toBe("EVALUATEE");
+    expect(waitingAi.hintFa).toContain("تحلیل خودارزیابی");
   });
 
   it("evaluatee waiting for evaluator goals does not use view-result CTA", () => {

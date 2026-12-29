@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { toFarsiNumber } from "../../../utils/TofarsiNumber";
 
-type FieldChange = {
+export type FieldChange = {
   fieldLabel: string;
   before: unknown;
   after: unknown;
@@ -131,7 +131,7 @@ function mirrorFacets(
   };
 }
 
-function orientCompareDiff(diff: VersionCompareResult): VersionCompareResult {
+export function orientCompareDiff(diff: VersionCompareResult): VersionCompareResult {
   const userLeftIsOlder = diff.compareOrientation?.userLeftIsOlder ?? true;
   if (userLeftIsOlder) {
     return diff;

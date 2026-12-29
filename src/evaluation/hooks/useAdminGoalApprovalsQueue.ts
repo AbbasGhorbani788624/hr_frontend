@@ -3,6 +3,7 @@ import {
   getParticipationAdminGoalApprovals,
   type EvaluationParticipationAssignment,
 } from "../api";
+import { participationAdminGoalApprovalsQueryKey } from "../evaluationParticipationQueryKeys";
 
 export type AdminGoalApprovalQueueItem = EvaluationParticipationAssignment;
 
@@ -11,7 +12,7 @@ export function useAdminGoalApprovalsQueue(
   enabled: boolean,
 ) {
   return useQuery({
-    queryKey: ["evaluation", companyId, "participation-admin-goal-approvals"],
+    queryKey: participationAdminGoalApprovalsQueryKey(companyId),
     enabled: enabled && Boolean(companyId),
     queryFn: async () => {
       const payload = await getParticipationAdminGoalApprovals(companyId);

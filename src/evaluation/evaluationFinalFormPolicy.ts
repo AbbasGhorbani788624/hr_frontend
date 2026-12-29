@@ -62,7 +62,10 @@ export function getFinalFormSubmitterRole(
 export function resolveFinalChatPosterRole(
   assignment: Pick<
     EvaluationAssignment,
-    "relationship" | "orgSnapshot" | "evaluatorEmployeeId"
+    | "relationship"
+    | "orgSnapshot"
+    | "evaluatorEmployeeId"
+    | "evaluatorExternalContactId"
   >,
   options: { isEvaluatee: boolean; isEvaluator: boolean },
 ): "EVALUATEE" | "EVALUATOR" | null {

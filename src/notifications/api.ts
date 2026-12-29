@@ -1,5 +1,7 @@
 import { api } from "../lib/api";
 
+export type NotificationListFilter = "all" | "unread" | "action_required";
+
 export type AppNotification = {
   id: string;
   companyId: string;
@@ -11,6 +13,8 @@ export type AppNotification = {
   isRead: boolean;
   readAt: string | null;
   createdAt: string;
+  actionRequired: boolean;
+  aggregated?: boolean;
 };
 
 export type NotificationListResponse = {
@@ -30,6 +34,7 @@ export type UnreadCountResponse = {
 export async function fetchNotifications(params?: {
   limit?: number;
   cursor?: string;
+  filter?: NotificationListFilter;
 }) {
   const { data } = await api.get<NotificationListResponse>("/me/notifications", {
     params,

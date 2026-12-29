@@ -1,9 +1,11 @@
 import {
   createBrowserRouter,
   Navigate,
+  Outlet,
   RouterProvider,
   useParams,
 } from "react-router";
+import { DocumentTitleProvider } from "./navigation/DocumentTitleProvider";
 import { lazy } from "react";
 import {
   AuthLoadingFallback,
@@ -101,6 +103,16 @@ const EvaluationDevelopmentPlanPage = lazy(() =>
     default: module.EvaluationDevelopmentPlanPage,
   })),
 );
+const EvaluationDevelopmentPlanActionPage = lazy(() =>
+  import("./pages/EvaluationDevelopmentPlanActionPage").then((module) => ({
+    default: module.EvaluationDevelopmentPlanActionPage,
+  })),
+);
+const EvaluationDevelopmentPlanActionsCatalogPage = lazy(() =>
+  import("./pages/EvaluationDevelopmentPlanActionsCatalogPage").then((module) => ({
+    default: module.EvaluationDevelopmentPlanActionsCatalogPage,
+  })),
+);
 const EvaluationAssignmentPage = lazy(() =>
   import("./pages/EvaluationAssignmentPage").then((module) => ({
     default: module.EvaluationAssignmentPage,
@@ -119,6 +131,11 @@ const EvaluationSelfAssessmentEvaluatorChatPage = lazy(() =>
 const EvaluationExternalPage = lazy(() =>
   import("./pages/EvaluationExternalPage").then((module) => ({
     default: module.EvaluationExternalPage,
+  })),
+);
+const NotificationsInboxPage = lazy(() =>
+  import("./pages/NotificationsInboxPage").then((module) => ({
+    default: module.NotificationsInboxPage,
   })),
 );
 const EmployeeDetailPage = lazy(() =>
@@ -440,11 +457,41 @@ function EvaluationParticipationRoute() {
   );
 }
 
+function NotificationsInboxRoute() {
+  return (
+    <RequireAuth preserveDashboardShell>
+      <DashboardPageShell loadingMessage="در حال بارگذاری اعلان‌ها…">
+        <NotificationsInboxPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
 function EvaluationDevelopmentPlanRoute() {
   return (
     <RequireAuth preserveDashboardShell>
       <DashboardPageShell loadingMessage="در حال بارگذاری برنامه توسعه…">
         <EvaluationDevelopmentPlanPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
+function EvaluationDevelopmentPlanActionRoute() {
+  return (
+    <RequireAuth preserveDashboardShell>
+      <DashboardPageShell loadingMessage="در حال بارگذاری جزئیات اقدام…">
+        <EvaluationDevelopmentPlanActionPage />
+      </DashboardPageShell>
+    </RequireAuth>
+  );
+}
+
+function EvaluationDevelopmentPlanActionsCatalogRoute() {
+  return (
+    <RequireAuth preserveDashboardShell>
+      <DashboardPageShell loadingMessage="در حال بارگذاری اقدامات و توصیه‌ها…">
+        <EvaluationDevelopmentPlanActionsCatalogPage />
       </DashboardPageShell>
     </RequireAuth>
   );
@@ -511,7 +558,18 @@ function EmployeeDetailPeopleRedirect() {
   );
 }
 
+function DocumentTitleLayout() {
+  return (
+    <DocumentTitleProvider>
+      <Outlet />
+    </DocumentTitleProvider>
+  );
+}
+
 const router = createBrowserRouter([
+  {
+    element: <DocumentTitleLayout />,
+    children: [
   {
     path: "/",
     element: <DashboardRoute />,
@@ -523,6 +581,10 @@ const router = createBrowserRouter([
   {
     path: "/profile",
     element: <ProfileRoute />,
+  },
+  {
+    path: "/notifications",
+    element: <NotificationsInboxRoute />,
   },
   {
     path: "/home",
@@ -641,8 +703,16 @@ const router = createBrowserRouter([
     element: <EvaluationParticipationRoute />,
   },
   {
+    path: "/evaluation/participation/development-plan-actions",
+    element: <EvaluationDevelopmentPlanActionsCatalogRoute />,
+  },
+  {
     path: "/evaluation/participation/assignments/:assignmentId/development-plan",
     element: <EvaluationDevelopmentPlanRoute />,
+  },
+  {
+    path: "/evaluation/participation/assignments/:assignmentId/development-plan/actions/:actionId",
+    element: <EvaluationDevelopmentPlanActionRoute />,
   },
   {
     path: "/evaluation/assignments/:assignmentId",
@@ -679,6 +749,8 @@ const router = createBrowserRouter([
   {
     path: "*",
     element: <NotFoundRoute />,
+  },
+    ],
   },
 ]);
 

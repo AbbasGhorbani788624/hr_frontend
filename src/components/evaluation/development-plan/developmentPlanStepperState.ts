@@ -32,7 +32,6 @@ export const buildDevelopmentPlanStepperModel = (
   hasNarrative: boolean,
 ): DevelopmentPlanStepperModel => {
   const { status } = plan;
-  const actionsRequested = Boolean(plan.actionsRequested);
 
   let step1: StepperStepState = "upcoming";
   let step2: StepperStepState = "upcoming";
@@ -44,20 +43,19 @@ export const buildDevelopmentPlanStepperModel = (
     step1 = "complete";
   }
 
-  if (step1 === "complete" && status === "NARRATIVE_READY" && !actionsRequested) {
-    step2 = "current";
-  } else if (actionsRequested || statusRank(status) >= statusRank("GENERATING_ACTIONS")) {
-    if (step1 === "complete") {
-      step2 = "complete";
-    }
-  }
-
   if (
-    actionsRequested &&
+    step1 === "complete" &&
     (status === "NARRATIVE_READY" ||
       status === "GENERATING_ACTIONS" ||
       status === "ACTIONS_DRAFT")
   ) {
+    step2 = "current";
+  }
+  if (statusRank(status) >= statusRank("ACTIONS_DRAFT")) {
+    step2 = "complete";
+  }
+
+  if (status === "ACTIONS_DRAFT") {
     step3 = "current";
   }
   if (status === "LOCKED") {
@@ -69,8 +67,8 @@ export const buildDevelopmentPlanStepperModel = (
   return {
     steps: [
       { id: 1, label: "تحلیل و پیش‌نویس برنامه", state: step1 },
-      { id: 2, label: "تأیید آمادگی برای اقدامات", state: step2 },
-      { id: 3, label: "تولید و تدوین اقدامات اجرایی", state: step3 },
+      { id: 2, label: "تولید اقدامات اجرایی", state: step2 },
+      { id: 3, label: "تأیید و پیگیری", state: step3 },
     ],
   };
 };

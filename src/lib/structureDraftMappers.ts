@@ -1,5 +1,23 @@
 import type { OrgStructureVersionContent } from "./orgStructureVersionTypes";
 
+export type SnapshotDepartmentUnitRole =
+  | "OPERATIONAL"
+  | "SUPPORT"
+  | "REVENUE_CENTER";
+
+function snapshotDepartmentUnitRole(
+  value: string | null | undefined,
+): SnapshotDepartmentUnitRole | null {
+  if (
+    value === "OPERATIONAL" ||
+    value === "SUPPORT" ||
+    value === "REVENUE_CENTER"
+  ) {
+    return value;
+  }
+  return null;
+}
+
 export function mapSnapshotDepartmentsToLiveList(
   content: OrgStructureVersionContent,
 ): Array<{
@@ -17,7 +35,7 @@ export function mapSnapshotDepartmentsToLiveList(
   managerPositionId?: string | null;
   organizationalLevelId?: string | null;
   isSalesUnit?: boolean;
-  unitRole?: string | null;
+  unitRole?: SnapshotDepartmentUnitRole | null;
   resolvedManager?: {
     managerEmployee: null;
     ambiguous: boolean;
@@ -59,7 +77,7 @@ export function mapSnapshotDepartmentsToLiveList(
       managerPositionId: row.managerPositionEntityId,
       organizationalLevelId: row.organizationalLevelEntityId ?? null,
       isSalesUnit: row.isSalesUnit,
-      unitRole: row.unitRole,
+      unitRole: snapshotDepartmentUnitRole(row.unitRole),
       resolvedManager: {
         managerEmployee: null,
         ambiguous: false,

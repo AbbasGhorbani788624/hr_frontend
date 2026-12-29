@@ -1,4 +1,8 @@
 import type { EvaluationFormQuestion } from "../../evaluation/api";
+import {
+  isNormalizedRatingScaleAnswer,
+  parseRatingScaleScore,
+} from "../../evaluation/evaluationRatingScaleResponse";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { Textarea } from "../ui/Textarea";
 
@@ -56,7 +60,13 @@ export function formatEvaluationQuestionAnswer(
     return selected.join("، ");
   }
   if (question.questionType === "RATING_SCALE") {
-    return `امتیاز ${toFarsiNumber(String(value))}`;
+    if (isNormalizedRatingScaleAnswer(value)) {
+      const desc = value.description ? String(value.description).trim() : "";
+      const base = `${value.label} (${toFarsiNumber(String(value.score))})`;
+      return desc ? `${base} — ${desc}` : base;
+    }
+    const score = parseRatingScaleScore(value);
+    return score != null ? `امتیاز ${toFarsiNumber(String(score))}` : "";
   }
   return String(value);
 }
@@ -209,6 +219,7 @@ function EvaluationEditableAnswer({
   if (question.questionType === "RATING_SCALE") {
     const min = question.config.min ?? 1;
     const max = question.config.max ?? 5;
+    const selectedScore = parseRatingScaleScore(value);
     return (
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {Array.from({ length: max - min + 1 }, (_, i) => min + i).map(
@@ -218,7 +229,7 @@ function EvaluationEditableAnswer({
               type="button"
               onClick={() => onChange(score)}
               className={`flex size-10 items-center justify-center rounded-lg border text-sm font-bold ${
-                value === score
+                selectedScore === score
                   ? "border-primary bg-primary text-white"
                   : "border-border bg-background text-text-primary"
               }`}

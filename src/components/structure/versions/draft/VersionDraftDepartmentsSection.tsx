@@ -254,7 +254,7 @@ export function VersionDraftDepartmentsSection({
           </div>
           <p className="text-xs text-text-secondary">{departmentManagerLabel(selectedDept, positions)}</p>
 
-          <motionFields form={form} setForm={setForm} />
+          <MotionFields form={form} setForm={setForm} />
 
           <label className="block text-sm">
             واحد والد
@@ -393,7 +393,7 @@ export function VersionDraftDepartmentsSection({
                   window.alert(msg);
                   return;
                 }
-                if (window.confirm(msg)) {
+                if (window.confirm(msg) && selectedId) {
                   deleteMutation.mutate(selectedId);
                 }
               }}
@@ -414,7 +414,7 @@ export function VersionDraftDepartmentsSection({
   );
 }
 
-function motionFields({
+function MotionFields({
   form,
   setForm,
 }: {

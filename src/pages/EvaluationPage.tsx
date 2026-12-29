@@ -137,7 +137,10 @@ function emptyFormValues(): CycleFormValues {
   };
 }
 
-function toLocalDateTimeInput(value: string) {
+function toLocalDateTimeInput(value: string | null | undefined) {
+  if (!value) {
+    return "";
+  }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
     return "";

@@ -41,25 +41,12 @@ export function useNavigationItems(): {
       }));
 
     if (isSuperAdmin) {
-      const platform = flattenPlatformNav().map((item) => ({
-        id: item.id,
-        label: item.label,
-        icon: item.icon,
-        to: item.to,
-      }));
+      const platform = toSidebar(flattenPlatformNav());
       const personal = showEmployeeProfile
-        ? toSidebar(
-            personalNavItems.filter((item) =>
-              ["evaluation-participation", "profile"].includes(item.id),
-            ),
-          )
+        ? toSidebar(personalNavItems)
         : [];
       return {
-        items: [
-          ...platform.slice(0, 2),
-          ...personal,
-          ...platform.slice(2),
-        ],
+        items: [...platform, ...personal],
         customRolePermissionsPending: false,
       };
     }
@@ -68,29 +55,11 @@ export function useNavigationItems(): {
       tenantNavGroups,
       granted,
       adminForTenant || isCompanyAdmin,
+      showEmployeeProfile,
     );
-    const tenantSidebar = toSidebar(tenantNav);
-
-    const personal = toSidebar(
-      personalNavItems.filter((item) => {
-        if (item.id === "profile" || item.id === "evaluation-participation") {
-          return showEmployeeProfile;
-        }
-        return true;
-      }),
-    );
-
-    if (tenantSidebar.length === 0 && personal.length > 0) {
-      return { items: personal, customRolePermissionsPending };
-    }
-
-    const merged = [
-      ...tenantSidebar,
-      ...personal.filter((p) => !tenantSidebar.some((t) => t.id === p.id)),
-    ];
 
     return {
-      items: merged,
+      items: toSidebar(tenantNav),
       customRolePermissionsPending,
     };
   }, [

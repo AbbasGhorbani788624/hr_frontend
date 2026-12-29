@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import type { StructureStepId } from "../components/structure/structureStepSearchParams";
 import type { StructureStepCompletion } from "./useStructureStepCompletion";
 import { fetchDraftContent } from "../lib/orgStructureVersionDraftApi";
 import type { OrgStructureVersionContent } from "../lib/orgStructureVersionTypes";

@@ -2,6 +2,7 @@ import { Check, LoaderCircle, Send } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import type { EvaluationGoal } from "../../evaluation/api";
+import { parseRatingScaleScore } from "../../evaluation/evaluationRatingScaleResponse";
 import {
   buildGoalChatCriterionOptions,
   goalChatContextFromSelection,
@@ -186,8 +187,9 @@ export function EvaluationGoalContextMessageComposer({
 
   const missingGoalRatings = selfAssessmentFillActive
     ? lockedGoals.some((goal) => {
-        const value = selfAssessmentFill?.responses[goal.id];
-        return value === null || value === undefined || value === "";
+        return (
+          parseRatingScaleScore(selfAssessmentFill?.responses[goal.id]) == null
+        );
       })
     : false;
 
@@ -290,7 +292,7 @@ export function EvaluationGoalContextMessageComposer({
         </p>
       ) : null}
 
-      {selfAssessmentFillActive && !readOnly ? (
+      {selfAssessmentFillActive && !readOnly && selfAssessmentFill ? (
         <div className="space-y-3 border-t border-border pt-4">
           <label className="block text-xs font-semibold text-text-primary">
             توضیحات تکمیلی (اختیاری)

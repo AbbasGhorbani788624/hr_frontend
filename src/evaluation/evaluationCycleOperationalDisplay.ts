@@ -133,10 +133,13 @@ export function resolveEvaluationCycleOperationalDisplay(
   }
 
   const nowMs = input.nowMs ?? Date.now();
-  const cycleDates = {
-    initialEndsAt: input.initialEndsAt,
-    duringEndsAt: input.duringEndsAt,
-    finalEndsAt: input.finalEndsAt,
+  const cycleDates: Pick<
+    EvaluationCycle,
+    "initialEndsAt" | "duringEndsAt" | "finalEndsAt"
+  > = {
+    initialEndsAt: input.initialEndsAt ?? null,
+    duringEndsAt: input.duringEndsAt ?? null,
+    finalEndsAt: input.finalEndsAt ?? null,
   };
   const deadlinesPassedFromDates = allCyclePhaseDeadlinesPassed(
     cycleDates,
