@@ -66,7 +66,7 @@ export function CompanyAdminDashboardPage() {
               </li>
             ))}
           </ul>
-          <div className="rounded-xl border border-border bg-background px-4 py-3 text-xs leading-6 text-text-secondary">
+          <div className="rounded-xl border border-border bg-input px-4 py-3 text-xs leading-6 text-text-secondary">
             <strong className="font-semibold text-text-primary">
               سه مسیر داده:
             </strong>

@@ -189,13 +189,13 @@ export function VersionDraftPositionsSection({
         <p className="text-xs font-semibold text-text-secondary">افزودن پست جدید</p>
         <div className="grid gap-2 sm:grid-cols-3">
           <input
-            className="rounded-xl border border-border bg-background px-3 py-2 text-sm sm:col-span-2"
+            className="rounded-xl border border-border bg-input px-3 py-2 text-sm sm:col-span-2"
             placeholder="عنوان پست *"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
           />
           <select
-            className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
             value={newDeptId}
             onChange={(e) => setNewDeptId(e.target.value)}
           >
@@ -260,7 +260,7 @@ export function VersionDraftPositionsSection({
             <label className="block text-sm sm:col-span-2">
               عنوان *
               <input
-                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
               />
@@ -268,7 +268,7 @@ export function VersionDraftPositionsSection({
             <label className="block text-sm">
               کد پست
               <input
-                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 value={form.positionCode}
                 onChange={(e) => setForm({ ...form, positionCode: e.target.value })}
               />
@@ -278,7 +278,7 @@ export function VersionDraftPositionsSection({
               <input
                 type="number"
                 min={1}
-                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 value={form.capacity}
                 onChange={(e) => setForm({ ...form, capacity: e.target.value })}
               />
@@ -286,7 +286,7 @@ export function VersionDraftPositionsSection({
             <label className="block text-sm">
               واحد سازمانی
               <select
-                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 value={form.departmentEntityId}
                 onChange={(e) =>
                   setForm({ ...form, departmentEntityId: e.target.value })
@@ -303,7 +303,7 @@ export function VersionDraftPositionsSection({
             <label className="block text-sm">
               نوع پست
               <select
-                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 value={form.positionType}
                 onChange={(e) => {
                   const positionType = e.target.value;
@@ -325,7 +325,7 @@ export function VersionDraftPositionsSection({
             <label className="block text-sm">
               سطح مدیریت
               <select
-                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 value={form.managementLevel}
                 onChange={(e) => setForm({ ...form, managementLevel: e.target.value })}
               >
@@ -340,7 +340,7 @@ export function VersionDraftPositionsSection({
             <label className="block text-sm sm:col-span-2">
               هدف پست
               <textarea
-                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 rows={2}
                 value={form.purpose}
                 onChange={(e) => setForm({ ...form, purpose: e.target.value })}
@@ -349,7 +349,7 @@ export function VersionDraftPositionsSection({
             <label className="block text-sm sm:col-span-2">
               توضیحات
               <textarea
-                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 rows={2}
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -366,7 +366,7 @@ export function VersionDraftPositionsSection({
             <label className="block text-sm">
               وضعیت
               <select
-                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
               >

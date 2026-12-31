@@ -105,7 +105,7 @@ export function DevelopmentPlanActionDetailModal({
                 const value = event.currentTarget.value;
                 onPrerequisiteChange(action.id, value ? value : null);
               }}
-              className="mt-1.5 h-10 w-full max-w-md rounded-xl border border-border bg-background px-3 text-sm"
+              className="mt-1.5 h-10 w-full max-w-md rounded-xl border border-border bg-input px-3 text-sm"
             >
               <option value="">بدون پیش‌نیاز</option>
               {prereqOptions.map((candidate) => (

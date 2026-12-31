@@ -205,13 +205,13 @@ export function VersionDraftDepartmentsSection({
         <p className="text-xs font-semibold text-text-secondary">افزودن واحد جدید</p>
         <div className="flex flex-wrap gap-2">
           <input
-            className="min-w-[10rem] flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            className="min-w-[10rem] flex-1 rounded-xl border border-border bg-input px-3 py-2 text-sm"
             placeholder="نام واحد *"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
           />
           <select
-            className="min-w-[10rem] rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            className="min-w-[10rem] rounded-xl border border-border bg-input px-3 py-2 text-sm"
             value={newParentId}
             onChange={(e) => setNewParentId(e.target.value)}
           >
@@ -259,7 +259,7 @@ export function VersionDraftDepartmentsSection({
           <label className="block text-sm">
             واحد والد
             <select
-              className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
               value={form.parentEntityId}
               onChange={(e) => setForm({ ...form, parentEntityId: e.target.value })}
             >
@@ -277,7 +277,7 @@ export function VersionDraftDepartmentsSection({
           <label className="block text-sm">
             رده سازمانی (از Snapshot)
             <select
-              className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
               value={form.organizationalLevelEntityId}
               onChange={(e) =>
                 setForm({ ...form, organizationalLevelEntityId: e.target.value })
@@ -296,7 +296,7 @@ export function VersionDraftDepartmentsSection({
           <label className="block text-sm">
             نقش واحد
             <select
-              className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
               value={form.unitRole}
               onChange={(e) => setForm({ ...form, unitRole: e.target.value })}
             >
@@ -312,7 +312,7 @@ export function VersionDraftDepartmentsSection({
           <label className="block text-sm">
             پست مدیر واحد
             <select
-              className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
               value={form.managerPositionEntityId}
               onChange={(e) =>
                 setForm({ ...form, managerPositionEntityId: e.target.value })
@@ -346,7 +346,7 @@ export function VersionDraftDepartmentsSection({
           <label className="block text-sm">
             وضعیت
             <select
-              className="mt-1 w-full max-w-xs rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full max-w-xs rounded-xl border border-border bg-input px-3 py-2 text-sm"
               value={form.status}
               onChange={(e) => setForm({ ...form, status: e.target.value })}
             >
@@ -433,14 +433,14 @@ function MotionFields({
       {label}
       {multiline ? (
         <textarea
-          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
           rows={2}
           value={form[key]}
           onChange={(e) => setForm({ ...form, [key]: e.target.value })}
         />
       ) : (
         <input
-          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
           value={form[key]}
           onChange={(e) => setForm({ ...form, [key]: e.target.value })}
         />

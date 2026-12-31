@@ -546,7 +546,7 @@ export function SuperAdminUsersPage() {
               setSortOrder((current) => (current === "asc" ? "desc" : "asc"))
             }
             aria-label="تغییر جهت مرتب‌سازی"
-            className="h-10 rounded-xl border border-border px-3 text-sm hover:bg-background"
+            className="h-10 rounded-xl border border-border px-3 text-sm hover:bg-surface-hover"
           >
             {sortOrder === "asc" ? "صعودی" : "نزولی"}
           </Button>

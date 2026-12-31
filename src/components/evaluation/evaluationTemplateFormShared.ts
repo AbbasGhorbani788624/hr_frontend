@@ -31,10 +31,10 @@ export const evaluationQuestionTypes: {
 ];
 
 export const evaluationTemplateFieldClassName =
-  "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 export const evaluationTemplateTextAreaClassName =
-  "mt-1 min-h-24 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 min-h-24 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 export type QuestionDraft = EvaluationFormQuestion & { clientKey: string };
 

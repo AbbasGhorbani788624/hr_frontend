@@ -119,9 +119,9 @@ import { EvaluationQuestionView } from "../components/evaluation/EvaluationSelfA
 import { GoalDraftEditor } from "../components/evaluation/GoalDraftEditor";
 
 const fieldClassName =
-  "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 const textAreaClassName =
-  "mt-1 min-h-24 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 min-h-24 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 const AI_SUGGEST_GOAL_COUNT_MIN = 2;
 const AI_SUGGEST_GOAL_COUNT_MAX = 20;
 
@@ -1426,7 +1426,7 @@ export function EvaluationAssignmentPage() {
       ) : null}
       {initialTabHistoryView ? (
         <p
-          className="rounded-xl border border-border bg-background px-3 py-2.5 text-xs leading-6 text-text-secondary"
+          className="rounded-xl border border-border bg-input px-3 py-2.5 text-xs leading-6 text-text-secondary"
           role="status"
         >
           در حال مشاهدهٔ سوابق «آغاز دوره»؛ فاز جاری این تخصیص{" "}
@@ -1485,7 +1485,7 @@ export function EvaluationAssignmentPage() {
                 </div>
               </div>
               {externalLinkResult ? (
-                <div className="mt-4 rounded-xl border border-border bg-background p-3">
+                <div className="mt-4 rounded-xl border border-border bg-input p-3">
                   <p className="text-xs font-semibold text-text-secondary">
                     لینک دسترسی مهمان
                   </p>
@@ -2039,7 +2039,7 @@ function AgreementStepper({
             key={step.id}
             className={`rounded-xl border px-3 py-2 text-center text-xs font-semibold ${
               current
-                ? "border-primary/30 bg-primary-light/30 text-primary"
+                ? "border-primary/30 bg-surface-selected text-primary"
                 : complete
                   ? "border-success/20 bg-success/5 text-success"
                   : "border-border bg-background text-text-secondary"

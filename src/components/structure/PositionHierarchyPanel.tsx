@@ -159,7 +159,7 @@ function TreeNode({
       <div
         className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2.5 shadow-sm ${
           depth === 0
-            ? "border-primary/30 bg-primary-light/20"
+            ? "border-primary/30 bg-surface-selected"
             : "border-border bg-background/70"
         }`}
       >

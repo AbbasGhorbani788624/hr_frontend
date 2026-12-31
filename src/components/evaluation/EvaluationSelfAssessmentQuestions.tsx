@@ -7,7 +7,7 @@ import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { Textarea } from "../ui/Textarea";
 
 const textAreaClassName =
-  "mt-1 min-h-24 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 min-h-24 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 type ChoiceOption = { id: string; label: string };
 

@@ -57,7 +57,7 @@ function ProfileInput({
         maxLength={maxLength}
         pattern={pattern}
         autoComplete={autoComplete}
-        className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+        className="h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
       />
     </label>
   );
@@ -258,7 +258,7 @@ export function SuperAdminProfilePage() {
           <Button
             type="submit"
             disabled={savingUsername}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-text-primary hover:bg-background disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-text-primary hover:bg-surface-hover disabled:opacity-50"
           >
             {savingUsername && (
               <LoaderCircle className="size-4 animate-spin" aria-hidden />

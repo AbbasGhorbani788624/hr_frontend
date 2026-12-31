@@ -653,7 +653,7 @@ function DepartmentScopeTreeRow({
           isCompactRows ? "!gap-1.5 !rounded-lg !px-2 !py-1 !shadow-none" : ""
         } ${
           unitSelected
-            ? "border-primary/50 bg-primary-light/20 ring-1 ring-primary/20"
+            ? "border-primary/50 bg-surface-selected ring-1 ring-primary/20"
             : "border-border/80 bg-surface hover:border-primary/30"
         } ${
           isNavigateHere && !searchNavigateTarget?.employeeId
@@ -697,7 +697,7 @@ function DepartmentScopeTreeRow({
             aria-expanded={subtreeOpen}
             aria-label={subtreeOpen ? "جمع کردن زیرواحدها" : "نمایش زیرواحدها"}
             onClick={() => setSubtreeExpanded((current) => !current)}
-            className="shrink-0 rounded p-0.5 text-text-secondary hover:bg-background"
+            className="shrink-0 rounded p-0.5 text-text-secondary hover:bg-surface-hover"
           >
             <ChevronDown
               className={`size-3.5 transition-transform ${subtreeOpen ? "rotate-180" : "-rotate-90"}`}

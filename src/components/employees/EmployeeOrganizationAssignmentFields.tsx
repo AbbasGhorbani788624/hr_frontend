@@ -12,7 +12,7 @@ import type { EmployeeCreateFormValues } from "./employeeCreateSchema";
 type FieldErrors = Record<string, string | undefined>;
 
 const selectClassName =
-  "mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-2 h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 export function EmployeeOrganizationAssignmentFields({
   companyId,

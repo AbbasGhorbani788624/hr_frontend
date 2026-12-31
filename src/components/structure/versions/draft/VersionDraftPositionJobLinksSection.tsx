@@ -95,7 +95,7 @@ export function VersionDraftPositionJobLinksSection({
       <label className="block text-sm">
         پست
         <select
-          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
           value={positionId}
           onChange={(e) => {
             setPositionId(e.target.value);
@@ -169,7 +169,7 @@ export function VersionDraftPositionJobLinksSection({
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
               <select
-                className="rounded-xl border border-border bg-background px-3 py-2 text-sm sm:col-span-2"
+                className="rounded-xl border border-border bg-input px-3 py-2 text-sm sm:col-span-2"
                 value={addJobId}
                 onChange={(e) => setAddJobId(e.target.value)}
               >
@@ -185,7 +185,7 @@ export function VersionDraftPositionJobLinksSection({
                 تاریخ شروع نیازمندی
                 <input
                   type="date"
-                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                   value={validFrom}
                   onChange={(e) => setValidFrom(e.target.value)}
                 />
@@ -194,7 +194,7 @@ export function VersionDraftPositionJobLinksSection({
                 تاریخ پایان (اختیاری)
                 <input
                   type="date"
-                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                   value={validTo}
                   onChange={(e) => setValidTo(e.target.value)}
                 />

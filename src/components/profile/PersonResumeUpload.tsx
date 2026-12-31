@@ -7,6 +7,7 @@ import { Button } from "../ui/Button";
 import { personBasicProfileQueryKey } from "./personProfileQuery";
 import {
   personCollectionsQueryKey,
+  personResumeDownloadPath,
   personResumeUploadPath,
   type PersonCollectionsScope,
 } from "./personCollectionsScope";
@@ -17,7 +18,7 @@ const ACCEPT =
 
 type ResumeFile = {
   url: string;
-  key?: string;
+  downloadUrl?: string;
   originalFilename?: string;
 };
 
@@ -32,6 +33,7 @@ export function PersonResumeUpload({
   const queryClient = useQueryClient();
   const [isUploading, setIsUploading] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState("");
 
   const refresh = async () => {
@@ -87,15 +89,50 @@ export function PersonResumeUpload({
     }
   };
 
-  const apiBase = (
-    import.meta.env.VITE_API_BASE_URL || "http://localhost:4000"
-  ).replace(/\/+$/, "");
+  const resolveDownloadRequestPath = () => {
+    if (!resumeFile) {
+      return null;
+    }
+    const raw = resumeFile.downloadUrl ?? resumeFile.url;
+    if (!raw) {
+      return null;
+    }
+    if (raw.startsWith("/api/")) {
+      return raw.slice("/api".length);
+    }
+    if (raw.startsWith("http")) {
+      try {
+        const parsed = new URL(raw);
+        const path = parsed.pathname.replace(/^\/api/, "");
+        return path.length ? path : null;
+      } catch {
+        return null;
+      }
+    }
+    return personResumeDownloadPath(scope);
+  };
 
-  const downloadHref = resumeFile?.url
-    ? resumeFile.url.startsWith("http")
-      ? resumeFile.url
-      : `${apiBase}${resumeFile.url}`
-  : null;
+  const handleDownload = async () => {
+    const path = resolveDownloadRequestPath();
+    if (!path) {
+      return;
+    }
+    setError("");
+    setIsDownloading(true);
+    let objectUrl: string | null = null;
+    try {
+      const response = await api.get(path, { responseType: "blob" });
+      objectUrl = URL.createObjectURL(response.data);
+      window.open(objectUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      setError(getApiErrorMessage(err, "دانلود رزومه انجام نشد."));
+    } finally {
+      if (objectUrl) {
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl!), 60_000);
+      }
+      setIsDownloading(false);
+    }
+  };
 
   return (
     <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
@@ -116,7 +153,7 @@ export function PersonResumeUpload({
           />
           <Button
             type="button"
-            disabled={isUploading || isRemoving}
+            disabled={isUploading || isRemoving || isDownloading}
             onClick={() => inputRef.current?.click()}
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white"
           >
@@ -130,7 +167,7 @@ export function PersonResumeUpload({
           {resumeFile ? (
             <Button
               type="button"
-              disabled={isUploading || isRemoving}
+              disabled={isUploading || isRemoving || isDownloading}
               onClick={() => void handleRemove()}
               className="inline-flex items-center gap-2 rounded-xl border border-danger/40 bg-background px-4 py-2 text-sm font-semibold text-danger"
             >
@@ -145,21 +182,21 @@ export function PersonResumeUpload({
         </div>
       </div>
 
-      {resumeFile && downloadHref ? (
-        <div className="mt-4 flex items-center gap-3 rounded-xl border border-border bg-background p-4">
+      {resumeFile ? (
+        <div className="mt-4 flex items-center gap-3 rounded-xl border border-border bg-input p-4">
           <FileText className="size-8 shrink-0 text-primary" aria-hidden />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-text-primary">
               رزومهٔ بارگذاری‌شده
             </p>
-            <a
-              href={downloadHref}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 text-sm text-primary underline-offset-2 hover:underline"
+            <button
+              type="button"
+              disabled={isDownloading || isUploading || isRemoving}
+              onClick={() => void handleDownload()}
+              className="mt-1 text-sm text-primary underline-offset-2 hover:underline disabled:opacity-60"
             >
-              مشاهده یا دانلود
-            </a>
+              {isDownloading ? "در حال آماده‌سازی…" : "مشاهده یا دانلود"}
+            </button>
           </div>
         </div>
       ) : (

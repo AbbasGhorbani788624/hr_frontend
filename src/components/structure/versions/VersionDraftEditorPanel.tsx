@@ -1,38 +1,49 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import type { OrgStructureVersionMeta } from "../../../lib/orgStructureVersionTypes";
 import { getApiErrorMessage } from "../../../lib/api";
 import { fetchDraftContent, fetchDraftValidation } from "../../../lib/orgStructureVersionDraftApi";
-import { orgStructureVersionStatusLabel, versionStatusClass } from "../../../lib/orgStructureVersionLabels";
 import { toFarsiNumber } from "../../../utils/TofarsiNumber";
-import { Button } from "../../ui/Button";
-import { VersionDraftMetaLifecycleSection } from "./draft/VersionDraftMetaLifecycleSection";
-import type { StructureStepId } from "../StructureFlowStepper";
 import {
   computeDraftStructureStepCompletion,
   useDraftStructureStepCompletion,
 } from "../../../hooks/useDraftStructureStepCompletion";
 import { effectiveVersionPositionJobLinks } from "../../../lib/deriveVersionPositionJobLinks";
 import { StructureDesignSteps } from "../StructureDesignSteps";
+import type { StructureStepId } from "../StructureFlowStepper";
+import { DraftEditorHeader } from "./draft/DraftEditorHeader";
+import { DraftEnvironmentBar } from "./draft/DraftEnvironmentBar";
+import { VersionDraftMetaLifecycleSection } from "./draft/VersionDraftMetaLifecycleSection";
 
 export function VersionDraftEditorPanel({
   companyId,
   companyName,
   version,
+  baseVersionLabel,
   onBack,
   onOpenWorkflow,
   canManageDraft = true,
+  initialStep,
 }: {
   companyId: string;
   companyName: string;
   version: OrgStructureVersionMeta;
+  baseVersionLabel?: string | null;
   onBack: () => void;
   onOpenWorkflow: () => void;
   canManageDraft?: boolean;
+  initialStep?: StructureStepId;
 }) {
   const queryClient = useQueryClient();
-  const [activeStep, setActiveStep] = useState<StructureStepId>("units");
+  const [activeStep, setActiveStep] = useState<StructureStepId>(initialStep ?? "units");
+
+  useEffect(() => {
+    if (initialStep) {
+      setActiveStep(initialStep);
+    }
+  }, [initialStep, version.id]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const contentQuery = useQuery({
     queryKey: ["company", companyId, "org-structure-draft-content", version.id],
@@ -41,18 +52,18 @@ export function VersionDraftEditorPanel({
 
   const completionQuery = useDraftStructureStepCompletion(companyId, version.id);
 
-  const validationQuery = useQuery({
-    queryKey: ["company", companyId, "org-structure-draft-validation", version.id],
-    queryFn: () => fetchDraftValidation(companyId, version.id),
-    enabled: false,
-  });
-
   const validationQueryKey = [
     "company",
     companyId,
     "org-structure-draft-validation",
     version.id,
   ] as const;
+
+  const validationQuery = useQuery({
+    queryKey: [...validationQueryKey],
+    queryFn: () => fetchDraftValidation(companyId, version.id),
+    enabled: false,
+  });
 
   const refreshAfterDraftMutation = async () => {
     await queryClient.invalidateQueries({
@@ -86,10 +97,14 @@ export function VersionDraftEditorPanel({
     ? effectiveVersionPositionJobLinks(contentQuery.data).length
     : 0;
 
+  const statsLine = contentQuery.data
+    ? `${toFarsiNumber(String(departments.length))} واحد · ${toFarsiNumber(String(jobs.length))} شغل · ${toFarsiNumber(String(positions.length))} پست · ${toFarsiNumber(String(relations.length))} رابطه مدیریتی`
+    : undefined;
+
   if (version.status !== "PROPOSED") {
     return (
       <section className="rounded-2xl border border-warning/30 bg-warning/5 p-4 text-sm">
-        فقط نسخه‌های پیشنهادی قابل ویرایش مستقیم هستند.
+        فقط نسخه‌های پیشنهادی را می‌توانید این‌جا ویرایش کنید.
         <button type="button" className="mr-2 font-semibold text-primary" onClick={onBack}>
           بازگشت
         </button>
@@ -97,57 +112,35 @@ export function VersionDraftEditorPanel({
     );
   }
 
-  const draftBanner = (
-    <div className="mb-4 rounded-2xl border border-primary/25 bg-primary/5 p-4">
-      <button type="button" className="text-sm font-semibold text-primary" onClick={onBack}>
-        ← بازگشت به فهرست نسخه‌ها
-      </button>
-      <h2 className="mt-2 text-lg font-bold text-text-primary">
-        طراحی نسخه {toFarsiNumber(String(version.versionNumber))} — {version.title}
-      </h2>
-      <p className="mt-1 text-sm text-text-secondary">شرکت: {companyName}</p>
-      <p
-        className="mt-2 rounded-lg border border-primary/20 bg-background/60 px-3 py-2 text-sm text-text-primary"
-        role="status"
-      >
-        تمام تغییرات این صفحه فقط روی پیش‌نویس Snapshot اعمال می‌شوند؛ ساختار عملیاتی (Live) تا
-        زمان عملیاتی‌سازی تغییر نمی‌کند.
-      </p>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-        <span className={`font-semibold ${versionStatusClass(version.status)}`}>
-          {orgStructureVersionStatusLabel[version.status] ?? version.status}
-        </span>
-        <span className="text-text-secondary">
-          {departments.length} واحد · {positions.length} پست · {relations.length} رابطه ·{" "}
-          {jobs.length} شغل · {derivedLinkCount} پیوند مشتق‌شده
-        </span>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" onClick={() => validationQuery.refetch()}>
-          اعتبارسنجی پیش‌نویس
-        </Button>
-        <Button type="button" variant="secondary" onClick={onOpenWorkflow}>
-          گردش کار و انتشار
-        </Button>
-      </div>
-      <div className="mt-4">
+  return (
+    <div className="space-y-4">
+      <DraftEnvironmentBar sticky />
+      <DraftEditorHeader
+        version={version}
+        companyName={companyName}
+        baseVersionLabel={baseVersionLabel ?? null}
+        onBack={onBack}
+        onOpenWorkflow={onOpenWorkflow}
+        settingsOpen={settingsOpen}
+        onToggleSettings={() => setSettingsOpen((v) => !v)}
+        statsLine={statsLine}
+      />
+
+      {settingsOpen && canManageDraft ? (
         <VersionDraftMetaLifecycleSection
           companyId={companyId}
           version={version}
           canManage={canManageDraft}
-          compact
+          layout="settings-panel"
+          showDeleteZone
           onDeleted={onBack}
         />
-      </div>
-    </div>
-  );
+      ) : null}
 
-  return (
-    <div className="space-y-4">
       {validationQuery.isFetching ? (
         <div className="flex items-center gap-2 text-sm text-text-secondary">
           <LoaderCircle className="size-4 animate-spin" />
-          در حال اعتبارسنجی…
+          در حال بررسی ساختار…
         </div>
       ) : null}
       {validationQuery.data ? <ValidationSummary data={validationQuery.data} /> : null}
@@ -155,7 +148,7 @@ export function VersionDraftEditorPanel({
       {contentQuery.isLoading ? (
         <div className="flex items-center gap-2 p-6 text-sm text-text-secondary">
           <LoaderCircle className="size-5 animate-spin" />
-          بارگذاری محتوای نسخه…
+          بارگذاری محتوای پیش‌نویس…
         </div>
       ) : contentQuery.isError ? (
         <p className="text-sm text-danger">
@@ -170,10 +163,16 @@ export function VersionDraftEditorPanel({
           completion={completion}
           completionLoading={completionQuery.isLoading && !contentQuery.data}
           draftVersionId={version.id}
+          draftVersionSource={version.source}
           onVersionsStep={onBack}
           onDraftMutated={refreshAfterDraftMutation}
-          banner={draftBanner}
+          stepperVariant="draft"
+          structureWorkspaceContext="version-draft"
         />
+      ) : null}
+
+      {activeStep === "overview" && contentQuery.data ? (
+        <></>
       ) : null}
     </div>
   );
@@ -186,19 +185,17 @@ function ValidationSummary({
 }) {
   return (
     <section className="space-y-2 rounded-2xl border border-border bg-surface p-4 text-sm">
-      <h3 className="font-bold text-text-primary">نتیجه اعتبارسنجی</h3>
+      <h3 className="font-bold text-text-primary">نتیجه بررسی ساختار</h3>
       {data.hasDraftBlockingIssues ? (
-        <p className="text-danger">مشکلات ساختاری در نسخه وجود دارد که باید قبل از تصویب رفع شود.</p>
+        <p className="text-danger">موارد زیر باید قبل از تأیید رفع شوند.</p>
       ) : (
-        <p className="text-success">از نظر ساختاری مانع تصویب دیده نشد.</p>
+        <p className="text-success">مانع ساختاری برای تأیید دیده نشد.</p>
       )}
       {data.activationReadiness.wouldBlockActivation ? (
         <p className="text-warning">
-          با وضعیت فعلی، عملیاتی‌سازی (پس از انتشار) مسدود خواهد بود.
+          با وضعیت فعلی، عملیاتی‌سازی پس از انتشار ممکن است مسدود شود.
         </p>
-      ) : (
-        <p className="text-text-secondary">پیش‌بینی: عملیاتی‌سازی با پیش‌پرواز فعلی قابل انجام است.</p>
-      )}
+      ) : null}
       {data.critical.length > 0 ? (
         <ul className="list-disc pr-5 text-danger">
           {data.critical.map((item, i) => (

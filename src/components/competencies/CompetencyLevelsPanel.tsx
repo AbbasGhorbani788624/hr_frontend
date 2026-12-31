@@ -347,7 +347,7 @@ export function CompetencyLevelsPanel({
                 setOperationError("");
               }}
               disabled={deletingId !== null}
-              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
             >
               انصراف
             </Button>

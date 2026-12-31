@@ -3,6 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../lib/api";
+import {
+  createDraftOrgLevel,
+  fetchDraftContent,
+  updateDraftOrgLevel,
+} from "../../lib/orgStructureVersionDraftApi";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { Input } from "../ui/Input";
@@ -18,12 +23,24 @@ type Level = {
 };
 
 const fieldClass =
-  "mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm";
+  "mt-2 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm";
 
 /** ارتفاع ثابت نوار چیپ‌ها؛ با افزایش تعداد رده، فقط اسکرول افقی فعال می‌شود. */
 const CHIP_STRIP_HEIGHT_CLASS = "h-[3.25rem]";
 
-export function OrganizationalLevelsPanel({ companyId }: { companyId: string }) {
+type OrganizationalLevelsPanelProps = {
+  companyId: string;
+  draftVersionId?: string;
+  draftFromBlank?: boolean;
+  onDraftMutated?: () => Promise<void>;
+};
+
+export function OrganizationalLevelsPanel({
+  companyId,
+  draftVersionId,
+  draftFromBlank = false,
+  onDraftMutated,
+}: OrganizationalLevelsPanelProps) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editingLevel, setEditingLevel] = useState<Level | null>(null);
@@ -32,21 +49,42 @@ export function OrganizationalLevelsPanel({ companyId }: { companyId: string }) 
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
 
+  const levelsQueryKey = ["company", companyId, "organizational-levels", draftVersionId ?? "live"] as const;
+
+  const draftContentQuery = useQuery({
+    queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+    enabled: Boolean(companyId && draftVersionId),
+    queryFn: () => fetchDraftContent(companyId, draftVersionId!),
+  });
+
   const levelsQuery = useQuery({
-    queryKey: ["company", companyId, "organizational-levels"],
-    enabled: Boolean(companyId),
-    queryFn: async () =>
-      (
+    queryKey: levelsQueryKey,
+    enabled: Boolean(companyId) && (!draftVersionId || Boolean(draftContentQuery.data)),
+    queryFn: async () => {
+      if (draftVersionId && draftContentQuery.data) {
+        return draftContentQuery.data.orgLevels.map((row) => ({
+          id: row.entityId,
+          name: row.name,
+          code: row.code,
+          rank: row.rank,
+        }));
+      }
+      return (
         await api.get<{ success: true; data: Level[] }>(
           `/companies/${encodeURIComponent(companyId)}/department-organizational-levels`,
         )
-      ).data.data,
+      ).data.data;
+    },
   });
 
   const invalidateLevels = async () => {
-    await queryClient.invalidateQueries({
-      queryKey: ["company", companyId, "organizational-levels"],
-    });
+    await queryClient.invalidateQueries({ queryKey: levelsQueryKey });
+    if (draftVersionId) {
+      await queryClient.invalidateQueries({
+        queryKey: ["company", companyId, "org-structure-draft-content", draftVersionId],
+      });
+      await onDraftMutated?.();
+    }
   };
 
   const openCreateModal = () => {
@@ -80,6 +118,14 @@ export function OrganizationalLevelsPanel({ companyId }: { companyId: string }) 
         name: name.trim(),
         rank: Number(rank),
       };
+      if (draftVersionId) {
+        if (editingLevel) {
+          await updateDraftOrgLevel(companyId, draftVersionId, editingLevel.id, payload);
+        } else {
+          await createDraftOrgLevel(companyId, draftVersionId, payload);
+        }
+        return;
+      }
       if (editingLevel) {
         await api.patch(
           `/companies/${encodeURIComponent(companyId)}/department-organizational-levels/${encodeURIComponent(editingLevel.id)}`,
@@ -133,8 +179,13 @@ export function OrganizationalLevelsPanel({ companyId }: { companyId: string }) 
           <h3 className="text-sm font-bold text-text-primary">رده‌های سازمانی واحد</h3>
           <p className="mt-1 text-xs leading-5 text-text-secondary">
             مثلاً {DEPARTMENT_ORGANIZATIONAL_LEVEL_EXAMPLES} — برای طبقه‌بندی واحدها
-            در ساختار. رده‌های استاندارد هنگام بارگذاری خودکار تکمیل می‌شوند. روی هر رده
-            کلیک کنید تا نام و رتبه را ویرایش کنید.
+            در ساختار.
+            {draftVersionId && draftFromBlank
+              ? " در طراحی از صفر، رده‌ها را خودتان در این نسخه تعریف کنید."
+              : draftVersionId
+                ? " رده‌های ساختار فعال در این نسخه کپی شده‌اند؛ ویرایش فقط روی همین پیش‌نویس اثر دارد."
+                : " رده‌های استاندارد هنگام بارگذاری خودکار تکمیل می‌شوند."}{" "}
+            روی هر رده کلیک کنید تا نام و رتبه را ویرایش کنید.
           </p>
         </div>
         <Button
@@ -150,7 +201,7 @@ export function OrganizationalLevelsPanel({ companyId }: { companyId: string }) 
         value={search}
         onChange={(event) => setSearch(event.target.value)}
         placeholder="جستجو نام یا رتبه رده…"
-        className="h-9 rounded-xl border border-border bg-background px-3 text-xs"
+        className="h-9 rounded-xl border border-border bg-input px-3 text-xs"
         aria-label="جستجو در رده‌های سازمانی"
       />
       <div

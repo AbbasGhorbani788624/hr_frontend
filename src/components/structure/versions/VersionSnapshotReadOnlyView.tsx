@@ -10,9 +10,11 @@ import {
   versionStatusClass,
 } from "../../../lib/orgStructureVersionLabels";
 import { mapVersionContentToFlowInput } from "../../../lib/mapVersionContentToFlow";
-import { buildCompanyStructureFlow } from "../buildCompanyStructureFlow";
+import {
+  buildCompanyStructureFlow,
+  buildDepartmentTreeFlow,
+} from "../buildCompanyStructureFlow";
 import { OrgPlacementFlowCanvas } from "../../profile/org-placement/OrgPlacementFlowCanvas";
-import { DepartmentTreeView } from "../DepartmentTreeView";
 import { Button } from "../../ui/Button";
 import { toFarsiNumber } from "../../../utils/TofarsiNumber";
 import { formatPersianDate } from "../../../utils/persianDate";
@@ -48,15 +50,9 @@ export function VersionSnapshotReadOnlyView({
     [companyName, flowInput],
   );
 
-  const unitTree = useMemo(
-    () =>
-      content.departments.map((d) => ({
-        id: d.entityId,
-        name: d.name,
-        code: d.code,
-        parentId: d.parentEntityId,
-      })),
-    [content.departments],
+  const departmentFlow = useMemo(
+    () => buildDepartmentTreeFlow(flow.nodes, flow.edges),
+    [flow],
   );
 
   return (
@@ -94,7 +90,7 @@ export function VersionSnapshotReadOnlyView({
         <Button
           type="button"
           onClick={onBack}
-          className="border border-border bg-surface text-sm"
+          className=" text-sm"
         >
           بازگشت به فهرست
         </Button>
@@ -125,9 +121,23 @@ export function VersionSnapshotReadOnlyView({
       </div>
 
       {tab === "units" ? (
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <DepartmentTreeView departments={unitTree} />
-        </div>
+        <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+          <div>
+            <h3 className="text-sm font-bold text-text-primary">درخت واحدها</h3>
+            <p className="mt-1 text-xs leading-5 text-text-secondary">
+              واحدهای ریشه و زیرواحدها در نقشهٔ سلسله‌مراتبی (همان الگوی نمای ساختار شرکت).
+            </p>
+            <p className="mt-1 text-[11px] text-text-secondary">
+              برای حرکت در نقشه بکشید؛ از کنترل‌های بزرگ‌نمایی برای دیدن شاخه‌ها استفاده کنید.
+            </p>
+          </div>
+          <OrgPlacementFlowCanvas
+            nodes={departmentFlow.nodes}
+            edges={departmentFlow.edges}
+            minHeight={420}
+            emptyMessage="واحدی برای نمایش در درخت وجود ندارد."
+          />
+        </section>
       ) : null}
 
       {tab === "map" ? (

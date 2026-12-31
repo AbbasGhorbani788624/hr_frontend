@@ -335,7 +335,7 @@ export function PerformanceGoalAiWorkspace({
                 onChange={(e) => setUserPrompt(e.target.value)}
                 rows={4}
                 placeholder="مثلاً: ۴ هدف برای کارشناس حسابداری با تمرکز بر دقت اسناد و بستن به‌موقع ماه؛ وزن‌ها جمع ۱۰۰٪."
-                className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                className="mt-2 w-full rounded-xl border border-border bg-input px-3 py-2.5 text-sm"
               />
             </label>
           ) : (

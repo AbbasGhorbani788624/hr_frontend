@@ -224,6 +224,47 @@ export async function deleteDraftJobLevel(
   );
 }
 
+export async function createDraftOrgLevel(
+  companyId: string,
+  versionId: string,
+  body: { name: string; rank: number; description?: string | null },
+) {
+  const res = await api.post<{
+    success: true;
+    data: OrgStructureVersionContent["orgLevels"][0];
+  }>(
+    `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(versionId)}/draft/org-levels`,
+    body,
+  );
+  return res.data.data;
+}
+
+export async function updateDraftOrgLevel(
+  companyId: string,
+  versionId: string,
+  entityId: string,
+  body: { name?: string; rank?: number; description?: string | null },
+) {
+  const res = await api.patch<{
+    success: true;
+    data: OrgStructureVersionContent["orgLevels"][0];
+  }>(
+    `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(versionId)}/draft/org-levels/${encodeURIComponent(entityId)}`,
+    body,
+  );
+  return res.data.data;
+}
+
+export async function deleteDraftOrgLevel(
+  companyId: string,
+  versionId: string,
+  entityId: string,
+) {
+  await api.delete(
+    `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(versionId)}/draft/org-levels/${encodeURIComponent(entityId)}`,
+  );
+}
+
 export async function createDraftJob(
   companyId: string,
   versionId: string,
@@ -231,6 +272,19 @@ export async function createDraftJob(
 ) {
   const res = await api.post<{ success: true; data: OrgStructureVersionContent["jobs"][0] }>(
     `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(versionId)}/draft/jobs`,
+    body,
+  );
+  return res.data.data;
+}
+
+export async function updateDraftJob(
+  companyId: string,
+  versionId: string,
+  entityId: string,
+  body: Record<string, unknown>,
+) {
+  const res = await api.patch<{ success: true; data: OrgStructureVersionContent["jobs"][0] }>(
+    `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(versionId)}/draft/jobs/${encodeURIComponent(entityId)}`,
     body,
   );
   return res.data.data;
@@ -384,78 +438,6 @@ export async function applyDraftEmployeePlacement(
     data: Awaited<ReturnType<typeof fetchDraftEmployeeAssignments>>;
   }>(
     `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(versionId)}/draft/employees/${encodeURIComponent(employeeId)}/placement`,
-    body,
-  );
-  return res.data.data;
-}
-
-export type DraftImportSources = {
-  live: { available: boolean; suggestedCaptureAsOfDate: string };
-  versions: {
-    id: string;
-    versionNumber: number;
-    title: string;
-    status: string;
-    captureAsOfDate: string;
-  }[];
-};
-
-export async function fetchDraftImportSources(companyId: string, versionId: string) {
-  const res = await api.get<{ success: true; data: DraftImportSources }>(
-    `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(versionId)}/draft/import/sources`,
-  );
-  return res.data.data;
-}
-
-export async function fetchDraftImportCatalog(
-  companyId: string,
-  versionId: string,
-  params: {
-    source: "LIVE" | "VERSION";
-    sourceVersionId?: string | null;
-    captureAsOfDate?: string;
-  },
-) {
-  const res = await api.get<{ success: true; data: Record<string, unknown> }>(
-    `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(versionId)}/draft/import/catalog`,
-    { params },
-  );
-  return res.data.data as {
-    departments: { entityId: string; name: string }[];
-    positions: { entityId: string; title: string }[];
-    jobs: { entityId: string; title: string }[];
-    employeePositionAssignments: {
-      id: string;
-      employeeDisplayName: string;
-      positionEntityId: string;
-    }[];
-    employeeJobAssignments: {
-      id: string;
-      employeeDisplayName: string;
-      jobEntityId: string;
-    }[];
-  };
-}
-
-export async function previewDraftImport(
-  companyId: string,
-  versionId: string,
-  body: Record<string, unknown>,
-) {
-  const res = await api.post<{ success: true; data: Record<string, unknown> }>(
-    `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(versionId)}/draft/import/preview`,
-    body,
-  );
-  return res.data.data;
-}
-
-export async function applyDraftImport(
-  companyId: string,
-  versionId: string,
-  body: Record<string, unknown>,
-) {
-  const res = await api.post<{ success: true; data: Record<string, unknown> }>(
-    `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(versionId)}/draft/import`,
     body,
   );
   return res.data.data;

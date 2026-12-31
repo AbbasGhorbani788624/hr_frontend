@@ -57,6 +57,14 @@ export function personResumeUploadPath(scope: PersonCollectionsScope) {
   return `${personCollectionsPatchPath(scope)}/resume`;
 }
 
+/** API path (under `/api`) for authenticated resume download. */
+export function personResumeDownloadPath(scope: PersonCollectionsScope) {
+  if (scope.kind === "self") {
+    return "/me/profile/person/resume/download";
+  }
+  return `${personCollectionsPatchPath(scope)}/resume/download`;
+}
+
 export function personCollectionsQueryOptions(
   scope: PersonCollectionsScope = { kind: "self" },
 ) {

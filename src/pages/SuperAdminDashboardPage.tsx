@@ -27,6 +27,11 @@ import { api, getApiErrorMessage } from "../lib/api";
 import { formatPersianDate } from "../utils/persianDate";
 import { toFarsiNumber } from "../utils/TofarsiNumber";
 import { Button } from "../components/ui/Button";
+import {
+  APP_CHART_AXIS_TICK,
+  APP_CHART_GRID_STROKE,
+  appChartTooltipProps,
+} from "../lib/rechartsAppTheme";
 
 type TrendPoint = {
   month: string;
@@ -109,13 +114,14 @@ function StatCard({
   value: number;
   detail?: string;
   icon: LucideIcon;
-  tone: "primary" | "success" | "warning" | "danger";
+  tone: "primary" | "success" | "warning" | "danger" | "info";
 }) {
   const toneClasses = {
     primary: "bg-primary-light text-primary",
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/10 text-warning",
-    danger: "bg-danger/10 text-danger",
+    success: "bg-success-subtle text-success",
+    warning: "bg-warning-subtle text-warning",
+    danger: "bg-danger-subtle text-danger",
+    info: "bg-info-subtle text-info",
   };
 
   return (
@@ -199,7 +205,7 @@ export function SuperAdminDashboardPage() {
         <Button
           type="button"
           onClick={() => void dashboardQuery.refetch()}
-          className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90"
+          className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-status hover:bg-primary-hover"
         >
           <RefreshCw className="size-4" aria-hidden="true" />
           تلاش دوباره
@@ -238,7 +244,7 @@ export function SuperAdminDashboardPage() {
             type="button"
             onClick={() => void dashboardQuery.refetch()}
             disabled={dashboardQuery.isFetching}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-text-primary hover:bg-background disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-text-primary hover:bg-surface-hover disabled:opacity-50"
           >
             <RefreshCw
               className={`size-4 ${dashboardQuery.isFetching ? "animate-spin" : ""}`}
@@ -321,7 +327,7 @@ export function SuperAdminDashboardPage() {
             title="Company Admin"
             value={overview.users.companyAdmins}
             icon={Building2}
-            tone="warning"
+            tone="info"
           />
           <StatCard
             title="کاربران عادی"
@@ -344,21 +350,24 @@ export function SuperAdminDashboardPage() {
           <div className="mt-4 h-64" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={companyTrend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke={APP_CHART_GRID_STROKE}
+                />
+                <XAxis dataKey="label" tick={APP_CHART_AXIS_TICK} />
                 <YAxis
                   allowDecimals={false}
                   tickFormatter={(value: number) => toFarsiNumber(String(value))}
-                  tick={{ fontSize: 11 }}
+                  tick={APP_CHART_AXIS_TICK}
                 />
-                <Tooltip />
+                <Tooltip {...appChartTooltipProps} />
                 <Area
                   type="monotone"
                   dataKey="count"
                   name="شرکت‌های ایجادشده"
                   stroke="var(--color-primary)"
                   fill="var(--color-primary)"
-                  fillOpacity={0.14}
+                  fillOpacity={0.12}
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -373,14 +382,17 @@ export function SuperAdminDashboardPage() {
           <div className="mt-4 h-64" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={userTrend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke={APP_CHART_GRID_STROKE}
+                />
+                <XAxis dataKey="label" tick={APP_CHART_AXIS_TICK} />
                 <YAxis
                   allowDecimals={false}
                   tickFormatter={(value: number) => toFarsiNumber(String(value))}
-                  tick={{ fontSize: 11 }}
+                  tick={APP_CHART_AXIS_TICK}
                 />
-                <Tooltip />
+                <Tooltip {...appChartTooltipProps} />
                 <Line
                   type="monotone"
                   dataKey="count"

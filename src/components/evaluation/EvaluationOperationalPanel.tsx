@@ -36,7 +36,7 @@ export function EvaluationOperationalPanel({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         {healthLoading ? (
           <span
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-xs text-text-secondary"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-input px-3 py-1.5 text-xs text-text-secondary"
             role="status"
           >
             <LoaderCircle

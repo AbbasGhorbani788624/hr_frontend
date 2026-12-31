@@ -60,7 +60,7 @@ export function PersonPerformanceGoalsPanel() {
           {entries.map((entry) => (
             <li
               key={entry.id}
-              className="rounded-xl border border-border bg-background p-4"
+              className="rounded-xl border border-border bg-input p-4"
             >
               <h4 className="text-sm font-semibold text-text-primary">
                 {entry.title}

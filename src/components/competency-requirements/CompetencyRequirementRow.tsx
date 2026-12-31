@@ -25,7 +25,7 @@ type FieldErrors = Partial<
 >;
 
 const inputClassName =
-  "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
+  "h-10 w-full rounded-lg border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
 
 const importanceLabels: Record<(typeof requirementImportance)[number], string> =
   {
@@ -318,7 +318,7 @@ export function CompetencyRequirementRow({
               update({ description: event.currentTarget.value })
             }
             aria-invalid={Boolean(errors?.description)}
-            className={`min-h-20 w-full resize-y rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 ${
+            className={`min-h-20 w-full resize-y rounded-lg border border-border bg-input px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 ${
               errors?.description ? "border-danger" : ""
             }`}
           />

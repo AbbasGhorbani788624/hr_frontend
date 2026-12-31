@@ -9,7 +9,7 @@ import { OrgScopeEntitySelect } from "./OrgScopeEntitySelect";
 import type { OrgScope } from "./types";
 
 const fieldClass =
-  "mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary";
+  "mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary";
 
 type OwnerBasicInfoPanelProps = {
   companyId: string;

@@ -22,7 +22,7 @@ export function DevelopmentPlanEditableDateField({
         onChange={onChange}
         invalid={invalid}
         clearable={false}
-        className={`h-10 rounded-xl border-2 bg-background px-3 text-sm font-medium shadow-sm transition-colors ${
+        className={`h-10 rounded-xl border-2 bg-input px-3 text-sm font-medium shadow-sm transition-colors ${
           invalid
             ? "border-danger"
             : "border-primary/35 hover:border-primary/60 focus:border-primary"

@@ -19,6 +19,12 @@ import {
 } from "recharts";
 import type { ContentBlock } from "../types/content";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import {
+  APP_CHART_AXIS_TICK,
+  APP_CHART_GRID_STROKE,
+  APP_CHART_SERIES_COLORS,
+  appChartTooltipProps,
+} from "@/lib/rechartsAppTheme";
 
 type Props = {
   block: Extract<ContentBlock, { type: "chart" }>;
@@ -29,11 +35,8 @@ const PIE_COLORS = [
   "var(--gui-chart-2)",
   "var(--gui-chart-3)",
   "var(--gui-chart-4)",
-  "var(--gui-chart-5)",
-  "var(--gui-chart-6)",
 ];
 const DEFAULT_SERIES_COLOR = "var(--gui-chart-1)";
-const GRID_STROKE = "var(--gui-border)";
 
 export function ChartRenderer({ block }: Props) {
   const { data, chartType, title, description } = block;
@@ -83,8 +86,8 @@ export function ChartRenderer({ block }: Props) {
           <ResponsiveContainer width="100%" height="100%">
             {chartType === "pie" ? (
               <PieChart>
-                <Tooltip />
-                <Legend />
+                <Tooltip {...appChartTooltipProps} />
+                <Legend wrapperStyle={{ fontSize: 12, color: "var(--gui-muted-foreground)" }} />
                 <Pie
                   data={data}
                   dataKey={valueKey}
@@ -104,18 +107,21 @@ export function ChartRenderer({ block }: Props) {
               </PieChart>
             ) : chartType === "line" ? (
               <LineChart data={data}>
-                <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
-                <XAxis dataKey={xKey} />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                {series.map((s) => (
+                <CartesianGrid strokeDasharray="3 3" stroke={APP_CHART_GRID_STROKE} />
+                <XAxis dataKey={xKey} tick={APP_CHART_AXIS_TICK} />
+                <YAxis tick={APP_CHART_AXIS_TICK} />
+                <Tooltip {...appChartTooltipProps} />
+                <Legend wrapperStyle={{ fontSize: 12, color: "var(--gui-muted-foreground)" }} />
+                {series.map((s, index) => (
                   <Line
                     key={s.key}
                     type="monotone"
                     dataKey={s.key}
                     name={s.name ?? s.key}
-                    stroke={s.color ?? DEFAULT_SERIES_COLOR}
+                    stroke={
+                      s.color ??
+                      APP_CHART_SERIES_COLORS[index % APP_CHART_SERIES_COLORS.length]
+                    }
                     strokeWidth={2}
                     dot={false}
                   />
@@ -123,36 +129,45 @@ export function ChartRenderer({ block }: Props) {
               </LineChart>
             ) : chartType === "area" ? (
               <AreaChart data={data}>
-                <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
-                <XAxis dataKey={xKey} />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                {series.map((s) => (
+                <CartesianGrid strokeDasharray="3 3" stroke={APP_CHART_GRID_STROKE} />
+                <XAxis dataKey={xKey} tick={APP_CHART_AXIS_TICK} />
+                <YAxis tick={APP_CHART_AXIS_TICK} />
+                <Tooltip {...appChartTooltipProps} />
+                <Legend wrapperStyle={{ fontSize: 12, color: "var(--gui-muted-foreground)" }} />
+                {series.map((s, index) => (
                   <Area
                     key={s.key}
                     type="monotone"
                     dataKey={s.key}
                     name={s.name ?? s.key}
-                    stroke={s.color ?? DEFAULT_SERIES_COLOR}
-                    fill={s.color ?? DEFAULT_SERIES_COLOR}
+                    stroke={
+                      s.color ??
+                      APP_CHART_SERIES_COLORS[index % APP_CHART_SERIES_COLORS.length]
+                    }
+                    fill={
+                      s.color ??
+                      APP_CHART_SERIES_COLORS[index % APP_CHART_SERIES_COLORS.length]
+                    }
                     fillOpacity={0.2}
                   />
                 ))}
               </AreaChart>
             ) : (
               <BarChart data={data}>
-                <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
-                <XAxis dataKey={xKey} />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                {series.map((s) => (
+                <CartesianGrid strokeDasharray="3 3" stroke={APP_CHART_GRID_STROKE} />
+                <XAxis dataKey={xKey} tick={APP_CHART_AXIS_TICK} />
+                <YAxis tick={APP_CHART_AXIS_TICK} />
+                <Tooltip {...appChartTooltipProps} />
+                <Legend wrapperStyle={{ fontSize: 12, color: "var(--gui-muted-foreground)" }} />
+                {series.map((s, index) => (
                   <Bar
                     key={s.key}
                     dataKey={s.key}
                     name={s.name ?? s.key}
-                    fill={s.color ?? DEFAULT_SERIES_COLOR}
+                    fill={
+                      s.color ??
+                      APP_CHART_SERIES_COLORS[index % APP_CHART_SERIES_COLORS.length]
+                    }
                     radius={[4, 4, 0, 0]}
                   />
                 ))}

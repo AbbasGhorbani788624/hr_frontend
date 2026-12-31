@@ -25,11 +25,11 @@ import { Input } from "../ui/Input";
 import { Textarea } from "../ui/Textarea";
 
 const fieldClassName =
-  "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 const goalScaleDescriptionClassName =
-  "mt-1 max-h-40 min-h-[4.5rem] w-full resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 max-h-40 min-h-[4.5rem] w-full resize-y rounded-xl border border-border bg-input px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 const goalSuccessCriteriaClassName =
-  "mt-1 max-h-48 min-h-[4.5rem] w-full resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 max-h-48 min-h-[4.5rem] w-full resize-y rounded-xl border border-border bg-input px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 type Props = {
   goals: EvaluationGoal[];
@@ -467,7 +467,7 @@ function GoalLevelSegmentedControl({
   const sorted = [...levels].sort((a, b) => a.score - b.score);
   return (
     <div
-      className="grid grid-cols-5 gap-1 rounded-xl border border-border bg-background p-1 sm:gap-1.5"
+      className="grid grid-cols-5 gap-1 rounded-xl border border-border bg-input p-1 sm:gap-1.5"
       role="tablist"
       aria-label="انتخاب سطح مقیاس"
     >
@@ -523,7 +523,7 @@ function GoalSingleLevelEditor({
   }
 
   return (
-    <div className="mt-3 rounded-lg border border-border bg-background p-3">
+    <div className="mt-3 rounded-lg border border-border bg-input p-3">
       <label className="block text-xs font-semibold text-text-secondary">
         برچسب سطح {toFarsiNumber(String(level.score))}
         <Input
@@ -583,7 +583,7 @@ function GoalAllLevelsCompactGrid({
       {sorted.map((level) => (
         <li
           key={level.score}
-          className="rounded-lg border border-border bg-background p-2.5 text-xs"
+          className="rounded-lg border border-border bg-input p-2.5 text-xs"
         >
           <p className="font-bold text-primary">
             {toFarsiNumber(String(level.score))}. {level.label}

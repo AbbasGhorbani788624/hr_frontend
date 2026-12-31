@@ -13,7 +13,7 @@ type FieldErrors = Partial<
 >;
 
 const fieldClassName =
-  "mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
+  "mt-2 h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
 
 export function PersonCompetencyRow({
   row,
@@ -220,7 +220,7 @@ export function PersonCompetencyRow({
               onChange(row.rowId, { evidence: event.currentTarget.value })
             }
             aria-invalid={Boolean(errors?.evidence)}
-            className={`mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60 ${
+            className={`mt-2 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60 ${
               errors?.evidence ? "border-danger" : ""
             }`}
           />

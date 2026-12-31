@@ -1,0 +1,2 @@
+/** Mirrors backend MANAGER_RANKING_MIN_SAMPLE */
+export const MANAGER_RANKING_MIN_SAMPLE = 3;

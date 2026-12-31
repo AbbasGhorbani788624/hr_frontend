@@ -42,7 +42,7 @@ type JobAssignment = {
 };
 
 const selectClass =
-  "mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm";
+  "mt-2 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm";
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);

@@ -55,7 +55,7 @@ function AccountValue({
   icon: typeof UserRound;
 }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-background p-3">
+    <div className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-input p-3">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-light/70 text-primary">
         <Icon className="size-4" aria-hidden="true" />
       </span>
@@ -212,7 +212,7 @@ export function DashboardHeader() {
             <Button
               type="button"
               onClick={() => setIsAccountMenuOpen((isOpen) => !isOpen)}
-              className="flex cursor-pointer items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-background"
+              className="flex cursor-pointer items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-surface-hover"
               aria-expanded={isAccountMenuOpen}
               aria-haspopup="menu"
               aria-label="منوی حساب کاربری"
@@ -301,7 +301,7 @@ export function DashboardHeader() {
         {accountView === "overview" ? (
           <div className="space-y-5">
             <div className="flex items-center gap-4 rounded-2xl bg-primary-light/40 p-4">
-              <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-bold text-white">
+              <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-bold text-on-status">
                 {avatarText}
               </span>
               <div className="min-w-0">
@@ -424,7 +424,7 @@ export function DashboardHeader() {
                 required
                 value={username}
                 onChange={(event) => setUsername(event.currentTarget.value)}
-                className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-left text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="mt-2 h-11 w-full text-left"
               />
               <span className="mt-1 block text-xs font-normal text-text-secondary">
                 ۳ تا ۱۰۰ نویسه؛ فقط حروف انگلیسی، عدد، نقطه، خط تیره و زیرخط.
@@ -442,7 +442,7 @@ export function DashboardHeader() {
                 onChange={(event) =>
                   setUsernameCurrentPassword(event.currentTarget.value)
                 }
-                className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="mt-2 h-11 w-full"
               />
             </label>
             {accountError && (
@@ -528,7 +528,7 @@ export function DashboardHeader() {
               type="button"
               onClick={() => setIsLogoutModalOpen(false)}
               disabled={isLoggingOut}
-              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
             >
               انصراف
             </Button>
@@ -536,7 +536,7 @@ export function DashboardHeader() {
               type="button"
               onClick={() => void confirmLogout()}
               disabled={isLoggingOut}
-              className="h-10 rounded-xl bg-danger px-4 text-sm font-semibold text-white hover:bg-danger/90 disabled:opacity-50"
+              className="h-10 rounded-xl bg-danger px-4 text-sm font-semibold text-on-status hover:bg-danger/90 disabled:opacity-50"
             >
               {isLoggingOut ? "در حال خروج..." : "خروج از حساب"}
             </Button>
@@ -575,7 +575,7 @@ function PasswordField({
         required
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
-        className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+        className="mt-2 h-11 w-full"
       />
       {autoComplete === "new-password" && (
         <span className="mt-1 block text-xs font-normal text-text-secondary">
@@ -599,14 +599,14 @@ function AccountFormActions({
         type="button"
         onClick={onCancel}
         disabled={isSaving}
-        className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+        className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
       >
         انصراف
       </Button>
       <Button
         type="submit"
         disabled={isSaving}
-        className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
+        className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-status hover:bg-primary-hover disabled:opacity-50"
       >
         {isSaving ? (
           <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />

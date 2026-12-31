@@ -45,7 +45,7 @@ export function DashboardSidebar({ isOpen, onToggle }: DashboardSidebarProps) {
     <>
       <Button
         type="button"
-        className={`fixed inset-0 z-50 bg-text-primary/30 transition-opacity duration-200 ${
+        className={`fixed inset-0 z-50 bg-overlay transition-opacity duration-200 ${
           isOpen ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
         onClick={onToggle}

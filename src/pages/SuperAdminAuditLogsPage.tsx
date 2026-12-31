@@ -483,13 +483,13 @@ export function SuperAdminAuditLogsPage() {
             </dl>
             <section>
               <h2 className="mb-2 font-bold text-text-primary">مقادیر پیشین</h2>
-              <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3 text-xs leading-6">
+              <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-input p-3 text-xs leading-6">
                 {formatChanges(selectedEvent.oldValues)}
               </pre>
             </section>
             <section>
               <h2 className="mb-2 font-bold text-text-primary">مقادیر جدید</h2>
-              <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3 text-xs leading-6">
+              <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-input p-3 text-xs leading-6">
                 {formatChanges(selectedEvent.newValues)}
               </pre>
             </section>

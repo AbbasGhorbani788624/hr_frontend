@@ -175,7 +175,7 @@ function ParticipationCyclesFilters({
           value={searchQuery}
           onChange={(event) => onSearchQueryChange(event.target.value)}
           placeholder="جستجو بر اساس نام دوره مدیریت عملکرد…"
-          className="h-10 w-full rounded-xl border border-border bg-background pe-10 ps-3 text-sm text-text-primary placeholder:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="h-10 w-full rounded-xl border border-border bg-input pe-10 ps-3 text-sm text-text-primary placeholder:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         />
       </div>
       <div className="flex flex-wrap gap-2">

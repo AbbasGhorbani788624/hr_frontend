@@ -166,7 +166,7 @@ export function EvaluationFormTemplatePicker({
                 type="button"
                 disabled={disabled}
                 onClick={openBrowsing}
-                className="min-h-9 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-text-primary transition hover:border-primary/40 hover:bg-primary-light/10 disabled:opacity-50"
+                className="min-h-9 rounded-lg border border-border bg-input px-3 text-xs font-semibold text-text-primary transition hover:border-primary/40 hover:bg-primary-light/10 disabled:opacity-50"
               >
                 تغییر فرم
               </button>
@@ -314,7 +314,7 @@ function TemplateOptionCard({
         aria-selected={selected}
         className={`group flex h-full min-h-[4.5rem] w-full flex-col rounded-xl border p-3 text-right transition ${
           selected
-            ? "border-primary bg-primary-light/20 ring-2 ring-primary/25"
+            ? "border-primary bg-surface-selected ring-2 ring-primary/25"
             : "border-border bg-surface hover:border-primary/35 hover:bg-primary-light/10"
         } disabled:opacity-50`}
       >

@@ -34,7 +34,7 @@ type PendingRevocation =
   | null;
 
 const fieldClassName =
-  "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 export function SuperAdminSecurityPage() {
   const { logout } = useAuth();
@@ -169,7 +169,7 @@ export function SuperAdminSecurityPage() {
               type="button"
               onClick={() => void sessionsQuery.refetch()}
               disabled={sessionsQuery.isFetching}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-background disabled:opacity-50"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-surface-hover disabled:opacity-50"
             >
               <RefreshCw className="size-4" aria-hidden="true" />
               تازه‌سازی
@@ -344,7 +344,7 @@ export function SuperAdminSecurityPage() {
               type="button"
               onClick={closeRevocation}
               disabled={isRevoking}
-              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
             >
               انصراف
             </Button>

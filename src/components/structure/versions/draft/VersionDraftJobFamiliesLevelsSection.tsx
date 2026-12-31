@@ -107,19 +107,19 @@ export function VersionDraftJobFamiliesLevelsSection({
             <p className="text-xs font-semibold text-text-secondary">افزودن خانواده</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <input
-                className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 placeholder="نام خانواده *"
                 value={familyName}
                 onChange={(e) => setFamilyName(e.target.value)}
               />
               <input
-                className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 placeholder="کد"
                 value={familyCode}
                 onChange={(e) => setFamilyCode(e.target.value)}
               />
               <select
-                className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 value={familyParentId}
                 onChange={(e) => setFamilyParentId(e.target.value)}
               >
@@ -131,7 +131,7 @@ export function VersionDraftJobFamiliesLevelsSection({
                 ))}
               </select>
               <input
-                className="rounded-xl border border-border bg-background px-3 py-2 text-sm sm:col-span-2"
+                className="rounded-xl border border-border bg-input px-3 py-2 text-sm sm:col-span-2"
                 placeholder="توضیحات"
                 value={familyDescription}
                 onChange={(e) => setFamilyDescription(e.target.value)}
@@ -202,26 +202,26 @@ export function VersionDraftJobFamiliesLevelsSection({
             <p className="text-xs font-semibold text-text-secondary">افزودن رده شغلی</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <input
-                className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 placeholder="نام رده *"
                 value={levelName}
                 onChange={(e) => setLevelName(e.target.value)}
               />
               <input
                 type="number"
-                className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 placeholder="رتبه (عدد) *"
                 value={levelRank}
                 onChange={(e) => setLevelRank(e.target.value)}
               />
               <input
-                className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 placeholder="کد"
                 value={levelCode}
                 onChange={(e) => setLevelCode(e.target.value)}
               />
               <input
-                className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
                 placeholder="توضیحات"
                 value={levelDescription}
                 onChange={(e) => setLevelDescription(e.target.value)}

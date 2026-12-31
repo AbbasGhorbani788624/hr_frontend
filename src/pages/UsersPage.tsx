@@ -337,7 +337,7 @@ export function UsersPage() {
             <Button
               type="button"
               onClick={clearAllFilters}
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-semibold"
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-input px-4 text-sm font-semibold"
             >
               پاک کردن فیلترها
             </Button>
@@ -487,7 +487,7 @@ export function UsersPage() {
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <Link
                       to={peopleEmployeePath(employee.id)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary-light/20 px-3 text-xs font-semibold text-primary hover:bg-primary-light/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-surface-selected px-3 text-xs font-semibold text-primary hover:bg-primary-light/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     >
                       پروفایل و انتساب
                     </Link>
@@ -546,7 +546,7 @@ export function UsersPage() {
               type="button"
               disabled={isSaving}
               onClick={closeCredentials}
-              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
             >
               انصراف
             </Button>
@@ -572,7 +572,7 @@ export function UsersPage() {
           className="space-y-4"
           onSubmit={(event) => void saveCredential(event)}
         >
-          <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary-light/30 p-3 text-sm leading-6 text-text-secondary">
+          <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-surface-selected p-3 text-sm leading-6 text-text-secondary">
             <ShieldCheck
               className="mt-0.5 size-5 shrink-0 text-primary"
               aria-hidden="true"
@@ -606,7 +606,7 @@ export function UsersPage() {
               onChange={(event) =>
                 setCredentialValue(event.currentTarget.value)
               }
-              className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              className="mt-2 h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
               dir={credentialTarget?.mode === "username" ? "ltr" : undefined}
             />
           </label>

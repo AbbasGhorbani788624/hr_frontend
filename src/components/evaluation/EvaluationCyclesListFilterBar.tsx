@@ -95,7 +95,7 @@ export function EvaluationCyclesListFilterBar({
           placeholder="نام، هدف یا کد دوره (مثلاً PMO-0001)…"
           maxLength={120}
           wrapperClassName="min-w-0 w-full lg:max-w-md lg:flex-1"
-          inputClassName="h-10 w-full rounded-xl border border-border bg-background py-2 pe-10 ps-3 text-sm text-text-primary placeholder:text-text-secondary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+          inputClassName="h-10 w-full rounded-xl border border-border bg-input py-2 pe-10 ps-3 text-sm text-text-primary placeholder:text-text-secondary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
         />
 
         <div className="min-w-0 lg:shrink-0">
@@ -103,7 +103,7 @@ export function EvaluationCyclesListFilterBar({
             وضعیت دوره
           </p>
           <div
-            className="flex flex-wrap gap-1 rounded-xl border border-border bg-background p-1"
+            className="flex flex-wrap gap-1 rounded-xl border border-border bg-input p-1"
             role="group"
             aria-label="فیلتر وضعیت دوره"
           >
@@ -162,7 +162,7 @@ export function EvaluationCyclesListFilterBar({
             <Button
               type="button"
               onClick={onClearAll}
-              className="h-9 rounded-xl border border-border bg-background px-3 text-xs font-semibold text-text-secondary hover:border-danger/40 hover:text-danger"
+              className="h-9 rounded-xl border border-border bg-input px-3 text-xs font-semibold text-text-secondary hover:border-danger/40 hover:text-danger"
             >
               پاک کردن فیلترها
             </Button>

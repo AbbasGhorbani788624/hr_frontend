@@ -472,7 +472,7 @@ export function CompetencyBankSection({
                   setIsLoading(true);
                 }
               }}
-              className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
             >
               <option value="">همه</option>
               <option value="ACTIVE">فعال</option>
@@ -542,7 +542,7 @@ export function CompetencyBankSection({
         <>
           <div className="data-table-viewport rounded-xl border border-border">
             <table className={`min-w-[72rem] ${dataTableClassName}`}>
-              <thead className="border-b border-border bg-background text-xs text-text-secondary">
+              <thead className="border-b border-border bg-table-header text-xs text-text-secondary">
                 <tr>
                   <th className={dataTableHeadCellClassName}>نام شایستگی</th>
                   <th className={dataTableHeadCellClassName}>وضعیت</th>
@@ -681,7 +681,7 @@ export function CompetencyBankSection({
               type="button"
               onClick={resetDeleteFlow}
               disabled={checkingDependencies || deletingId !== null}
-              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
             >
               انصراف
             </Button>

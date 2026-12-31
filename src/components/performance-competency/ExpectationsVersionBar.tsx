@@ -154,7 +154,7 @@ export function ExpectationsVersionBar({
 
   if (profilesQuery.isLoading) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-background/40 p-4 text-sm text-text-secondary">
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-surface p-4 text-sm text-text-secondary">
         <LoaderCircle className="size-4 animate-spin text-primary" />
         در حال بارگذاری…
       </div>
@@ -203,7 +203,7 @@ export function ExpectationsVersionBar({
         type="button"
         onClick={handleApply}
         disabled={applyMutation.isPending || !canEditProfile}
-        className="h-10 rounded-xl bg-primary px-4 text-sm text-white"
+        className="h-10 rounded-xl bg-primary px-4 text-sm text-on-status"
       >
         {copy.applyButton}
       </Button>
@@ -222,10 +222,10 @@ export function ExpectationsVersionBar({
 
   if (isCompany) {
     return (
-      <div className="space-y-3 rounded-xl border border-border/80 bg-background/30 p-3">
+      <div className="space-y-3 rounded-xl border border-border bg-surface p-3">
         <p className="text-xs text-text-secondary">{copy.sectionHint}</p>
         {editableProfile || !activeProfile ? (
-          <p className="text-sm text-amber-800 dark:text-amber-400">
+          <p className="text-sm text-warning">
             {editStatus}
           </p>
         ) : null}
@@ -235,7 +235,7 @@ export function ExpectationsVersionBar({
   }
 
   return (
-    <section className="rounded-xl border border-border bg-background/50 p-4 space-y-4">
+    <section className="rounded-xl border border-border bg-surface p-4 space-y-4">
       <div>
         <h3 className="text-sm font-bold text-text-primary">{copy.sectionTitle}</h3>
         <p className="mt-1 text-xs text-text-secondary">{copy.sectionHint}</p>
@@ -246,7 +246,7 @@ export function ExpectationsVersionBar({
           className={
             activeProfile
               ? "text-text-primary"
-              : "text-amber-700 dark:text-amber-400"
+              : "text-warning"
           }
         >
           {publishedStatus}

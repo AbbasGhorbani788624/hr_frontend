@@ -202,7 +202,7 @@ export function EvaluationEmployeeSearchPicker({
     placeholder;
 
   const triggerClassName =
-    "flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-right outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:opacity-50";
+    "flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-input px-3 py-2 text-right outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:opacity-50";
 
   const panel = open
     ? createPortal(
@@ -229,7 +229,7 @@ export function EvaluationEmployeeSearchPicker({
               value={search}
               onChange={(e) => setSearch(e.currentTarget?.value ?? "")}
               placeholder={searchPlaceholder}
-              className="h-10 w-full rounded-xl border border-border bg-background py-1 pe-10 ps-3 text-sm"
+              className="h-10 w-full rounded-xl border border-border bg-input py-1 pe-10 ps-3 text-sm"
               autoFocus
             />
           </div>
@@ -246,8 +246,8 @@ export function EvaluationEmployeeSearchPicker({
                     onClick={() => pick(employee)}
                     className={`w-full rounded-lg px-2.5 py-2.5 text-right text-xs leading-5 transition ${
                       selected
-                        ? "bg-primary-light/30 font-semibold text-primary"
-                        : "text-text-primary hover:bg-background"
+                        ? "bg-surface-selected font-semibold text-primary"
+                        : "text-text-primary hover:bg-surface-hover"
                     }`}
                   >
                     <span className="block truncate">

@@ -20,7 +20,7 @@ import {
 type FieldErrors = Partial<Record<keyof JobAssignmentValues, string>>;
 
 const fieldClassName =
-  "mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
+  "mt-2 h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
 
 const proficiencyLabels: Record<JobProficiencyLevel, string> = {
   BEGINNER: "مبتدی",
@@ -140,7 +140,7 @@ export function JobAssignmentForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         {assignment ? (
-          <div className="rounded-xl border border-border bg-background p-4 sm:col-span-2">
+          <div className="rounded-xl border border-border bg-input p-4 sm:col-span-2">
             <p className="text-xs font-medium text-text-secondary">عنوان شغل</p>
             <p className="mt-2 text-sm font-semibold text-text-primary">
               {assignment.job.title}
@@ -234,7 +234,7 @@ export function JobAssignmentForm({
           </Select>
         </label>
 
-        <label className="flex items-center gap-3 self-end rounded-xl border border-border bg-background p-3 text-sm font-medium text-text-primary">
+        <label className="flex items-center gap-3 self-end rounded-xl border border-border bg-input p-3 text-sm font-medium text-text-primary">
           <Input
             type="checkbox"
             checked={values.isPrimary}
@@ -284,7 +284,7 @@ export function JobAssignmentForm({
               updateValue("description", event.currentTarget.value)
             }
             disabled={isSaving}
-            className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60"
+            className="mt-2 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60"
           />
           {errors.description && (
             <span className="mt-1 block text-xs text-danger" role="alert">
@@ -305,7 +305,7 @@ export function JobAssignmentForm({
           type="button"
           disabled={isSaving}
           onClick={onCancel}
-          className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-background disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-hover disabled:opacity-60"
         >
           <X aria-hidden="true" className="size-4" />
           انصراف

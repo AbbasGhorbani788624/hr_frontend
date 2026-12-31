@@ -61,7 +61,7 @@ export function VersionCreateFromLiveSection({
       <label className="block text-sm font-medium text-text-primary">
         عنوان نسخه *
         <input
-          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="مثلاً ساختار مصوب ۱۴۰۴"
@@ -70,7 +70,7 @@ export function VersionCreateFromLiveSection({
       <label className="block text-sm font-medium text-text-primary">
         توضیحات
         <textarea
-          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
           rows={2}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -79,7 +79,7 @@ export function VersionCreateFromLiveSection({
       <label className="block text-sm font-medium text-text-primary">
         مرجع مصوبه (اختیاری)
         <input
-          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
           value={resolutionReference}
           onChange={(e) => setResolutionReference(e.target.value)}
         />

@@ -79,10 +79,10 @@ import {
   type WizardStepId,
 } from "./EvaluationCycleWizardStepper";
 const fieldClassName =
-  "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 const textareaFieldClassName =
-  "mt-1 min-h-[6rem] w-full resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 min-h-[6rem] w-full resize-y rounded-xl border border-border bg-input px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 const relationshipOptions: {
   value: EvaluationRelationship;
@@ -1090,7 +1090,7 @@ export function EvaluationCycleComposer({
         <Button
           type="button"
           onClick={onCancel}
-          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary hover:bg-background"
+          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary hover:bg-surface-hover"
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
           بازگشت به فهرست
@@ -1126,7 +1126,7 @@ export function EvaluationCycleComposer({
       rows.length === 0 &&
       !previewMutation.isPending &&
       canCalculate ? (
-        <p className="rounded-xl border border-border bg-background px-4 py-3 text-sm text-text-secondary">
+        <p className="rounded-xl border border-border bg-input px-4 py-3 text-sm text-text-secondary">
           دامنه آماده است؛ پیشنهاد تخصیص به‌زودی خودکار نمایش داده می‌شود.
         </p>
       ) : null}

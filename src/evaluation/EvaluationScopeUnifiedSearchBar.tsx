@@ -111,7 +111,7 @@ export function EvaluationScopeUnifiedSearchBar({
         }}
         onFocus={() => setOpen(true)}
         placeholder="جستجو در ساختار: نام واحد، نام یا کد پرسنلی…"
-        className="h-10 w-full rounded-xl border border-border bg-background py-1 pe-3 ps-10 text-sm"
+        className="h-10 w-full rounded-xl border border-border bg-input py-1 pe-3 ps-10 text-sm"
         aria-autocomplete="list"
         aria-expanded={open && hasResults}
       />
@@ -191,7 +191,7 @@ function UnifiedSearchResultsPanel({
           key={department.id}
           type="button"
           role="option"
-          className="w-full rounded-lg px-2 py-2 text-right text-xs hover:bg-background"
+          className="w-full rounded-lg px-2 py-2 text-right text-xs hover:bg-surface-hover"
           onClick={() => onPickDepartment(department.id)}
         >
           <span className="font-semibold text-text-primary">{department.name}</span>
@@ -212,7 +212,7 @@ function UnifiedSearchResultsPanel({
             key={employee.id}
             type="button"
             role="option"
-            className="w-full rounded-lg px-2 py-2 text-right text-xs hover:bg-background"
+            className="w-full rounded-lg px-2 py-2 text-right text-xs hover:bg-surface-hover"
             onClick={() => onPickEmployee(employee)}
           >
             <span className="font-semibold text-text-primary">

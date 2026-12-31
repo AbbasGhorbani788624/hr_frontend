@@ -77,7 +77,7 @@ export function EmployeeCreatePage() {
               setCompanyId(nextCompanyId);
               setSearchParams({ companyId: nextCompanyId }, { replace: true });
             }}
-            className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 sm:max-w-md"
+            className="h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 sm:max-w-md"
           >
             {adminCompanies.map(({ companyId, company }) => (
               <option key={companyId} value={companyId}>

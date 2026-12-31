@@ -30,7 +30,7 @@ function OrgPlacementFlowNodeComponent({
     <div
       className={`w-[min(100%,13.5rem)] rounded-xl border px-3 py-2.5 text-right shadow-sm ${
         data.isFocal
-          ? "border-primary bg-primary-light/50 ring-2 ring-primary/30"
+          ? "border-primary bg-surface-selected ring-2 ring-primary/25"
           : "border-border bg-surface"
       }`}
       dir="rtl"
@@ -38,19 +38,19 @@ function OrgPlacementFlowNodeComponent({
       <Handle
         type="target"
         position={Position.Top}
-        className="!size-2 !border-border !bg-primary"
+        className="!size-2 !border-border-strong !bg-border-strong"
       />
       <div className="flex items-start gap-2 gap-x-reverse">
         <span
           className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${
-            data.isFocal ? "bg-primary text-white" : "bg-primary-light text-primary"
+            data.isFocal ? "bg-primary text-on-status" : "bg-primary-light text-primary"
           }`}
         >
           <Icon className="size-4" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
           {data.badge ? (
-            <span className="mb-1 inline-block rounded-md bg-background px-1.5 py-0.5 text-[10px] font-semibold text-text-secondary">
+            <span className="mb-1 inline-block rounded-md bg-surface-hover px-1.5 py-0.5 text-[10px] font-semibold text-text-secondary">
               {data.badge}
             </span>
           ) : null}
@@ -78,7 +78,7 @@ function OrgPlacementFlowNodeComponent({
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!size-2 !border-border !bg-primary"
+        className="!size-2 !border-border-strong !bg-border-strong"
       />
     </div>
   );

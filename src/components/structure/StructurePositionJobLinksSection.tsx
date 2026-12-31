@@ -81,7 +81,7 @@ export function StructurePositionJobLinksSection({
             <PersianDatePicker
               value={asOfDate}
               onChange={setAsOfDate}
-              className="mt-2 h-10 w-44 rounded-xl border border-border bg-background px-3 text-sm"
+              className="mt-2 h-10 w-44 rounded-xl border border-border bg-input px-3 text-sm"
             />
           </label>
         ) : null}

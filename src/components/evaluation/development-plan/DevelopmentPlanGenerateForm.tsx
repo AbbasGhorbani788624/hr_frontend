@@ -38,7 +38,7 @@ export function DevelopmentPlanGenerateForm({
           value={contextNotes}
           onChange={(event) => onContextNotesChange(event.currentTarget.value)}
           rows={4}
-          className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm leading-7"
+          className="mt-2 w-full rounded-xl border border-border bg-input px-3 py-2.5 text-sm leading-7"
           placeholder="مثلاً تمرکز روی مهارت‌های ارتباطی، دسترسی به آموزش خارج از ساعت کاری، …"
         />
       </label>
@@ -49,7 +49,7 @@ export function DevelopmentPlanGenerateForm({
           onChange={(event) =>
             onHorizonChange(event.currentTarget.value as DevelopmentHorizon)
           }
-          className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
+          className="mt-2 h-11 w-full rounded-xl border border-border bg-input px-3 text-sm"
         >
           {DEVELOPMENT_HORIZON_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>

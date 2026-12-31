@@ -15,10 +15,10 @@ export type ActionTooltipTone =
 
 const tooltipToneClassName: Record<ActionTooltipTone, string> = {
   neutral: "bg-text-primary text-background",
-  primary: "bg-primary text-white",
-  danger: "bg-danger text-text-primary",
-  success: "bg-success text-text-primary",
-  warning: "bg-warning text-text-primary",
+  primary: "bg-primary text-on-status",
+  danger: "bg-danger text-on-status",
+  success: "bg-success text-on-status",
+  warning: "bg-warning text-on-status",
 };
 
 export function ActionTooltip({

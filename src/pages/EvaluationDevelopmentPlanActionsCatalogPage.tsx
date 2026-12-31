@@ -79,7 +79,7 @@ export function EvaluationDevelopmentPlanActionsCatalogPage() {
             value={search}
             onChange={(event) => setSearch(event.currentTarget.value)}
             placeholder="عنوان دوره یا نام ارزیاب…"
-            className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+            className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm"
           />
         </label>
         <label className="min-w-[10rem] text-sm font-semibold text-text-primary">
@@ -89,7 +89,7 @@ export function EvaluationDevelopmentPlanActionsCatalogPage() {
             onChange={(event) => {
               setPlanStatus(event.currentTarget.value as "" | DevelopmentPlanStatus);
             }}
-            className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+            className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm"
           >
             {PLAN_STATUS_OPTIONS.map((option) => (
               <option key={option.label} value={option.value}>
@@ -113,7 +113,7 @@ export function EvaluationDevelopmentPlanActionsCatalogPage() {
         <div className="overflow-hidden rounded-xl border border-border">
           <div className="overflow-x-auto">
             <table className="min-w-full text-start text-sm">
-              <thead className="border-b border-border bg-background/80 text-xs font-semibold text-text-secondary">
+              <thead className="border-b border-border bg-table-header text-xs font-semibold text-text-secondary">
                 <tr>
                   <th className="px-3 py-2.5">دوره مدیریت عملکرد</th>
                   <th className="px-3 py-2.5">ارزیاب</th>

@@ -7,7 +7,7 @@ import { Modal } from "../ui/Modal";
 import { Input } from "../ui/Input";
 
 const fieldClass =
-  "mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary";
+  "mt-2 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary";
 
 export type QuickCreatedPosition = {
   id: string;

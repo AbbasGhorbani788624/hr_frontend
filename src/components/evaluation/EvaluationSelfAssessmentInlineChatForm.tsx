@@ -134,7 +134,7 @@ export function EvaluationSelfAssessmentInlineChatForm({
                 ? "شواهد، مثال‌ها یا توضیحات تکمیلی دربارهٔ عملکرد…"
                 : "شواهد، مثال‌ها یا نکات تکمیلی دربارهٔ عملکرد خود…"
             }
-            className="mt-2 min-h-[88px] w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+            className="mt-2 min-h-[88px] w-full resize-y rounded-xl border border-border bg-input px-3 py-2.5 text-sm"
           />
         </label>
       </div>

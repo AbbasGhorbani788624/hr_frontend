@@ -23,6 +23,7 @@ import type { JobPayload, JobStatus } from "./jobSchema";
 import {
   createDraftJob,
   deleteDraftJob,
+  updateDraftJob,
   fetchDraftContent,
 } from "../../lib/orgStructureVersionDraftApi";
 import { mapSnapshotJobsToLiveRecords } from "../../lib/structureDraftMappers";
@@ -48,7 +49,7 @@ type StatusFilter = "" | JobStatus;
 const pageSize = 10;
 
 const filterSelectClass =
-  "h-10 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "h-10 w-full min-w-0 rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 function isStatusFilter(value: string): value is StatusFilter {
   return value === "" || value === "ACTIVE" || value === "INACTIVE";
@@ -324,7 +325,9 @@ export function JobsManagementSection({
 
     try {
       if (draftVersionId) {
-        await deleteDraftJob(companyId, draftVersionId, job.id);
+        await updateDraftJob(companyId, draftVersionId, job.id, {
+          status: "INACTIVE",
+        });
         await invalidateDraftJobs();
       } else {
         await api.patch(`/company/jobs/${encodeURIComponent(job.id)}`, {
@@ -443,7 +446,7 @@ export function JobsManagementSection({
                   setIsLoading(true);
                 }
               }}
-              className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
             >
               <option value="">همه</option>
               <option value="ACTIVE">فعال</option>
@@ -504,7 +507,7 @@ export function JobsManagementSection({
             <Button
               type="button"
               onClick={clearListFilters}
-              className="h-8 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-text-secondary hover:bg-surface"
+              className="h-8 rounded-lg border border-border bg-input px-3 text-xs font-semibold text-text-secondary hover:bg-surface"
             >
               پاک کردن فیلترها
             </Button>
@@ -570,7 +573,7 @@ export function JobsManagementSection({
             <Button
               type="button"
               onClick={clearListFilters}
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-semibold"
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-input px-4 text-sm font-semibold"
             >
               پاک کردن فیلترها
             </Button>
@@ -580,7 +583,7 @@ export function JobsManagementSection({
         <>
           <div className="data-table-viewport rounded-xl border border-border">
             <table className={`min-w-[76rem] ${dataTableClassName}`}>
-              <thead className="border-b border-border bg-background text-xs text-text-secondary">
+              <thead className="border-b border-border bg-table-header text-xs text-text-secondary">
                 <tr>
                   <th className={dataTableHeadCellClassName}>کد</th>
                   <th className={dataTableHeadCellClassName}>عنوان شغل</th>
@@ -711,7 +714,7 @@ export function JobsManagementSection({
       <Modal
         isOpen={jobToDeactivate !== null}
         title="غیرفعال کردن شغل"
-        description="شغل از فهرست فعال خارج می‌شود اما در سیستم باقی می‌ماند."
+        description="شغل از فهرست فعال خارج می‌شود؛ رکورد حذف نمی‌شود و برای تاریخچه و گزارش در سیستم می‌ماند."
         onClose={() => {
           setJobToDeactivate(null);
           setOperationError("");
@@ -769,7 +772,7 @@ export function JobsManagementSection({
                 setOperationError("");
               }}
               disabled={deletingId !== null}
-              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
             >
               انصراف
             </Button>

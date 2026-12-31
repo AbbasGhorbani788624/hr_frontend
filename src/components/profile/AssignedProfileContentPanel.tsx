@@ -82,7 +82,7 @@ export function AssignedProfileContentPanel({
         ) : (
           <ul className="space-y-3">
             {goals.map(({ owner, ...goal }) => (
-              <li key={goal.id} className="rounded-xl border border-border bg-background p-4">
+              <li key={goal.id} className="rounded-xl border border-border bg-input p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-sm font-semibold text-text-primary">{goal.title}</h4>
                   <span className="rounded-full border border-border px-2 py-0.5 text-[10px] text-text-secondary">
@@ -149,7 +149,7 @@ export function AssignedProfileContentPanel({
             ) : (
               <ul className="grid gap-3 md:grid-cols-2">
                 {items.map(({ owner, ...item }) => (
-                  <li key={item.id} className="rounded-xl border border-border bg-background p-4">
+                  <li key={item.id} className="rounded-xl border border-border bg-input p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <h5 className="text-sm font-semibold text-text-primary">{item.title}</h5>
                       <span className="text-[10px] text-text-secondary">

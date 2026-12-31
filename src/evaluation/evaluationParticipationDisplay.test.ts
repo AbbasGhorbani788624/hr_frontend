@@ -361,6 +361,20 @@ describe("assignmentSchedulePollIntervalMs", () => {
   });
 });
 
+describe("formatStoppedAssignmentCloseReason", () => {
+  it("prefers detail then enum label", async () => {
+    const { formatStoppedAssignmentCloseReason } = await import(
+      "./evaluationParticipationDisplay"
+    );
+    expect(
+      formatStoppedAssignmentCloseReason("OTHER", "توضیح سفارشی"),
+    ).toBe("توضیح سفارشی");
+    expect(formatStoppedAssignmentCloseReason("ADMIN_CANCELLED", null)).toBe(
+      "لغو توسط مدیر شرکت",
+    );
+  });
+});
+
 describe("participationAssignmentCloseSummary", () => {
   it("uses backend closeReasonDetail when present", () => {
     expect(

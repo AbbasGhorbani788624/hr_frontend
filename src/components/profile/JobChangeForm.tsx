@@ -19,7 +19,7 @@ import {
 import { formatPersianDate } from "./profileTableUtils";
 
 const fieldClassName =
-  "mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
+  "mt-2 h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
 
 const proficiencyLabels: Record<JobProficiencyLevel, string> = {
   BEGINNER: "مبتدی",
@@ -214,7 +214,7 @@ export function JobChangeForm({
           </p>
         ) : null}
 
-        <dl className="grid gap-2 rounded-xl border border-border bg-background p-3 text-sm sm:grid-cols-2">
+        <dl className="grid gap-2 rounded-xl border border-border bg-input p-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-text-secondary">شغل فعلی</dt>
             <dd className="font-semibold text-text-primary">
@@ -270,7 +270,7 @@ export function JobChangeForm({
           </label>
           <div className="text-sm text-text-secondary">
             <span className="font-medium text-text-primary">پایان سابقهٔ قبلی</span>
-            <span className="mt-2 block rounded-xl border border-border bg-background px-3 py-3 font-semibold text-text-primary">
+            <span className="mt-2 block rounded-xl border border-border bg-input px-3 py-3 font-semibold text-text-primary">
               {previousEndPreview}
             </span>
             <span className="mt-1 block text-xs leading-5">
@@ -279,7 +279,7 @@ export function JobChangeForm({
           </div>
         </div>
 
-        <label className="flex items-center gap-3 rounded-xl border border-border bg-background p-3 text-sm font-medium text-text-primary">
+        <label className="flex items-center gap-3 rounded-xl border border-border bg-input p-3 text-sm font-medium text-text-primary">
           <Input
             type="checkbox"
             checked={values.isPrimary}
@@ -324,7 +324,7 @@ export function JobChangeForm({
             onChange={(event) =>
               updateValue("description", event.currentTarget.value)
             }
-            className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary"
+            className="mt-2 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm text-text-primary"
           />
         </label>
 

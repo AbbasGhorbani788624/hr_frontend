@@ -74,7 +74,7 @@ export function CustomRoleCreateModal({
             value={name}
             onChange={(event) => setName(event.currentTarget.value)}
             maxLength={150}
-            className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+            className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm"
             placeholder="مثلاً مسئول منابع انسانی"
           />
         </label>
@@ -85,7 +85,7 @@ export function CustomRoleCreateModal({
             onChange={(event) => setCode(event.currentTarget.value)}
             maxLength={50}
             dir="ltr"
-            className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-left"
+            className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-left"
             placeholder="HR_DELEGATE"
           />
         </label>
@@ -95,7 +95,7 @@ export function CustomRoleCreateModal({
             value={description}
             onChange={(event) => setDescription(event.currentTarget.value)}
             maxLength={2000}
-            className="mt-1 min-h-20 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            className="mt-1 min-h-20 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
           />
         </label>
       </div>

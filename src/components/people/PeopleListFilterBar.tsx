@@ -217,7 +217,7 @@ export function PeopleListFilterBar({
         </div>
         {totalCount != null ? (
           <span
-            className="shrink-0 rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-text-secondary"
+            className="shrink-0 rounded-full border border-border bg-input px-3 py-1 text-xs font-semibold text-text-secondary"
             aria-live="polite"
           >
             {toFarsiNumber(String(totalCount))} نفر در سیستم
@@ -232,7 +232,7 @@ export function PeopleListFilterBar({
         placeholder="نام، کد پرسنلی، نام کاربری یا ایمیل…"
         maxLength={100}
         wrapperClassName="min-w-0 w-full"
-        inputClassName="h-11 w-full rounded-xl border border-border bg-background py-2 pr-10 pl-3 text-sm text-text-primary placeholder:text-text-secondary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+        inputClassName="h-11 w-full rounded-xl border border-border bg-input py-2 pr-10 pl-3 text-sm text-text-primary placeholder:text-text-secondary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
       />
       <p className="sr-only">
         جست‌وجو در نام، کد پرسنلی، نام کاربری، ایمیل و تلفن؛ همه فیلترها با هم
@@ -260,7 +260,7 @@ export function PeopleListFilterBar({
         </div>
 
         <div
-          className="flex flex-wrap gap-1 rounded-xl border border-border bg-background p-1"
+          className="flex flex-wrap gap-1 rounded-xl border border-border bg-input p-1"
           role="group"
           aria-label="وضعیت استخدام"
         >
@@ -355,7 +355,7 @@ export function PeopleListFilterBar({
           <Button
             type="button"
             onClick={onClearAll}
-            className="h-9 shrink-0 self-start rounded-xl border border-border bg-background px-3 text-xs font-semibold text-text-secondary hover:border-danger/40 hover:text-danger"
+            className="h-9 shrink-0 self-start rounded-xl border border-border bg-input px-3 text-xs font-semibold text-text-secondary hover:border-danger/40 hover:text-danger"
           >
             پاک کردن همه
           </Button>

@@ -56,7 +56,7 @@ export function EvaluationCycleWizardStepper({
                 }}
                 className={`flex min-h-11 w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-right text-xs font-semibold transition sm:px-3 ${
                   isCurrent
-                    ? "border-primary bg-primary-light/25 text-text-primary ring-2 ring-primary/15"
+                    ? "border-primary bg-surface-selected text-text-primary ring-2 ring-primary/15"
                     : hasError
                       ? "border-danger/40 bg-danger/5 text-danger"
                       : isDone

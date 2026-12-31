@@ -216,7 +216,7 @@ export function EmployeeScopeSelector({
                 setPage(1);
               }}
               placeholder="نام، نام خانوادگی یا کد پرسنلی"
-              className="h-10 w-full rounded-xl border border-border bg-background py-2 pr-10 pl-3 text-sm"
+              className="h-10 w-full rounded-xl border border-border bg-input py-2 pr-10 pl-3 text-sm"
             />
           </span>
         </label>
@@ -230,7 +230,7 @@ export function EmployeeScopeSelector({
               setPage(1);
             }}
             disabled={departmentsQuery.isLoading}
-            className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+            className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm"
             aria-label="فیلتر واحد سازمانی"
           >
             <option value="">همه واحدها</option>
@@ -264,7 +264,7 @@ export function EmployeeScopeSelector({
             employeeQuery.isLoading ||
             !employeeQuery.data?.pagination.total
           }
-          className="h-9 rounded-lg border border-border bg-background px-3 text-xs font-medium text-text-primary disabled:opacity-50"
+          className="h-9 rounded-lg border border-border bg-input px-3 text-xs font-medium text-text-primary disabled:opacity-50"
         >
           {isSelectingAll ? (
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
@@ -281,7 +281,7 @@ export function EmployeeScopeSelector({
 
       <ul className="max-h-[28rem] space-y-2 overflow-y-auto" aria-label="فهرست کارمندان">
         {employeeQuery.isLoading ? (
-          <li className="flex items-center justify-center gap-2 rounded-xl border border-border bg-background p-8 text-sm text-text-secondary" role="status">
+          <li className="flex items-center justify-center gap-2 rounded-xl border border-border bg-input p-8 text-sm text-text-secondary" role="status">
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             در حال دریافت کارمندان…
           </li>
@@ -297,7 +297,7 @@ export function EmployeeScopeSelector({
             const isSelected = selectedIds.has(employee.id);
             return (
               <li key={employee.id}>
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-3 transition-colors hover:border-primary/40">
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-input p-3 transition-colors hover:border-primary/40">
                   <Input
                     type="checkbox"
                     checked={isSelected}
@@ -346,7 +346,7 @@ export function EmployeeScopeSelector({
       ) : null}
 
       {selectedEmployees.length ? (
-        <div className="space-y-2 rounded-xl border border-border bg-background p-3">
+        <div className="space-y-2 rounded-xl border border-border bg-input p-3">
           <p className="text-xs font-semibold text-text-primary">
             انتخاب‌های شما ({selectedEmployees.length})
           </p>

@@ -400,7 +400,7 @@ function ExternalQuestion({
           value={typeof value === "string" ? value : ""}
           maxLength={5000}
           onChange={(event) => onChange(event.currentTarget.value)}
-          className="mt-3 min-h-24 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary"
+          className="mt-3 min-h-24 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm leading-6 text-text-primary outline-none focus:border-primary"
         />
       ) : question.questionType === "YES_NO" ? (
         <div className="mt-3 flex gap-2">

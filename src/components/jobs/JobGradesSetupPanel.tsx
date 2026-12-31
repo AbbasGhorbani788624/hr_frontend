@@ -26,13 +26,13 @@ import { Modal } from "../ui/Modal";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 
 const inputClassName =
-  "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 const addButtonClassName =
-  "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-status disabled:cursor-not-allowed disabled:opacity-45";
 
 const iconButtonClassName =
-  "inline-flex size-8 items-center justify-center rounded-lg border border-border text-text-secondary transition-colors hover:bg-background hover:text-text-primary disabled:opacity-45";
+  "inline-flex size-8 items-center justify-center rounded-lg border border-border text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary disabled:opacity-45";
 
 type JobLevel = { id: string; name: string; rank: number; code: string | null };
 type JobFamily = { id: string; name: string; code: string | null };
@@ -59,7 +59,7 @@ function CatalogList({
   if (isLoading) {
     return (
       <div
-        className="flex min-h-24 items-center justify-center gap-2 rounded-lg border border-border bg-background text-xs text-text-secondary"
+        className="flex min-h-24 items-center justify-center gap-2 rounded-lg border border-border bg-input text-xs text-text-secondary"
         role="status"
       >
         <LoaderCircle className="size-4 animate-spin" aria-hidden />
@@ -77,7 +77,7 @@ function CatalogList({
   }
 
   return (
-    <div className="max-h-56 overflow-y-auto rounded-lg border border-border bg-background">
+    <div className="max-h-56 overflow-y-auto rounded-lg border border-border bg-surface">
       <ul className="divide-y divide-border">
         {items.map((item) => (
           <li
@@ -118,9 +118,11 @@ function CatalogList({
 
 export function JobGradesSetupPanel({
   draftVersionId,
+  draftFromBlank = false,
   onDraftMutated,
 }: {
   draftVersionId?: string;
+  draftFromBlank?: boolean;
   onDraftMutated?: () => Promise<void>;
 } = {}) {
   const { companyId } = useCompany();
@@ -422,9 +424,14 @@ export function JobGradesSetupPanel({
           دسته‌های شغلی و سطوح
         </h2>
         <p className="max-w-3xl text-sm leading-6 text-text-secondary">
-          قبل از تعریف هر شغل، دسته‌های مشترک نقش (دسته شغلی) و سطوح قابل‌استفاده در
-          شرکت را یک‌بار ثبت کنید. هر شغل واقعی را در گام بعد از همین صفحه، با
-          انتخاب دسته و سطح در فرم «شغل جدید» ایجاد می‌کنید.
+          قبل از تعریف هر شغل، دسته‌های مشترک نقش (دسته شغلی) و سطوح قابل‌استفاده را
+          مشخص کنید. هر شغل واقعی را در گام بعد با انتخاب دسته و سطح در فرم «شغل
+          جدید» ایجاد می‌کنید.
+          {draftVersionId && draftFromBlank
+            ? " در طراحی از صفر، دسته و سطح را خودتان در این نسخه ثبت کنید."
+            : draftVersionId
+              ? " در پیش‌نویس، دسته‌ها و سطوح ساختار فعال کپی می‌شوند؛ تغییرات فقط روی همین نسخه اثر دارد."
+              : " در ساختار فعال، آن‌ها را یک‌بار در شرکت ثبت کنید."}
         </p>
       </header>
 
@@ -442,7 +449,7 @@ export function JobGradesSetupPanel({
 
       {loadError ? (
         <p
-          className="mt-4 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-5 text-text-secondary"
+          className="mt-4 rounded-xl border border-warning/30 bg-warning-subtle px-3 py-2 text-xs leading-5 text-warning"
           role="alert"
         >
           {loadError}

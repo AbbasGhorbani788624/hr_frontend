@@ -43,6 +43,29 @@ export function versionCompanyRoleBadgeLabel(
   return null;
 }
 
+/** ستون «وضعیت عملیاتی» در جدول فهرست نسخه‌ها */
+export function versionOperationalTableLabel(
+  version: { id: string; status: string },
+  operationalVersionId: string | null,
+): string {
+  if (operationalVersionId && operationalVersionId === version.id) {
+    return "عملیاتی جاری";
+  }
+  if (version.status === "PUBLISHED" || version.status === "SUPERSEDED") {
+    return "غیرفعال";
+  }
+  return "—";
+}
+
+export function versionIsActivatable(
+  version: { status: string; isOperationalForCompany?: boolean },
+): boolean {
+  return (
+    (version.status === "PUBLISHED" || version.status === "SUPERSEDED") &&
+    !version.isOperationalForCompany
+  );
+}
+
 export function versionOperationalBadgeLabel(
   version: {
     status: string;

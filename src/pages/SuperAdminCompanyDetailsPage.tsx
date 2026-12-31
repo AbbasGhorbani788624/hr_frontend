@@ -368,7 +368,7 @@ export function SuperAdminCompanyDetailsPage() {
         ) : (
           <div className="data-table-viewport rounded-xl border border-border">
             <table className={`min-w-[700px] ${dataTableClassName}`}>
-              <thead className="bg-background text-text-secondary">
+              <thead className="bg-table-header text-text-secondary">
                 <tr>
                   <th scope="col" className={dataTableHeadCellClassName}>نام</th>
                   <th scope="col" className={dataTableHeadCellClassName}>حساب کاربری</th>

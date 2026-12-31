@@ -55,7 +55,7 @@ export function OrgScopeEntitySelect({
           onChange={(event) => {
             onScopeChange(event.target.value as OrgScope);
           }}
-          className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+          className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm"
         >
           {scopes.map((item) => (
             <option key={item} value={item}>
@@ -68,11 +68,11 @@ export function OrgScopeEntitySelect({
       <div className="block space-y-1.5 text-sm">
         <span className="font-medium text-text-primary">موجودیت</span>
         {scope === "EMPLOYEE" ? (
-          <p className="flex min-h-10 items-center rounded-xl border border-border bg-background/60 px-3 text-xs leading-5 text-text-secondary">
+          <p className="flex min-h-10 items-center rounded-xl border border-border bg-input px-3 text-xs leading-5 text-text-secondary">
             کارمند را از فهرست چندانتخابی بالای صفحه پیدا و انتخاب کنید.
           </p>
         ) : scope === "COMPANY" ? (
-          <div className="flex h-10 items-center rounded-xl border border-border bg-background/60 px-3 text-sm text-text-secondary">
+          <div className="flex h-10 items-center rounded-xl border border-border bg-input px-3 text-sm text-text-secondary">
             {companyName || "شرکت جاری"}
           </div>
         ) : isLoading ? (
@@ -85,7 +85,7 @@ export function OrgScopeEntitySelect({
           <Select
             value={entityId}
             onChange={(event) => onEntityChange(event.target.value)}
-            className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+            className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm"
           >
             <option value="">انتخاب کنید…</option>
             {options.map((option) => (

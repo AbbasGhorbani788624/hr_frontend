@@ -41,7 +41,7 @@ import {
 import { toFarsiNumber } from "../utils/TofarsiNumber";
 
 const fieldClassName =
-  "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 const relationshipOptions: {
   value: EvaluationRelationship;
@@ -498,7 +498,7 @@ export function EvaluationAssignmentWizard({
                   onClick={() => changeRelationship(value)}
                   className={`rounded-xl border p-3 text-right transition-colors ${
                     relationship === value
-                      ? "border-primary/50 bg-primary-light/20"
+                      ? "border-primary/50 bg-surface-selected"
                       : "border-border bg-background hover:border-primary/30"
                   }`}
                 >
@@ -632,7 +632,7 @@ export function EvaluationAssignmentWizard({
                   return (
                     <span
                       key={id}
-                      className="inline-flex items-center gap-2 rounded-full bg-primary-light/30 px-3 py-1.5 text-xs text-text-primary"
+                      className="inline-flex items-center gap-2 rounded-full bg-surface-selected px-3 py-1.5 text-xs text-text-primary"
                     >
                       {employee ? employeeLabel(employee) : id.slice(0, 8)}
                       <button
@@ -677,7 +677,7 @@ export function EvaluationAssignmentWizard({
         </div>
       ) : step === 2 ? (
         <div className="mt-5 space-y-4">
-          <div className="rounded-xl border border-border bg-background p-4">
+          <div className="rounded-xl border border-border bg-input p-4">
             <p className="text-sm font-bold text-text-primary">
               {toFarsiNumber(String(targetCount))} ارزیابی‌شونده ·{" "}
               {toFarsiNumber(String(rows.length))} ردیف پیشنهادی
@@ -899,7 +899,7 @@ export function EvaluationAssignmentWizard({
           </details>
           <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full min-w-[720px] text-right text-xs">
-              <thead className="bg-background text-text-secondary">
+              <thead className="bg-table-header text-text-secondary">
                 <tr>
                   <th className="p-3 font-semibold">ارزیابی‌شونده</th>
                   <th className="p-3 font-semibold">ارزیاب</th>
@@ -1238,7 +1238,7 @@ function EmployeeTargetRow({
   relationship: EvaluationRelationship;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-3">
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-input p-3">
       <input
         type="checkbox"
         checked={checked}

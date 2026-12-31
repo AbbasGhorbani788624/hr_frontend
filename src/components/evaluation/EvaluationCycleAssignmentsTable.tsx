@@ -219,7 +219,7 @@ export function EvaluationCycleAssignmentsTable({
     <>
       <div className="data-table-viewport mt-4 rounded-xl border border-border">
         <table className={`min-w-[44rem] ${dataTableClassName}`}>
-          <thead className="bg-background text-text-secondary">
+          <thead className="bg-table-header text-text-secondary">
             <tr className="border-b border-border">
               <th className={dataTableHeadCellClassName}>ارزیابی‌شونده</th>
               <th className={dataTableHeadCellClassName}>روش ارزیابی</th>

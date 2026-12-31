@@ -15,8 +15,8 @@
 }
 
 .rmdp-time-picker input {
-  color: #0f172a;
-  -webkit-text-fill-color: #0f172a;
+  color: var(--app-text-primary);
+  -webkit-text-fill-color: var(--app-text-primary);
   opacity: 1;
 }
 
@@ -33,16 +33,34 @@
 
 @theme inline {
   --color-primary: var(--app-primary);
+  --color-primary-hover: var(--app-primary-hover);
+  --color-primary-active: var(--app-primary-active);
   --color-primary-light: var(--app-primary-light);
   --color-background: var(--app-background);
   --color-surface: var(--app-surface);
+  --color-surface-elevated: var(--app-surface-elevated);
+  --color-surface-hover: var(--app-surface-hover);
+  --color-surface-selected: var(--app-surface-selected);
+  --color-input: var(--app-input);
   --color-sidebar: var(--app-sidebar);
+  --color-sidebar-hover: var(--app-sidebar-hover);
+  --color-table-header: var(--app-table-header);
   --color-text-primary: var(--app-text-primary);
   --color-text-secondary: var(--app-text-secondary);
+  --color-text-muted: var(--app-text-muted);
   --color-border: var(--app-border);
+  --color-border-strong: var(--app-border-strong);
+  --color-focus-ring: var(--app-focus-ring);
   --color-success: var(--app-success);
+  --color-success-subtle: var(--app-success-subtle);
   --color-warning: var(--app-warning);
+  --color-warning-subtle: var(--app-warning-subtle);
   --color-danger: var(--app-danger);
+  --color-danger-subtle: var(--app-danger-subtle);
+  --color-info: var(--app-info);
+  --color-info-subtle: var(--app-info-subtle);
+  --color-on-status: var(--app-on-status);
+  --color-overlay: var(--app-overlay);
   --color-foreground: var(--ai-studio-foreground);
   --color-card: var(--ai-studio-card);
   --color-card-foreground: var(--ai-studio-card-foreground);
@@ -60,31 +78,71 @@
 :root {
   color-scheme: light;
   --app-primary: #2563eb;
-  --app-primary-light: #dbeafe;
-  --app-background: #f8fafc;
-  --app-surface: #ffffff;
-  --app-sidebar: #f1f5f9;
-  --app-text-primary: #0f172a;
-  --app-text-secondary: #64748b;
-  --app-border: #e2e8f0;
-  --app-success: #10b981;
-  --app-warning: #f59e0b;
-  --app-danger: #ef4444;
+  --app-primary-hover: #1d4ed8;
+  --app-primary-active: #1e40af;
+  --app-primary-light: #ebf1fe;
+  --app-background: #edf1f6;
+  --app-surface: #fbfcfe;
+  --app-surface-elevated: #ffffff;
+  --app-surface-hover: #f0f4f9;
+  --app-surface-selected: #dfe9fd;
+  --app-input: #ffffff;
+  --app-sidebar: #e4eaf2;
+  --app-sidebar-hover: #d6deea;
+  --app-table-header: #e9eef5;
+  --app-text-primary: #1e293b;
+  --app-text-secondary: #475569;
+  --app-text-muted: #5b677a;
+  --app-border: #cfd8e4;
+  --app-border-strong: #7c8aa0;
+  --app-focus-ring: #2563eb;
+  --app-success: #047857;
+  --app-success-subtle: #e1f5ec;
+  --app-warning: #9a4f07;
+  --app-warning-subtle: #fcf0d8;
+  --app-danger: #c92a2a;
+  --app-danger-subtle: #fdecec;
+  --app-info: #0369a1;
+  --app-info-subtle: #e3f2fb;
+  --app-on-status: #ffffff;
+  --app-overlay: color-mix(in srgb, var(--app-text-primary) 40%, transparent);
 }
 
 :root.dark {
   color-scheme: dark;
   --app-primary: #3b82f6;
+  --app-primary-hover: color-mix(in srgb, var(--app-primary) 88%, #000);
+  --app-primary-active: color-mix(in srgb, var(--app-primary) 76%, #000);
   --app-primary-light: #1e3a8a;
   --app-background: #0f172a;
   --app-surface: #1e293b;
+  --app-surface-elevated: #1e293b;
+  --app-surface-hover: #0f172a;
+  --app-surface-selected: color-mix(
+    in srgb,
+    var(--app-primary-light) 45%,
+    var(--app-surface)
+  );
+  --app-input: #0f172a;
   --app-sidebar: #111827;
+  --app-sidebar-hover: color-mix(in srgb, var(--app-primary) 14%, var(--app-sidebar));
+  --app-table-header: #0f172a;
   --app-text-primary: #ffffff;
   --app-text-secondary: #e4e7ec;
+  --app-text-muted: #e4e7ec;
   --app-border: #334155;
+  --app-border-strong: #475569;
+  --app-focus-ring: #3b82f6;
   --app-success: #34d399;
+  --app-success-subtle: color-mix(in srgb, var(--app-success) 14%, var(--app-surface));
   --app-warning: #fbbf24;
+  --app-warning-subtle: color-mix(in srgb, var(--app-warning) 14%, var(--app-surface));
   --app-danger: #f87171;
+  --app-danger-subtle: color-mix(in srgb, var(--app-danger) 14%, var(--app-surface));
+  --app-info: #38bdf8;
+  --app-info-subtle: color-mix(in srgb, var(--app-primary) 14%, var(--app-surface));
+  --app-on-status: #ffffff;
+  --app-overlay: color-mix(in srgb, var(--app-text-primary) 40%, transparent);
 }
 
 body {
@@ -109,7 +167,7 @@ table td {
   position: sticky;
   top: 0;
   z-index: 2;
-  background-color: var(--app-surface);
+  background-color: var(--app-table-header);
 }
 
 table td {
@@ -254,42 +312,15 @@ textarea {
 }
 
 .evaluation-immersive-chat::before {
-  background:
-    radial-gradient(
-      ellipse 90% 55% at 50% 35%,
-      color-mix(in srgb, var(--app-primary) 20%, transparent),
-      transparent 68%
-    ),
-    radial-gradient(
-      ellipse 50% 40% at 85% 75%,
-      color-mix(in srgb, var(--app-primary-light) 35%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 45% 35% at 10% 70%,
-      color-mix(in srgb, var(--app-primary) 12%, transparent),
-      transparent 65%
-    );
+  background: radial-gradient(
+    ellipse 95% 50% at 50% 0%,
+    color-mix(in srgb, var(--app-primary) 14%, transparent),
+    transparent 72%
+  );
 }
 
 .evaluation-immersive-chat::after {
-  opacity: 0.55;
-  background-image:
-    repeating-linear-gradient(
-      105deg,
-      transparent,
-      transparent 48px,
-      color-mix(in srgb, var(--app-primary) 8%, transparent) 48px,
-      color-mix(in srgb, var(--app-primary) 8%, transparent) 49px
-    ),
-    repeating-linear-gradient(
-      -12deg,
-      transparent,
-      transparent 72px,
-      color-mix(in srgb, var(--app-border) 35%, transparent) 72px,
-      color-mix(in srgb, var(--app-border) 35%, transparent) 73px
-    );
-  mask-image: linear-gradient(to bottom, black 15%, transparent 85%);
+  content: none;
 }
 
 .evaluation-immersive-chat__content {
@@ -379,12 +410,9 @@ textarea {
   gap: 0.5rem;
   padding: 0.45rem 0.45rem 0.45rem 0.65rem;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--app-primary) 35%, var(--app-border));
-  background: color-mix(in srgb, var(--app-surface) 82%, transparent);
-  box-shadow:
-    0 8px 32px color-mix(in srgb, var(--app-primary) 12%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--app-primary) 8%, transparent) inset;
-  backdrop-filter: blur(12px);
+  border: 1px solid var(--app-border);
+  background: var(--app-surface-elevated);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--app-text-primary) 6%, transparent);
 }
 
 .evaluation-immersive-composer-bar textarea {
@@ -405,9 +433,9 @@ textarea {
 }
 
 .evaluation-immersive-composer-bar--plain {
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
+  border-color: var(--app-border);
+  background: var(--app-surface-elevated);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--app-text-primary) 6%, transparent);
 }
 
 .evaluation-immersive-form-cta {
@@ -417,12 +445,12 @@ textarea {
   gap: 0.5rem;
   padding: 0.65rem 1.35rem;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--app-primary) 40%, var(--app-border));
-  background: color-mix(in srgb, var(--app-surface) 75%, var(--app-primary-light));
+  border: 1px solid color-mix(in srgb, var(--app-primary) 35%, var(--app-border));
+  background: var(--app-primary-light);
   color: var(--app-text-primary);
   font-size: 0.8125rem;
   font-weight: 600;
-  box-shadow: 0 6px 24px color-mix(in srgb, var(--app-primary) 14%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--app-primary) 10%, transparent);
   transition:
     background 0.2s ease,
     border-color 0.2s ease,
@@ -430,8 +458,8 @@ textarea {
 }
 
 .evaluation-immersive-form-cta:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--app-primary) 55%, var(--app-border));
-  background: color-mix(in srgb, var(--app-primary-light) 45%, var(--app-surface));
+  border-color: color-mix(in srgb, var(--app-primary) 50%, var(--app-border));
+  background: color-mix(in srgb, var(--app-primary-light) 70%, var(--app-surface));
 }
 
 .evaluation-immersive-form-cta:disabled {
@@ -449,9 +477,8 @@ textarea {
   place-items: center;
   border-radius: 0.75rem;
   border: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
-  background: color-mix(in srgb, var(--app-surface) 70%, transparent);
+  background: var(--app-surface-elevated);
   color: var(--app-text-secondary);
-  backdrop-filter: blur(8px);
 }
 
 .evaluation-immersive-close:hover {
@@ -460,21 +487,40 @@ textarea {
 }
 
 
-input::placeholder {
+input::placeholder,
+textarea::placeholder {
   direction: rtl;
   text-align: right;
 }
-input:focus{
-  outline: none !important;
-  box-shadow: none !important;
+
+.app-control {
+  border: 1px solid var(--app-border);
+  background-color: var(--app-input);
+  color: var(--app-text-primary);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-input:focus-visible{
-  outline: none !important;
-  box-shadow: none !important;
+.app-control::placeholder {
+  color: var(--app-text-muted);
 }
 
-input:focus-within{
+.app-control:focus,
+.app-control:focus-visible {
+  outline: none;
+  border-color: var(--app-focus-ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-focus-ring) 22%, transparent);
+}
+
+.app-control:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+input:not(.app-control):focus,
+input:not(.app-control):focus-visible,
+input:not(.app-control):focus-within {
   outline: none !important;
   box-shadow: none !important;
 }

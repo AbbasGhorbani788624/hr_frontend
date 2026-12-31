@@ -122,7 +122,7 @@ export const relationshipLabels: Record<string, string> = {
 };
 
 const fieldClassName =
-  "mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 function emptyFormValues(): CycleFormValues {
   return {
@@ -339,7 +339,7 @@ function CycleForm({
             type="button"
             onClick={onCancel}
             disabled={isSaving}
-            className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+            className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
           >
             انصراف
           </Button>
@@ -682,7 +682,7 @@ export function CycleCreationForm({
             })
           }
         >
-          <section className="space-y-4 rounded-xl border border-border bg-background p-4">
+          <section className="space-y-4 rounded-xl border border-border bg-input p-4">
             <div>
               <h3 className="text-sm font-bold text-text-primary">
                 روش ارزیابی
@@ -1063,7 +1063,7 @@ function SelectionRadio({
     <label
       className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 ${
         checked
-          ? "border-primary/50 bg-primary-light/20"
+          ? "border-primary/50 bg-surface-selected"
           : "border-border bg-surface"
       }`}
     >
@@ -1501,7 +1501,7 @@ function CycleList({
             <Button
               type="button"
               onClick={onClearFilters}
-              className="mt-4 h-10 rounded-xl border border-border bg-background px-4 text-sm font-semibold text-text-secondary"
+              className="mt-4 h-10 rounded-xl border border-border bg-input px-4 text-sm font-semibold text-text-secondary"
             >
               پاک کردن فیلترها
             </Button>
@@ -1848,7 +1848,7 @@ function CycleDetail({
           <Button
             type="button"
             onClick={onBack}
-            className="inline-flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary hover:bg-background"
+            className="inline-flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold text-text-secondary hover:bg-surface-hover"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
             بازگشت به فهرست
@@ -1928,7 +1928,7 @@ function CycleDetail({
             ) : null}
             {isExternalCustomer ? (
               <>
-                <p className="rounded-lg border border-border bg-background p-3 text-xs text-text-secondary">
+                <p className="rounded-lg border border-border bg-input p-3 text-xs text-text-secondary">
                   ارزیابی مشتری خارجی فقط برای کارکنان واحد فروش فعال است
                   {salesDepartmentId
                     ? ` (${departmentsQuery.data?.find((department) => department.id === salesDepartmentId)?.name})`

@@ -239,7 +239,7 @@ export function ProfileItemsTable<T extends RowData>({
   return (
     <div className="data-table-viewport rounded-xl border border-border">
       <table className={`min-w-[36rem] ${dataTableClassName}`}>
-        <thead className="bg-background text-text-secondary">
+        <thead className="bg-table-header text-text-secondary">
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
               {group.headers.map((header) => (
@@ -279,7 +279,7 @@ export function ProfileItemsTable<T extends RowData>({
                 }
                 className={`border-b border-border last:border-b-0 ${
                   rowSelection && onSelect
-                    ? "cursor-pointer transition-colors hover:bg-primary-light/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                    ? "cursor-pointer transition-colors hover:bg-surface-selected focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                     : ""
                 } ${
                   row.id === selectedRowId

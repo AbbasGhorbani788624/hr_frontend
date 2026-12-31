@@ -106,7 +106,20 @@ export function VersionDraftOverviewPanel({
       </div>
 
       {tab === "units" ? (
-        <DepartmentTreeView departments={unitTree} />
+        <div className="space-y-3 rounded-2xl border border-border bg-background p-3">
+          <p className="text-xs leading-5 text-text-secondary">
+            درخت گرافیکی واحدها — همان نمای نقشهٔ سلسله‌مراتبی ساختار شرکت.
+          </p>
+          {departmentFlow.nodes.length === 0 ? (
+            <p className="p-4 text-sm text-text-secondary">واحدی برای نمایش در درخت وجود ندارد.</p>
+          ) : (
+            <OrgPlacementFlowCanvas
+              nodes={departmentFlow.nodes}
+              edges={departmentFlow.edges as Edge[]}
+              minHeight={420}
+            />
+          )}
+        </div>
       ) : null}
 
       {tab === "map" ? (

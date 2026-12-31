@@ -48,6 +48,8 @@ type Props = {
   className?: string;
   /** متن گزینهٔ خالی در لیست و روی دکمه وقتی چیزی انتخاب نشده */
   emptyLabel?: string;
+  /** در پیش‌نویس: فقط واحدهای snapshot (بدون API ساختار عملیاتی). */
+  draftDepartmentOptions?: DepartmentOption[];
 };
 
 export function SearchableDepartmentParentSelect({
@@ -59,7 +61,9 @@ export function SearchableDepartmentParentSelect({
   disabled,
   className,
   emptyLabel = "ریشه (بدون والد)",
+  draftDepartmentOptions,
 }: Props) {
+  const useDraftOptions = draftDepartmentOptions !== undefined;
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -87,7 +91,7 @@ export function SearchableDepartmentParentSelect({
       debouncedSearch,
       page,
     ],
-    enabled: Boolean(companyId) && open,
+    enabled: Boolean(companyId) && open && !useDraftOptions,
     queryFn: async () => {
       const { data } = await api.get<{
         success: true;
@@ -107,17 +111,44 @@ export function SearchableDepartmentParentSelect({
     },
   });
 
+  const draftFiltered = useMemo(() => {
+    if (!useDraftOptions) {
+      return null;
+    }
+    const q = debouncedSearch.toLowerCase();
+    let rows = draftDepartmentOptions!.filter((dept) => !excludeIds?.has(dept.id));
+    if (q) {
+      rows = rows.filter((dept) => dept.name.toLowerCase().includes(q));
+    }
+    return rows;
+  }, [useDraftOptions, draftDepartmentOptions, excludeIds, debouncedSearch]);
+
+  const draftPageSize = 50;
+  const draftTotalPages = draftFiltered
+    ? Math.max(1, Math.ceil(draftFiltered.length / draftPageSize))
+    : 1;
+  const draftPageItems = draftFiltered
+    ? draftFiltered.slice((page - 1) * draftPageSize, page * draftPageSize)
+    : [];
+
   const options = useMemo(() => {
-    const items = (query.data?.items ?? []).filter(
-      (dept) => !excludeIds?.has(dept.id),
-    );
+    const items = useDraftOptions
+      ? draftPageItems
+      : (query.data?.items ?? []).filter((dept) => !excludeIds?.has(dept.id));
     if (value && selectedLabel && !items.some((item) => item.id === value)) {
       return [{ id: value, name: selectedLabel }, ...items];
     }
     return items;
-  }, [query.data, excludeIds, value, selectedLabel]);
+  }, [
+    useDraftOptions,
+    draftPageItems,
+    query.data,
+    excludeIds,
+    value,
+    selectedLabel,
+  ]);
 
-  const totalPages = query.data?.meta.totalPages ?? 1;
+  const totalPages = useDraftOptions ? draftTotalPages : query.data?.meta.totalPages ?? 1;
 
   const reposition = () => {
     const trigger = triggerRef.current;
@@ -174,7 +205,7 @@ export function SearchableDepartmentParentSelect({
     : emptyLabel;
 
   const triggerClassName =
-    "flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 text-right text-sm text-text-primary disabled:opacity-50";
+    "flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-input px-3 text-right text-sm text-text-primary disabled:opacity-50";
 
   const panel = open
     ? createPortal(
@@ -201,7 +232,7 @@ export function SearchableDepartmentParentSelect({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="جستجو نام یا کد واحد…"
-              className="h-10 w-full rounded-xl border border-border bg-background py-1 pe-10 ps-3 text-sm"
+              className="h-10 w-full rounded-xl border border-border bg-input py-1 pe-10 ps-3 text-sm"
               autoFocus
             />
           </div>
@@ -211,8 +242,8 @@ export function SearchableDepartmentParentSelect({
                 type="button"
                 className={`w-full rounded-lg px-2.5 py-2 text-right text-sm ${
                   !value
-                    ? "bg-primary-light/30 font-semibold text-primary"
-                    : "hover:bg-background"
+                    ? "bg-surface-selected font-semibold text-primary"
+                    : "hover:bg-surface-hover"
                 }`}
                 onClick={() => {
                   onChange("", undefined);
@@ -229,8 +260,8 @@ export function SearchableDepartmentParentSelect({
                   type="button"
                   className={`w-full rounded-lg px-2.5 py-2 text-right text-sm ${
                     value === dept.id
-                      ? "bg-primary-light/30 font-semibold text-primary"
-                      : "hover:bg-background"
+                      ? "bg-surface-selected font-semibold text-primary"
+                      : "hover:bg-surface-hover"
                   }`}
                   onClick={() => {
                     onChange(dept.id, dept.name);
@@ -242,7 +273,7 @@ export function SearchableDepartmentParentSelect({
                 </button>
               </li>
             ))}
-            {query.isLoading ? (
+            {!useDraftOptions && query.isLoading ? (
               <li className="px-2 py-2 text-xs text-text-secondary">
                 در حال بارگذاری…
               </li>

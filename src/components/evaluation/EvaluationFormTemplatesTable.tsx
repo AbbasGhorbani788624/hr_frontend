@@ -122,7 +122,7 @@ export function EvaluationFormTemplatesTable({
   return (
     <div className="data-table-viewport rounded-xl border border-border">
       <table className={`min-w-[36rem] ${dataTableClassName}`}>
-        <thead className="bg-background text-text-secondary">
+        <thead className="bg-table-header text-text-secondary">
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
               {group.headers.map((header) => (

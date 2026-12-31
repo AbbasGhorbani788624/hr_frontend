@@ -56,7 +56,7 @@ export function DevelopmentPlanListTable({ companyId }: { companyId: string }) {
       </div>
     <div className="overflow-x-auto rounded-xl border border-border">
       <table className="min-w-full text-start text-sm">
-        <thead className="border-b border-border bg-background/80 text-xs font-semibold text-text-secondary">
+        <thead className="border-b border-border bg-table-header text-xs font-semibold text-text-secondary">
           <tr>
             <th className="px-3 py-2.5">عنوان دوره مدیریت عملکرد</th>
             <th className="px-3 py-2.5">وضعیت برنامه</th>

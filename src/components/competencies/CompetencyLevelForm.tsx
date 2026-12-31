@@ -65,7 +65,7 @@ const levelSchema = yup.object({
 });
 
 const inputClassName =
-  "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 export function CompetencyLevelForm({
   initialValues,
@@ -264,7 +264,7 @@ export function CompetencyLevelForm({
             onChange={(event) =>
               updateValue("description", event.currentTarget.value)
             }
-            className="min-h-20 w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+            className="min-h-20 w-full resize-y rounded-xl border border-border bg-input px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </div>
         <div className="space-y-3 md:col-span-2">
@@ -322,7 +322,7 @@ export function CompetencyLevelForm({
                   onChange={(event) =>
                     updateIndicator(index, event.currentTarget.value)
                   }
-                  className="min-h-16 w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  className="min-h-16 w-full resize-y rounded-xl border border-border bg-input px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
                 <Button
                   type="button"
@@ -357,7 +357,7 @@ export function CompetencyLevelForm({
           type="button"
           disabled={isSaving}
           onClick={onCancel}
-          className="flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm text-text-secondary hover:bg-background disabled:opacity-60"
+          className="flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm text-text-secondary hover:bg-surface-hover disabled:opacity-60"
         >
           <X className="size-4" aria-hidden="true" />
           انصراف

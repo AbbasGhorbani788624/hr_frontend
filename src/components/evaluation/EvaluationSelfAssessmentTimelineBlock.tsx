@@ -2,6 +2,7 @@ import { UserRound } from "lucide-react";
 import type { ComponentProps } from "react";
 import { formatEvaluationAiMessageTime } from "../../evaluation/evaluationAiChatFormat";
 import { EvaluationSelfAssessmentInlineChatForm } from "./EvaluationSelfAssessmentInlineChatForm";
+import { evaluationTimelineBlockClass } from "../../evaluation/evaluationChatRoleChrome";
 
 type FormProps = ComponentProps<typeof EvaluationSelfAssessmentInlineChatForm>;
 
@@ -18,14 +19,16 @@ export function EvaluationSelfAssessmentTimelineBlock({
   const roleLabel = "ارزیابی‌شونده";
   const displayName = authorName?.trim() || roleLabel;
 
+  const chrome = evaluationTimelineBlockClass.EVALUATEE;
+
   return (
     <article
-      className="w-full rounded-2xl border border-sky-200/80 bg-sky-50/90 p-3.5 shadow-sm sm:p-4 dark:border-sky-900/50 dark:bg-sky-950/30"
+      className={`w-full rounded-2xl border p-3.5 shadow-sm sm:p-4 ${chrome.bubble}`}
       aria-label="خودارزیابی"
     >
       <header className="flex flex-wrap items-center gap-2 gap-y-1">
         <span
-          className="inline-flex size-8 items-center justify-center rounded-lg bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-100"
+          className={`inline-flex size-8 items-center justify-center rounded-lg ${chrome.avatar}`}
           aria-hidden="true"
         >
           <UserRound className="size-4" />

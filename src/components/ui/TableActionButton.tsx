@@ -5,15 +5,15 @@ import { Button } from "./Button";
 
 const actionToneClassName: Record<ActionTooltipTone, string> = {
   neutral:
-    "border-border bg-background text-text-secondary hover:border-border hover:bg-background hover:text-text-primary",
+    "border-border bg-input text-text-secondary hover:border-border-strong hover:bg-surface-hover hover:text-text-primary",
   primary:
-    "border-primary/40 bg-primary/5 text-primary hover:border-primary hover:bg-primary/10 hover:text-primary",
+    "border-primary/40 bg-primary/5 text-primary hover:border-primary hover:bg-primary hover:text-on-status",
   danger:
-    "border-danger/40 bg-danger/5 text-danger hover:border-danger hover:bg-danger hover:text-text-primary",
+    "border-danger/40 bg-danger-subtle text-danger hover:border-danger hover:bg-danger hover:text-on-status",
   success:
-    "border-success/40 bg-success/5 text-success hover:border-success hover:bg-success hover:text-text-primary",
+    "border-success/40 bg-success-subtle text-success hover:border-success hover:bg-success hover:text-on-status",
   warning:
-    "border-warning/40 bg-warning/5 text-warning hover:border-warning hover:bg-warning hover:text-text-primary",
+    "border-warning/40 bg-warning-subtle text-warning hover:border-warning hover:bg-warning hover:text-on-status",
 };
 
 type TableActionButtonProps = Omit<
@@ -37,7 +37,7 @@ export function TableActionButton({
       <Button
         type="button"
         aria-label={label}
-        className={`inline-flex size-10 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-40 ${actionToneClassName[tone]} ${className}`}
+        className={`inline-flex size-10 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/35 disabled:cursor-not-allowed disabled:opacity-40 ${actionToneClassName[tone]} ${className}`}
         {...buttonProps}
       >
         <Icon className="size-4" aria-hidden="true" />

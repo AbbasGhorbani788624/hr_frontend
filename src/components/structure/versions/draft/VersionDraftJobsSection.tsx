@@ -62,28 +62,28 @@ export function VersionDraftJobsSection({
     <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
       <h3 className="font-bold text-text-primary">مشاغل (شغل)</h3>
       <p className="text-xs text-text-secondary">
-        شغل و پست موجودیت‌های مستقل هستند. در این نسخه{" "}
-        <strong className="font-semibold">ویرایش شغل (PATCH) پشتیبانی نمی‌شود</strong>؛ برای تغییر
-        مشخصات، شغل را حذف و دوباره ثبت کنید یا نسخه جدید بسازید.
+        شغل و پست موجودیت‌های مستقل هستند. غیرفعال‌سازی در نسخه فقط وضعیت را به «غیرفعال» تغییر
+        می‌دهد؛ حذف رکورد فقط از عمل «حذف» انجام می‌شود. ویرایش جزئی از API پیش‌نویس (PATCH) یا گام
+        مشاغل در جریان طراحی ساختار انجام می‌شود.
       </p>
 
       <div className="space-y-2 rounded-xl border border-dashed border-border bg-background/40 p-3">
         <p className="text-xs font-semibold text-text-secondary">افزودن شغل</p>
         <div className="grid gap-2 sm:grid-cols-2">
           <input
-            className="rounded-xl border border-border bg-background px-3 py-2 text-sm sm:col-span-2"
+            className="rounded-xl border border-border bg-input px-3 py-2 text-sm sm:col-span-2"
             placeholder="عنوان شغل *"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
           <input
-            className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
             placeholder="کد (اختیاری؛ خودکار)"
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
           <select
-            className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
@@ -91,7 +91,7 @@ export function VersionDraftJobsSection({
             <option value="INACTIVE">غیرفعال</option>
           </select>
           <select
-            className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
             value={familyId}
             onChange={(e) => setFamilyId(e.target.value)}
           >
@@ -103,7 +103,7 @@ export function VersionDraftJobsSection({
             ))}
           </select>
           <select
-            className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
             value={levelId}
             onChange={(e) => setLevelId(e.target.value)}
           >
@@ -115,7 +115,7 @@ export function VersionDraftJobsSection({
             ))}
           </select>
           <select
-            className="rounded-xl border border-border bg-background px-3 py-2 text-sm sm:col-span-2"
+            className="rounded-xl border border-border bg-input px-3 py-2 text-sm sm:col-span-2"
             value={parentJobId}
             onChange={(e) => setParentJobId(e.target.value)}
           >
@@ -127,7 +127,7 @@ export function VersionDraftJobsSection({
             ))}
           </select>
           <textarea
-            className="rounded-xl border border-border bg-background px-3 py-2 text-sm sm:col-span-2"
+            className="rounded-xl border border-border bg-input px-3 py-2 text-sm sm:col-span-2"
             placeholder="هدف / purpose"
             rows={2}
             value={purpose}

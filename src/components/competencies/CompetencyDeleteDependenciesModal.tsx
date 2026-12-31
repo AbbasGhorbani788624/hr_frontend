@@ -24,7 +24,7 @@ type CompetencyDeleteDependenciesModalProps = {
 
 function DependencyRow({ item }: { item: CompetencyDependencyItem }) {
   return (
-    <li className="rounded-xl border border-border bg-background px-3 py-3">
+    <li className="rounded-xl border border-border bg-input px-3 py-3">
       <p className="text-sm font-semibold text-text-primary">{item.title}</p>
       <p className="mt-1 text-sm text-text-secondary">{item.ownerLabel}</p>
       {item.statusLabel ? (
@@ -93,7 +93,7 @@ export function CompetencyDeleteDependenciesModal({
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+            className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
           >
             بستن
           </Button>
@@ -101,7 +101,7 @@ export function CompetencyDeleteDependenciesModal({
             type="button"
             onClick={onRecheck}
             disabled={isLoading || isDeleting}
-            className="flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-text-primary hover:bg-background disabled:opacity-50"
+            className="flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-text-primary hover:bg-surface-hover disabled:opacity-50"
           >
             {isLoading ? (
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />

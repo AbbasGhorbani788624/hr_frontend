@@ -13,6 +13,7 @@ import {
 import { api, getApiErrorMessage } from "../../lib/api";
 import { CompetencyRequirementsPanel } from "../competency-requirements/CompetencyRequirementsPanel";
 import { Button } from "../ui/Button";
+import { StructureEmptyState } from "../structure/StructureEmptyState";
 import { PaginationControls } from "../ui/PaginationControls";
 import { TableActionButton } from "../ui/TableActionButton";
 import {
@@ -64,7 +65,7 @@ type StatusFilter = "" | PositionStatus;
 const pageSize = 10;
 
 const filterSelectClass =
-  "h-10 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "h-10 w-full min-w-0 rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 const positionTypeLabels: Record<PositionType, string> = {
   MANAGERIAL: "مدیریتی",
@@ -141,6 +142,7 @@ export function PositionsManagementSection({
   showHierarchyField = false,
   draftVersionId,
   onDraftMutated,
+  structureWorkspaceContext = "live",
 }: {
   companyId: string;
   showLegacyCompetencyTools?: boolean;
@@ -148,7 +150,9 @@ export function PositionsManagementSection({
   showHierarchyField?: boolean;
   draftVersionId?: string;
   onDraftMutated?: () => Promise<void>;
+  structureWorkspaceContext?: "live" | "version-draft";
 }) {
+  const isDraftWorkspace = structureWorkspaceContext === "version-draft";
   const queryClient = useQueryClient();
 
   const draftContentQuery = useQuery({
@@ -603,7 +607,7 @@ export function PositionsManagementSection({
                   setIsLoading(true);
                 }
               }}
-              className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
             >
               <option value="">همه</option>
               <option value="ACTIVE">فعال</option>
@@ -678,7 +682,7 @@ export function PositionsManagementSection({
             <Button
               type="button"
               onClick={clearListFilters}
-              className="h-8 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-text-secondary hover:bg-surface"
+              className="h-8 rounded-lg border border-border bg-input px-3 text-xs font-semibold text-text-secondary hover:bg-surface"
             >
               پاک کردن فیلترها
             </Button>
@@ -745,27 +749,38 @@ export function PositionsManagementSection({
           در حال دریافت پست‌ها...
         </div>
       ) : positions.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
-          <p className="text-sm font-semibold text-text-primary">
-            {hasListFilters
-              ? "پستی با این جستجو و فیلترها پیدا نشد"
-              : "هنوز پستی ثبت نشده است"}
-          </p>
-          {hasListFilters ? (
-            <Button
-              type="button"
-              onClick={clearListFilters}
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-semibold"
-            >
-              پاک کردن فیلترها
-            </Button>
-          ) : null}
-        </div>
+        <StructureEmptyState
+          title={
+            hasListFilters
+              ? "پستی با این جستجو پیدا نشد"
+              : isDraftWorkspace
+                ? "هنوز پستی در پیش‌نویس ثبت نشده"
+                : "هنوز پستی ثبت نشده است"
+          }
+          description={
+            hasListFilters
+              ? "فیلترها را تغییر دهید یا پاک کنید."
+              : isDraftWorkspace
+                ? "پس از تعریف واحدها و مشاغل، پست‌های سازمانی را در همین مرحله ثبت کنید."
+                : "پست جدید را از دکمه بالای فهرست اضافه کنید."
+          }
+          secondaryAction={
+            hasListFilters ? (
+              <Button
+                type="button"
+                onClick={clearListFilters}
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-border bg-input px-4 text-sm font-semibold"
+              >
+                پاک کردن فیلترها
+              </Button>
+            ) : null
+          }
+        />
       ) : (
         <>
           <div className="data-table-viewport rounded-xl border border-border">
             <table className={`min-w-[72rem] ${dataTableClassName}`}>
-              <thead className="border-b border-border bg-background text-xs text-text-secondary">
+              <thead className="border-b border-border bg-table-header text-xs text-text-secondary">
                 <tr>
                   <th className={dataTableHeadCellClassName}>کد</th>
                   <th className={dataTableHeadCellClassName}>عنوان پست</th>
@@ -929,7 +944,7 @@ export function PositionsManagementSection({
       <Modal
         isOpen={positionToDeactivate !== null}
         title="غیرفعال کردن پست سازمانی"
-        description="پست از فهرست فعال خارج می‌شود اما در سیستم باقی می‌ماند."
+        description="پست از فهرست فعال خارج می‌شود؛ رکورد حذف نمی‌شود و برای تاریخچه و گزارش در سیستم می‌ماند."
         onClose={() => {
           setPositionToDeactivate(null);
           setOperationError("");
@@ -987,7 +1002,7 @@ export function PositionsManagementSection({
                 setOperationError("");
               }}
               disabled={deletingId !== null}
-              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+              className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
             >
               انصراف
             </Button>

@@ -197,7 +197,7 @@ export function SearchableCompanyCatalogSelect({
     : emptyLabel;
 
   const triggerClassName =
-    "flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 text-right text-sm text-text-primary disabled:opacity-50";
+    "flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-input px-3 text-right text-sm text-text-primary disabled:opacity-50";
 
   const panel = open
     ? createPortal(
@@ -224,7 +224,7 @@ export function SearchableCompanyCatalogSelect({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={searchPlaceholder}
-              className="h-10 w-full rounded-xl border border-border bg-background py-1 pe-10 ps-3 text-sm"
+              className="h-10 w-full rounded-xl border border-border bg-input py-1 pe-10 ps-3 text-sm"
               autoFocus
             />
           </div>
@@ -234,8 +234,8 @@ export function SearchableCompanyCatalogSelect({
                 type="button"
                 className={`w-full rounded-lg px-2.5 py-2 text-right text-sm ${
                   !value
-                    ? "bg-primary-light/30 font-semibold text-primary"
-                    : "hover:bg-background"
+                    ? "bg-surface-selected font-semibold text-primary"
+                    : "hover:bg-surface-hover"
                 }`}
                 onClick={() => {
                   onChange("", undefined);
@@ -252,8 +252,8 @@ export function SearchableCompanyCatalogSelect({
                   type="button"
                   className={`w-full rounded-lg px-2.5 py-2 text-right text-sm ${
                     value === item.id
-                      ? "bg-primary-light/30 font-semibold text-primary"
-                      : "hover:bg-background"
+                      ? "bg-surface-selected font-semibold text-primary"
+                      : "hover:bg-surface-hover"
                   }`}
                   onClick={() => {
                     onChange(item.id, item.label);

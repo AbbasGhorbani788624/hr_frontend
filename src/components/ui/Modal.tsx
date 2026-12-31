@@ -150,7 +150,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-text-primary/40 p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-overlay p-4"
       onMouseDown={handleBackdropClick}
       dir="rtl"
     >
@@ -161,7 +161,7 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`flex max-h-[min(90vh,calc(100vh-2rem))] w-full flex-col ${sizeClasses[size]} overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl outline-none`}
+        className={`flex max-h-[min(90vh,calc(100vh-2rem))] w-full flex-col ${sizeClasses[size]} overflow-hidden rounded-2xl border border-border bg-surface-elevated shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/30`}
       >
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div className="min-w-0">
@@ -181,7 +181,7 @@ export function Modal({
             type="button"
             onClick={() => onCloseRef.current()}
             disabled={closeDisabled}
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-background hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring/35 disabled:cursor-not-allowed disabled:opacity-50"
             aria-label="بستن پنجره"
           >
             <X className="size-4" aria-hidden="true" />

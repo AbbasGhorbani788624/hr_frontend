@@ -75,10 +75,10 @@ type PlacementForm = {
 };
 
 const selectClass =
-  "mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-2 h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 const filterSelectClass =
-  "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 type EmploymentStatusFilter = "" | "ACTIVE" | "ON_LEAVE" | "TERMINATED";
 
@@ -217,6 +217,7 @@ export function StructureEmployeePlacementSection({
       companyId,
       "structure-placement",
       "employees",
+      draftVersionId ?? "live",
       page,
       search,
       employmentStatusFilter,
@@ -251,7 +252,7 @@ export function StructureEmployeePlacementSection({
             },
             user: null,
             orgContext: {
-              workDepartmentName: null,
+              workDepartmentName: row.activeWorkDepartmentName ?? null,
               positionTitle: row.activePositionTitle,
               jobTitle: row.activeJobTitle,
               positionAssignmentTiming: row.positionStatus ?? "—",
@@ -420,6 +421,7 @@ export function StructureEmployeePlacementSection({
       if (placementAdapter) {
         await placementAdapter.invalidateQueries();
         await onDraftMutated?.();
+        await employeesQuery.refetch();
       } else {
         await queryClient.invalidateQueries({
           queryKey: ["company", companyId, "structure-placement"],
@@ -433,11 +435,7 @@ export function StructureEmployeePlacementSection({
       }
     },
     onError: (err) => {
-      const message =
-        err instanceof Error
-          ? err.message
-          : getApiErrorMessage(err, "ذخیره جایگاه ناموفق بود.");
-      setModalError(message);
+      setModalError(getApiErrorMessage(err, "ذخیره جایگاه ناموفق بود."));
     },
   });
 
@@ -608,7 +606,7 @@ export function StructureEmployeePlacementSection({
             <Button
               type="button"
               onClick={clearListFilters}
-              className="h-8 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-text-secondary"
+              className="h-8 rounded-lg border border-border bg-input px-3 text-xs font-semibold text-text-secondary"
             >
               پاک کردن فیلترها
             </Button>
@@ -644,7 +642,7 @@ export function StructureEmployeePlacementSection({
             <Button
               type="button"
               onClick={clearListFilters}
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-semibold"
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-input px-4 text-sm font-semibold"
             >
               پاک کردن فیلترها
             </Button>
@@ -662,7 +660,7 @@ export function StructureEmployeePlacementSection({
         <>
           <div className="data-table-viewport rounded-2xl border border-border bg-surface">
             <table className={`min-w-[48rem] ${dataTableClassName}`}>
-              <thead className="border-b border-border bg-background text-xs text-text-secondary">
+              <thead className="border-b border-border bg-table-header text-xs text-text-secondary">
                 <tr>
                   <th className={dataTableHeadCellClassName}>کد پرسنلی</th>
                   <th className={dataTableHeadCellClassName}>نام کارمند</th>
@@ -821,7 +819,7 @@ export function StructureEmployeePlacementSection({
             {assignmentPrefillQuery.data &&
             (assignmentPrefillQuery.data.positionRows.length > 0 ||
               assignmentPrefillQuery.data.jobRows.length > 0) ? (
-              <div className="rounded-xl border border-border bg-background p-3 text-xs">
+              <div className="rounded-xl border border-border bg-input p-3 text-xs">
                 <p className="mb-2 font-semibold text-text-primary">
                   تاریخچه انتساب‌ها
                 </p>

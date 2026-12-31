@@ -38,7 +38,7 @@ export function SearchableOwnerSelect({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="جستجو در فهرست…"
           disabled={disabled}
-          className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm"
+          className="h-9 w-full rounded-lg border border-border bg-input px-3 text-sm"
         />
       ) : null}
       <Select
@@ -49,7 +49,7 @@ export function SearchableOwnerSelect({
           onChange(e.target.value);
           setQuery("");
         }}
-        className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+        className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm"
       >
         <option value="">{placeholder}</option>
         {filtered.map((option) => (

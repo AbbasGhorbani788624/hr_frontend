@@ -109,10 +109,10 @@ function FieldError({ message }: { message?: string }) {
 }
 
 const fieldClass =
-  "h-10 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-text-primary";
+  "h-10 w-full min-w-0 rounded-xl border border-border bg-input px-3 text-sm text-text-primary";
 
 const textareaClass =
-  "w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary";
+  "w-full min-w-0 rounded-xl border border-border bg-input px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary";
 
 function FormField({
   label,
@@ -716,7 +716,7 @@ export function PerformanceGoalFormModal({
                 {values.qualitativeCriteria.map((row) => (
                   <div
                     key={row.localId}
-                    className="grid gap-2 rounded-lg border border-border bg-background p-3 sm:grid-cols-2"
+                    className="grid gap-2 rounded-lg border border-border bg-input p-3 sm:grid-cols-2"
                   >
                     <Input
                       className={fieldClass}

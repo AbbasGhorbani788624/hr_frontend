@@ -253,7 +253,7 @@ export function EvaluationComposeAssignmentsSection({
             aria-label="جدول تخصیص‌ها"
           >
             <table className="w-full min-w-[640px] text-right text-xs">
-              <thead className="sticky top-0 z-[1] bg-background text-text-secondary">
+              <thead className="sticky top-0 z-[1] bg-table-header text-text-secondary">
                 <tr>
                   <th className="p-3 font-semibold">ارزیابی‌شونده</th>
                   <th className="p-3 font-semibold">واحد</th>

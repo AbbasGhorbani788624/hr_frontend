@@ -127,7 +127,7 @@ export function NotificationBell() {
         {badgeLabel ? (
           <span
             dir="ltr"
-            className={`absolute z-10 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-[#dc2626] px-1 text-[11px] font-extrabold leading-none text-white shadow-[0_0_0_2px_var(--app-surface)] ${
+            className={`absolute z-10 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-danger px-1 text-[11px] font-extrabold leading-none text-on-status shadow-[0_0_0_2px_var(--app-surface)] ${
               isHighCountBadge ? "-right-0.5 top-0 min-w-[1.75rem]" : "right-0 top-0.5"
             }`}
             aria-hidden="true"

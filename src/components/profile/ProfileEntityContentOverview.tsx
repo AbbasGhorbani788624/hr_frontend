@@ -105,7 +105,7 @@ export function ProfileEntityContentOverview({
         ) : (
           <ul className="mt-4 space-y-3">
             {activeGoals.map((goal) => (
-              <li key={goal.id} className="rounded-xl border border-border bg-background p-4">
+              <li key={goal.id} className="rounded-xl border border-border bg-input p-4">
                 <h3 className="text-sm font-semibold text-text-primary">{goal.title}</h3>
                 {goal.description ? (
                   <p className="mt-2 text-sm leading-6 text-text-secondary">{goal.description}</p>
@@ -156,7 +156,7 @@ function CompetencySourceSection({
       ) : (
         <ul className="mt-4 grid gap-3 md:grid-cols-2">
           {items.map((item) => (
-            <li key={item.line.id} className="rounded-xl border border-border bg-background p-4">
+            <li key={item.line.id} className="rounded-xl border border-border bg-input p-4">
               <h3 className="text-sm font-semibold text-text-primary">{item.competencyName}</h3>
               <p className="mt-1 text-xs text-text-secondary">
                 سطح مورد انتظار: {item.levelLabel}

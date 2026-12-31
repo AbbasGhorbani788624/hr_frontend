@@ -199,7 +199,7 @@ export function OrgStructureOverviewPanel({
           value={overviewAsOfDate}
           onChange={draftVersionId ? () => {} : setAsOfDate}
           disabled={Boolean(draftVersionId)}
-          className="h-10 w-44 rounded-xl border border-border bg-background px-3 text-sm disabled:opacity-70"
+          className="h-10 w-44 rounded-xl border border-border bg-input px-3 text-sm disabled:opacity-70"
         />
         {draftVersionId ? (
           <span className="text-xs text-text-secondary">(تاریخ ثبت Snapshot)</span>
@@ -225,7 +225,7 @@ export function OrgStructureOverviewPanel({
           role="tab"
           aria-selected={tab === "map"}
           onClick={() => setTab("map")}
-          className={`rounded-xl px-4 py-2 text-sm ${tab === "map" ? "bg-primary text-white" : "border border-border"}`}
+          className={`rounded-xl px-4 py-2 text-sm ${tab === "map" ? "bg-primary text-on-status" : "border border-border bg-surface hover:bg-surface-hover"}`}
         >
           نقشه کامل سازمان
         </Button>
@@ -234,7 +234,7 @@ export function OrgStructureOverviewPanel({
           role="tab"
           aria-selected={tab === "units"}
           onClick={() => setTab("units")}
-          className={`rounded-xl px-4 py-2 text-sm ${tab === "units" ? "bg-primary text-white" : "border border-border"}`}
+          className={`rounded-xl px-4 py-2 text-sm ${tab === "units" ? "bg-primary text-on-status" : "border border-border bg-surface hover:bg-surface-hover"}`}
         >
           درخت واحدها
         </Button>
@@ -243,7 +243,7 @@ export function OrgStructureOverviewPanel({
           role="tab"
           aria-selected={tab === "positions"}
           onClick={() => setTab("positions")}
-          className={`rounded-xl px-4 py-2 text-sm ${tab === "positions" ? "bg-primary text-white" : "border border-border"}`}
+          className={`rounded-xl px-4 py-2 text-sm ${tab === "positions" ? "bg-primary text-on-status" : "border border-border bg-surface hover:bg-surface-hover"}`}
         >
           درخت پست‌ها
         </Button>
@@ -338,7 +338,7 @@ function HierarchyMapPanel({
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-border bg-background/50 px-3 py-2">
+    <div className="rounded-xl border border-border bg-surface px-3 py-2">
       <span className="text-text-secondary">{label}</span>
       <span className="mr-2 font-bold text-text-primary">{toFarsiNumber(String(value))}</span>
     </div>

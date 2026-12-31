@@ -4,7 +4,7 @@ import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import type { ExpectedSelfAssessmentRow } from "./profileExpectedCompetencies";
 
 const fieldClassName =
-  "mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
+  "mt-2 h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
 
 export function ExpectedCompetencySelfAssessmentRow({
   row,
@@ -73,7 +73,7 @@ export function ExpectedCompetencySelfAssessmentRow({
           maxLength={10000}
           rows={2}
           disabled={disabled}
-          className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus:border-primary"
+          className="mt-2 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm text-text-primary outline-none focus:border-primary"
           value={row.evidence}
           onChange={(event) => onChange({ evidence: event.target.value })}
           placeholder="مثال: مدیریت دو پروژه در سال گذشته…"

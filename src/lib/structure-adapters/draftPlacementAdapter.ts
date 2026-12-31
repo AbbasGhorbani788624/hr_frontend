@@ -5,6 +5,7 @@ import {
   applyDraftEmployeePlacement,
   changeDraftJobAssignment,
   endDraftPositionAssignment,
+  fetchDraftContent,
   fetchDraftEmployeeAssignments,
   patchDraftPositionAssignment,
 } from "../orgStructureVersionDraftApi";
@@ -48,15 +49,29 @@ export function createDraftPlacementAdapter(
   content: OrgStructureVersionContent,
   queryClient: QueryClient,
 ): StructurePlacementAdapter {
-  const asOf = toDay(content.captureAsOfDate);
-  const positionTitle = (id: string | null) =>
-    id ? content.positions.find((row) => row.entityId === id)?.title ?? id : null;
-  const jobTitle = (id: string | null) =>
-    id ? content.jobs.find((row) => row.entityId === id)?.title ?? id : null;
+  const looksLikeUuid = (value: string) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+  const draftContentQueryKey = [
+    "company",
+    companyId,
+    "org-structure-draft-content",
+    versionId,
+  ] as const;
+
+  const resolveContent = (): OrgStructureVersionContent => {
+    const cached = queryClient.getQueryData<OrgStructureVersionContent>([
+      ...draftContentQueryKey,
+    ]);
+    return cached ?? content;
+  };
 
   return {
     mode: "draft",
     async listEmployeeRows({ page, limit, search }) {
+      const snapshot = resolveContent();
+      const rowsAsOf = toDay(snapshot.captureAsOfDate);
+
       const res = await api.get<{
         success: true;
         data: Array<{
@@ -74,18 +89,58 @@ export function createDraftPlacementAdapter(
         },
       });
 
+      const titleFor = (id: string | null) => {
+        if (!id) {
+          return null;
+        }
+        const title = snapshot.positions.find((row) => row.entityId === id)?.title;
+        if (title) {
+          return title;
+        }
+        return looksLikeUuid(id) ? "پست در این نسخه نیست" : id;
+      };
+
+      const jobTitleFor = (id: string | null) => {
+        if (!id) {
+          return null;
+        }
+        const title = snapshot.jobs.find((row) => row.entityId === id)?.title;
+        if (title) {
+          return title;
+        }
+        return looksLikeUuid(id) ? "شغل در این نسخه نیست" : id;
+      };
+
+      const departmentForPosition = (positionEntityId: string | null) => {
+        if (!positionEntityId) {
+          return null;
+        }
+        const position = snapshot.positions.find((row) => row.entityId === positionEntityId);
+        const deptId = position?.departmentEntityId;
+        if (!deptId) {
+          return position?.departmentName ?? null;
+        }
+        return (
+          snapshot.departments.find((row) => row.entityId === deptId)?.name ??
+          position?.departmentName ??
+          null
+        );
+      };
+
       const rows: EmployeePlacementRow[] = res.data.data.map((employee) => {
         const name = `${employee.person.firstName} ${employee.person.lastName}`.trim();
-        const pos = activePrimaryPosition(content, employee.id, asOf);
-        const job = activePrimaryJob(content, employee.id, asOf);
+        const pos = activePrimaryPosition(snapshot, employee.id, rowsAsOf);
+        const job = activePrimaryJob(snapshot, employee.id, rowsAsOf);
+        const activePositionId = pos?.positionEntityId ?? null;
         return {
           employeeId: employee.id,
           employeeCode: employee.employeeCode,
           displayName: name,
-          activePositionId: pos?.positionEntityId ?? null,
-          activePositionTitle: positionTitle(pos?.positionEntityId ?? null),
+          activePositionId,
+          activePositionTitle: titleFor(activePositionId),
           activeJobId: job?.jobEntityId ?? null,
-          activeJobTitle: jobTitle(job?.jobEntityId ?? null),
+          activeJobTitle: jobTitleFor(job?.jobEntityId ?? null),
+          activeWorkDepartmentName: departmentForPosition(activePositionId),
           positionStatus: pos?.status ?? null,
           jobStatus: job?.status ?? null,
         };
@@ -98,8 +153,9 @@ export function createDraftPlacementAdapter(
       };
     },
     async getCatalogs() {
+      const snapshot = resolveContent();
       return {
-        positions: content.positions
+        positions: snapshot.positions
           .filter((row) => row.status === "ACTIVE")
           .map((row) => ({
             id: row.entityId,
@@ -107,10 +163,10 @@ export function createDraftPlacementAdapter(
             departmentId: row.departmentEntityId,
             capacity: row.capacity,
           })),
-        jobs: content.jobs
+        jobs: snapshot.jobs
           .filter((row) => row.status === "ACTIVE")
           .map((row) => ({ id: row.entityId, title: row.title })),
-        departments: content.departments
+        departments: snapshot.departments
           .filter((row) => row.status === "ACTIVE")
           .map((row) => ({ id: row.entityId, name: row.name })),
       };
@@ -137,11 +193,32 @@ export function createDraftPlacementAdapter(
       );
     },
     async invalidateQueries() {
-      await queryClient.invalidateQueries({
-        queryKey: ["company", companyId, "org-structure-draft-content", versionId],
+      await queryClient.fetchQuery({
+        queryKey: [...draftContentQueryKey],
+        queryFn: () => fetchDraftContent(companyId, versionId),
       });
       await queryClient.invalidateQueries({
         queryKey: ["company", companyId, "draft-structure-step-completion", versionId],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["company", companyId, "structure-placement"],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["draft-placement-rows", companyId, versionId],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["draft-placement-catalogs", companyId, versionId],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["draft-employee-assignments", companyId, versionId],
+      });
+      await queryClient.refetchQueries({
+        queryKey: ["company", companyId, "structure-placement"],
+        type: "active",
+      });
+      await queryClient.refetchQueries({
+        queryKey: ["draft-placement-rows", companyId, versionId],
+        type: "active",
       });
     },
   };

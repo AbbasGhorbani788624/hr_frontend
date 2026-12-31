@@ -88,6 +88,9 @@ function FlowInner({
           minZoom={0.35}
           maxZoom={1.4}
           proOptions={{ hideAttribution: true }}
+          defaultEdgeOptions={{
+            style: { stroke: "var(--app-border-strong)", strokeWidth: 1.25 },
+          }}
           fitView
         >
           <Background gap={16} size={1} className="!bg-background" />

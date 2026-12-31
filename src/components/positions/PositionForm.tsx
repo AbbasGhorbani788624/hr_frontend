@@ -39,7 +39,7 @@ function isPositionFormField(
 }
 
 const inputClassName =
-  "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60";
+  "h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60";
 
 const positionTypeLabels: Record<PositionType, string> = {
   MANAGERIAL: "مدیریتی",
@@ -252,7 +252,7 @@ export function PositionForm({
             صورت تغییر بالادست، رابطهٔ قبلی به‌صورت خودکار پایان می‌یابد.
           </p>
           {hierarchyHistory.length > 0 ? (
-            <div className="mt-4 rounded-xl border border-border bg-background p-3 text-xs">
+            <div className="mt-4 rounded-xl border border-border bg-input p-3 text-xs">
               <p className="mb-2 font-semibold text-text-primary">
                 تاریخچه روابط مدیریتی
               </p>
@@ -279,7 +279,7 @@ export function PositionForm({
             واحد سازمانی
           </label>
           {departmentsLoading ? (
-            <p className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs text-text-secondary">
+            <p className="flex items-center gap-2 rounded-xl border border-border bg-input px-3 py-2 text-xs text-text-secondary">
               <LoaderCircle className="size-4 animate-spin" aria-hidden />
               در حال بارگذاری واحدها…
             </p>
@@ -412,7 +412,7 @@ export function PositionForm({
               updateValue("purpose", event.currentTarget.value)
             }
             aria-invalid={Boolean(fieldErrors.purpose)}
-            className={`min-h-24 w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60 ${
+            className={`min-h-24 w-full resize-y rounded-xl border border-border bg-input px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60 ${
               fieldErrors.purpose ? "border-danger" : ""
             }`}
             placeholder="هدف وجودی این پست در سازمان"
@@ -440,7 +440,7 @@ export function PositionForm({
               updateValue("description", event.currentTarget.value)
             }
             aria-invalid={Boolean(fieldErrors.description)}
-            className={`min-h-24 w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60 ${
+            className={`min-h-24 w-full resize-y rounded-xl border border-border bg-input px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60 ${
               fieldErrors.description ? "border-danger" : ""
             }`}
           />
@@ -457,7 +457,7 @@ export function PositionForm({
           type="button"
           onClick={onCancel}
           disabled={isSaving}
-          className="flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+          className="flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
         >
           <X className="size-4" aria-hidden="true" />
           انصراف

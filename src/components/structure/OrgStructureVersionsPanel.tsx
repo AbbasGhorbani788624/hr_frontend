@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
@@ -7,16 +8,13 @@ import type {
   OrgStructureVersionListResponse,
   OrgStructureVersionMeta,
 } from "../../lib/orgStructureVersionTypes";
+import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
+import { ActivateOrgStructureVersionDialog } from "./versions/ActivateOrgStructureVersionDialog";
+import { VersionListTable } from "./versions/VersionListTable";
 import { useOrgStructureVersionWorkflowCapabilities } from "../../hooks/useOrgStructureVersionWorkflowCapabilities";
-import {
-  orgStructureVersionStatusLabel,
-  versionCompanyRoleBadgeLabel,
-  versionStatusClass,
-} from "../../lib/orgStructureVersionLabels";
 import { VersionCompanyPointersBanner } from "./versions/VersionCompanyPointersBanner";
 import { RestorePreviewConflicts } from "./versions/RestorePreviewConflicts";
 import type { OrgStructureRestorePreview } from "../../lib/orgStructureVersionTypes";
-import { formatPersianDate } from "../../utils/persianDate";
 import { toFarsiNumber } from "../../utils/TofarsiNumber";
 import { Button } from "../ui/Button";
 import { SearchableListSelect } from "../ui/SearchableListSelect";
@@ -25,9 +23,24 @@ import { VersionDiffDisplay, type VersionCompareResult } from "./versions/Versio
 import { VersionCreateChooserSection } from "./versions/VersionCreateChooserSection";
 import { VersionDraftEditorPanel } from "./versions/VersionDraftEditorPanel";
 import { VersionWorkflowSection } from "./versions/VersionWorkflowSection";
-import { orgStructureVersionSourceLabel } from "../../lib/orgStructureVersionLabels";
+import type { StructureStepId } from "./structureStepSearchParams";
 
 type PanelMode = "list" | "view" | "compare" | "restore" | "create" | "workflow" | "draft";
+
+const panelModeFromParam = (value: string | null): PanelMode | null => {
+  if (
+    value === "list" ||
+    value === "view" ||
+    value === "compare" ||
+    value === "restore" ||
+    value === "create" ||
+    value === "workflow" ||
+    value === "draft"
+  ) {
+    return value === "list" ? "list" : value;
+  }
+  return null;
+};
 
 export function OrgStructureVersionsPanel({
   companyId,
@@ -37,19 +50,66 @@ export function OrgStructureVersionsPanel({
   companyName: string;
 }) {
   const queryClient = useQueryClient();
-  const [mode, setMode] = useState<PanelMode>("list");
-  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [mode, setMode] = useState<PanelMode>(() => {
+    const fromUrl = panelModeFromParam(searchParams.get("panel"));
+    return fromUrl && fromUrl !== "list" ? fromUrl : "list";
+  });
+  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
+    () => searchParams.get("versionId") || null,
+  );
   const [compareLeft, setCompareLeft] = useState<string>("");
   const [compareRight, setCompareRight] = useState<string>("");
   const [restoreTitle, setRestoreTitle] = useState("");
   const [restoreDescription, setRestoreDescription] = useState("");
+  const [listPage, setListPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [companyRoleFilter, setCompanyRoleFilter] = useState("");
+  const [activateTarget, setActivateTarget] = useState<OrgStructureVersionMeta | null>(null);
+  const {
+    draft: searchDraft,
+    setDraft: setSearchDraft,
+    query: listSearch,
+    clear: clearListSearch,
+  } = useDebouncedSearch({
+    onQueryChange: () => setListPage(1),
+  });
 
   const listQuery = useQuery({
-    queryKey: ["company", companyId, "org-structure-versions"],
+    queryKey: [
+      "company",
+      companyId,
+      "org-structure-versions",
+      listPage,
+      listSearch,
+      statusFilter,
+      companyRoleFilter,
+    ],
     queryFn: async () =>
       (
         await api.get<{ success: true; data: OrgStructureVersionListResponse }>(
           `/companies/${encodeURIComponent(companyId)}/org-structure/versions`,
+          {
+            params: {
+              page: listPage,
+              pageSize: 20,
+              search: listSearch || undefined,
+              status: statusFilter || undefined,
+              companyRole: companyRoleFilter || undefined,
+            },
+          },
+        )
+      ).data.data,
+  });
+
+  const compareOptionsQuery = useQuery({
+    queryKey: ["company", companyId, "org-structure-versions", "compare-options"],
+    enabled: mode === "compare",
+    queryFn: async () =>
+      (
+        await api.get<{ success: true; data: OrgStructureVersionListResponse }>(
+          `/companies/${encodeURIComponent(companyId)}/org-structure/versions`,
+          { params: { page: 1, pageSize: 100 } },
         )
       ).data.data,
   });
@@ -66,27 +126,98 @@ export function OrgStructureVersionsPanel({
     : null;
   const canCreateVersion = Boolean(workflowCapsReady && workflowCaps?.canCreate);
   const canEditDraft = canCreateVersion;
+  const canActivateVersion = Boolean(workflowCapsReady && workflowCaps?.canActivate);
 
   const versions = listQuery.data?.versions ?? [];
+  const listMeta = listQuery.data?.meta ?? {
+    page: listPage,
+    pageSize: 20,
+    total: versions.length,
+    totalPages: 1,
+  };
+  const compareVersionOptions = compareOptionsQuery.data?.versions ?? versions;
 
-  const baseVersionLabel = useMemo(() => {
+  const hasListFilters = Boolean(listSearch || statusFilter || companyRoleFilter);
+
+  const clearListFilters = () => {
+    clearListSearch();
+    setStatusFilter("");
+    setCompanyRoleFilter("");
+    setListPage(1);
+  };
+
+  const baseVersionById = useMemo(() => {
+    const map = new Map<string, OrgStructureVersionMeta>();
+    for (const v of versions) {
+      map.set(v.id, v);
+    }
+    return map;
+  }, [versions]);
+
+  const syncPanelUrl = useCallback(
+    (nextMode: PanelMode, versionId: string | null) => {
+      const next = new URLSearchParams(searchParams);
+      if (nextMode === "list") {
+        next.delete("panel");
+        next.delete("versionId");
+      } else {
+        next.set("panel", nextMode);
+        if (versionId) {
+          next.set("versionId", versionId);
+        } else {
+          next.delete("versionId");
+        }
+      }
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
+
+  const selectedVersionMetaQuery = useQuery({
+    queryKey: ["company", companyId, "org-structure-version-meta", selectedVersionId],
+    enabled:
+      Boolean(selectedVersionId) &&
+      mode !== "list" &&
+      !versions.some((v) => v.id === selectedVersionId),
+    queryFn: async () =>
+      (
+        await api.get<{ success: true; data: OrgStructureVersionMeta }>(
+          `/companies/${encodeURIComponent(companyId)}/org-structure/versions/${encodeURIComponent(selectedVersionId!)}`,
+        )
+      ).data.data,
+  });
+
+  const setPanel = useCallback(
+    (nextMode: PanelMode, versionId: string | null = selectedVersionId) => {
+      setMode(nextMode);
+      setSelectedVersionId(versionId);
+      syncPanelUrl(nextMode, versionId);
+    },
+    [selectedVersionId, syncPanelUrl],
+  );
+
+  const selectedMeta = useMemo(() => {
     if (!selectedVersionId) {
       return null;
     }
-    const meta = versions.find((v) => v.id === selectedVersionId);
-    if (!meta?.baseVersionId) {
+    return (
+      versions.find((v) => v.id === selectedVersionId) ??
+      selectedVersionMetaQuery.data ??
+      null
+    );
+  }, [selectedVersionId, versions, selectedVersionMetaQuery.data]);
+
+  const baseVersionLabel = useMemo(() => {
+    if (!selectedMeta?.baseVersionId) {
       return null;
     }
-    const base = versions.find((v) => v.id === meta.baseVersionId);
+    const base =
+      versions.find((v) => v.id === selectedMeta.baseVersionId) ??
+      compareVersionOptions.find((v) => v.id === selectedMeta.baseVersionId);
     return base
       ? `نسخه ${toFarsiNumber(String(base.versionNumber))} — ${base.title}`
       : null;
-  }, [versions, selectedVersionId]);
-
-  const selectedMeta = useMemo(
-    () => versions.find((v) => v.id === selectedVersionId) ?? null,
-    [versions, selectedVersionId],
-  );
+  }, [selectedMeta, versions, compareVersionOptions]);
 
   const contentQuery = useQuery({
     queryKey: ["company", companyId, "org-structure-version-content", selectedVersionId],
@@ -128,6 +259,27 @@ export function OrgStructureVersionsPanel({
       ).data.data,
   });
 
+  const compareNewerVersionId = useMemo(() => {
+    if (!compareQuery.data || !compareLeft || !compareRight) {
+      return undefined;
+    }
+    const newerNum =
+      compareQuery.data.compareOrientation?.newerVersionNumber ??
+      Math.max(
+        compareQuery.data.leftVersion.versionNumber,
+        compareQuery.data.rightVersion.versionNumber,
+      );
+    const leftMeta = compareVersionOptions.find((v) => v.id === compareLeft);
+    const rightMeta = compareVersionOptions.find((v) => v.id === compareRight);
+    if (leftMeta?.versionNumber === newerNum) {
+      return compareLeft;
+    }
+    if (rightMeta?.versionNumber === newerNum) {
+      return compareRight;
+    }
+    return undefined;
+  }, [compareQuery.data, compareLeft, compareRight, compareVersionOptions]);
+
   const restoreMutation = useMutation({
     mutationFn: async () => {
       if (!selectedVersionId || !restoreTitle.trim()) {
@@ -148,34 +300,33 @@ export function OrgStructureVersionsPanel({
         queryKey: ["company", companyId, "org-structure-versions"],
       });
       setSelectedVersionId(created.id);
-      setMode("workflow");
+      setPanel("workflow", created.id);
       setRestoreTitle("");
       setRestoreDescription("");
     },
   });
 
   const openView = (id: string) => {
-    setSelectedVersionId(id);
-    setMode("view");
+    setPanel("view", id);
   };
 
   const openWorkflow = (id: string) => {
-    setSelectedVersionId(id);
-    setMode("workflow");
+    setPanel("workflow", id);
   };
 
-  const openDraft = (id: string) => {
-    setSelectedVersionId(id);
-    setMode("draft");
+  const [draftInitialStep, setDraftInitialStep] = useState<StructureStepId | undefined>();
+
+  const openDraft = (id: string, step?: StructureStepId) => {
+    setDraftInitialStep(step);
+    setPanel("draft", id);
   };
 
   const openRestore = (v: OrgStructureVersionMeta) => {
-    setSelectedVersionId(v.id);
-    setRestoreTitle(`بازیابی از نسخه ${v.versionNumber} — ${v.title}`);
+    setRestoreTitle(`اصلاح از نسخه ${v.versionNumber} — ${v.title}`);
     setRestoreDescription(
-      `نسخه ساختاری جدید بر اساس Snapshot نسخه ${v.versionNumber} (ساختار عملیاتی تا زمان عملیاتی‌سازی تغییر نمی‌کند).`,
+      `نسخه پیشنهادی جدید با همان محتوای ثبت‌شده نسخه ${v.versionNumber}. ساختار عملیاتی شرکت تا عملیاتی‌سازی تغییر نمی‌کند.`,
     );
-    setMode("restore");
+    setPanel("restore", v.id);
   };
 
   if (listQuery.isLoading) {
@@ -202,10 +353,7 @@ export function OrgStructureVersionsPanel({
         content={contentQuery.data}
         companyName={companyName}
         baseVersionLabel={baseVersionLabel}
-        onBack={() => {
-          setMode("list");
-          setSelectedVersionId(null);
-        }}
+        onBack={() => setPanel("list", null)}
       />
     );
   }
@@ -218,10 +366,7 @@ export function OrgStructureVersionsPanel({
           <Button
             type="button"
             variant="secondary"
-            onClick={() => {
-              setMode("list");
-              setSelectedVersionId(null);
-            }}
+            onClick={() => setPanel("list", null)}
           >
             بازگشت به فهرست
           </Button>
@@ -233,10 +378,12 @@ export function OrgStructureVersionsPanel({
         companyId={companyId}
         companyName={companyName}
         version={selectedMeta}
+        baseVersionLabel={baseVersionLabel}
         canManageDraft={canEditDraft}
+        initialStep={draftInitialStep}
         onBack={() => {
-          setMode("list");
-          setSelectedVersionId(null);
+          setDraftInitialStep(undefined);
+          setPanel("list", null);
         }}
         onOpenWorkflow={() => openWorkflow(selectedMeta.id)}
       />
@@ -263,20 +410,24 @@ export function OrgStructureVersionsPanel({
         workflowCapabilitiesReady={workflowCapsReady}
         workflowCapabilitiesLoading={capabilitiesQuery.isLoading}
         workflowCapabilitiesError={workflowCapsError}
-        onBack={() => {
-          setMode("list");
-          setSelectedVersionId(null);
-        }}
+        onBack={() => setPanel("list", null)}
         onViewSnapshot={() => openView(selectedMeta.id)}
         onOpenDraft={
           selectedMeta.status === "PROPOSED" && canEditDraft
-            ? () => openDraft(selectedMeta.id)
+            ? (step) => openDraft(selectedMeta.id, step)
             : undefined
         }
-        onVersionDeleted={() => {
-          setMode("list");
-          setSelectedVersionId(null);
+        onCreateVersionFromThis={
+          canCreateVersion ? () => openRestore(selectedMeta) : undefined
+        }
+        onReturnedForCorrection={() => {
+          if (canEditDraft) {
+            openDraft(selectedMeta.id);
+          } else {
+            setPanel("workflow", selectedMeta.id);
+          }
         }}
+        onVersionDeleted={() => setPanel("list", null)}
       />
     );
   }
@@ -299,10 +450,7 @@ export function OrgStructureVersionsPanel({
         <Button
           type="button"
           variant="secondary"
-          onClick={() => {
-            setMode("list");
-            setSelectedVersionId(null);
-          }}
+          onClick={() => setPanel("list", null)}
         >
           بازگشت به فهرست
         </Button>
@@ -313,15 +461,6 @@ export function OrgStructureVersionsPanel({
   return (
     <div className="space-y-4">
       <p className="text-sm text-text-secondary">
-        نسخه‌های ساختار مستقل از ساختار عملیاتی (Live) هستند.{" "}
-        <strong className="font-semibold text-text-primary">تصویب</strong> مصوبهٔ رسمی را ثبت
-        می‌کند؛ <strong className="font-semibold text-text-primary">انتشار</strong> Snapshot را
-        رسمی و غیرقابل‌ویرایش می‌کند.{" "}
-        <strong className="font-semibold text-text-primary">
-          انتشار نسخه، ساختار عملیاتی شرکت را تغییر نمی‌دهد؛ تغییر ساختار عملیاتی فقط با
-          عملیاتی‌سازی (Activate) انجام می‌شود.
-        </strong>{" "}
-        بازیابی از Snapshot، یک نسخهٔ پیشنهادی جدید می‌سازد.
       </p>
 
       {mode === "create" ? (
@@ -333,18 +472,17 @@ export function OrgStructureVersionsPanel({
               {workflowCapsError ??
                 "بارگذاری مجوزهای گردش کار ناموفق بود. ثبت نسخه جدید در دسترس نیست."}
             </p>
-            <Button type="button" variant="secondary" onClick={() => setMode("list")}>
+            <Button type="button" variant="secondary" onClick={() => setPanel("list", null)}>
               بازگشت به فهرست
             </Button>
           </section>
         ) : canCreateVersion ? (
           <VersionCreateChooserSection
             companyId={companyId}
-            onCancel={() => setMode("list")}
+            onCancel={() => setPanel("list", null)}
             onCreated={(version, options) => {
-              setSelectedVersionId(version.id);
               const openDraftAfterCreate = Boolean(options?.openDraft && canEditDraft);
-              setMode(openDraftAfterCreate ? "draft" : "workflow");
+              setPanel(openDraftAfterCreate ? "draft" : "workflow", version.id);
             }}
           />
         ) : (
@@ -352,7 +490,7 @@ export function OrgStructureVersionsPanel({
             <p className="text-sm text-text-secondary">
               مجوز ثبت نسخه پیشنهادی از ساختار جاری را ندارید.
             </p>
-            <Button type="button" variant="secondary" onClick={() => setMode("list")}>
+            <Button type="button" variant="secondary" onClick={() => setPanel("list", null)}>
               بازگشت به فهرست
             </Button>
           </section>
@@ -375,7 +513,7 @@ export function OrgStructureVersionsPanel({
 
           <div className="flex flex-wrap gap-2">
             {canCreateVersion ? (
-              <Button type="button" variant="primary" onClick={() => setMode("create")}>
+              <Button type="button" variant="primary" onClick={() => setPanel("create", null)}>
                 نسخه پیشنهادی جدید
               </Button>
             ) : null}
@@ -383,66 +521,71 @@ export function OrgStructureVersionsPanel({
               type="button"
               variant="secondary"
               onClick={() => {
-                setMode("compare");
-                if (versions[0]) {
-                  setCompareRight(versions[0].id);
+                setPanel("compare", null);
+                const opts = compareVersionOptions.length ? compareVersionOptions : versions;
+                if (opts[0]) {
+                  setCompareRight(opts[0].id);
                 }
-                if (versions[1]) {
-                  setCompareLeft(versions[1].id);
+                if (opts[1]) {
+                  setCompareLeft(opts[1].id);
                 }
               }}
-              disabled={versions.length < 2}
+              disabled={(listMeta.total ?? versions.length) < 2}
             >
               مقایسه دو نسخه
             </Button>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-            <table className="min-w-full text-right text-sm">
-              <thead className="border-b border-border bg-background/80 text-xs text-text-secondary">
-                <tr>
-                  <th className="px-3 py-2 font-medium">نسخه</th>
-                  <th className="px-3 py-2 font-medium">عنوان</th>
-                  <th className="px-3 py-2 font-medium">وضعیت</th>
-                  <th className="px-3 py-2 font-medium">ایجاد</th>
-                  <th className="px-3 py-2 font-medium">انتشار</th>
-                  <th className="px-3 py-2 font-medium">تصویب</th>
-                  <th className="px-3 py-2 font-medium">تاریخ مصوبه</th>
-                  <th className="px-3 py-2 font-medium">اقدام</th>
-                </tr>
-              </thead>
-              <tbody>
-                {versions.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="px-3 py-6 text-center text-text-secondary">
-                      هنوز نسخه‌ای ثبت نشده است.
-                    </td>
-                  </tr>
-                ) : (
-                  versions.map((v) => (
-                    <VersionRow
-                      key={v.id}
-                      version={v}
-                      publishedVersionId={listQuery.data?.publishedVersionId ?? null}
-                      operationalVersionId={listQuery.data?.operationalVersionId ?? null}
-                      canCreateFromBase={canCreateVersion}
-                      onView={() => openView(v.id)}
-                      onWorkflow={() => openWorkflow(v.id)}
-                      onRestore={() => openRestore(v)}
-                      onDraft={
-                        v.status === "PROPOSED" && canEditDraft ? () => openDraft(v.id) : undefined
-                      }
-                      baseVersionLabel={
-                        v.baseVersionId
-                          ? versions.find((b) => b.id === v.baseVersionId)
-                          : undefined
-                      }
-                    />
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <VersionListTable
+            versions={versions}
+            meta={listMeta}
+            publishedVersionId={listQuery.data?.publishedVersionId ?? null}
+            operationalVersionId={listQuery.data?.operationalVersionId ?? null}
+            canCreateFromBase={canCreateVersion}
+            canEditDraft={canEditDraft}
+            loading={listQuery.isFetching}
+            searchDraft={searchDraft}
+            onSearchChange={setSearchDraft}
+            statusFilter={statusFilter}
+            onStatusFilterChange={(value) => {
+              setStatusFilter(value);
+              setListPage(1);
+            }}
+            companyRoleFilter={companyRoleFilter}
+            onCompanyRoleFilterChange={(value) => {
+              setCompanyRoleFilter(value);
+              setListPage(1);
+            }}
+            onClearFilters={clearListFilters}
+            hasActiveFilters={hasListFilters}
+            page={listPage}
+            onPageChange={setListPage}
+            onContinueDraft={openDraft}
+            onView={openView}
+            onWorkflow={openWorkflow}
+            onRestore={openRestore}
+            canActivate={canActivateVersion}
+            onActivate={setActivateTarget}
+            baseVersionById={baseVersionById}
+          />
+
+          <ActivateOrgStructureVersionDialog
+            companyId={companyId}
+            targetVersion={activateTarget}
+            currentOperationalVersion={
+              listQuery.data?.operationalVersionId
+                ? (versions.find((v) => v.id === listQuery.data?.operationalVersionId) ?? null)
+                : null
+            }
+            isOpen={Boolean(activateTarget)}
+            onClose={() => setActivateTarget(null)}
+            onActivated={async () => {
+              await listQuery.refetch();
+              await queryClient.invalidateQueries({
+                queryKey: ["company", companyId, "org-structure-version-capabilities"],
+              });
+            }}
+          />
         </>
       ) : null}
 
@@ -451,12 +594,12 @@ export function OrgStructureVersionsPanel({
           <button
             type="button"
             className="text-sm font-semibold text-primary"
-            onClick={() => setMode("list")}
+            onClick={() => setPanel("list", null)}
           >
             ← بازگشت به فهرست
           </button>
           <CompareVersionSelectors
-            versions={versions}
+            versions={compareVersionOptions}
             compareLeft={compareLeft}
             compareRight={compareRight}
             onLeft={setCompareLeft}
@@ -469,7 +612,11 @@ export function OrgStructureVersionsPanel({
               {getApiErrorMessage(compareQuery.error, "مقایسه ناموفق بود.")}
             </p>
           ) : compareQuery.data ? (
-            <VersionDiffDisplay diff={compareQuery.data} />
+            <VersionDiffDisplay
+              diff={compareQuery.data}
+              newerVersionId={compareNewerVersionId}
+              onOpenVersionSnapshot={(versionId) => setPanel("view", versionId)}
+            />
           ) : (
             <p className="text-sm text-text-secondary">دو نسخه را انتخاب کنید.</p>
           )}
@@ -481,7 +628,7 @@ export function OrgStructureVersionsPanel({
           <button
             type="button"
             className="text-sm font-semibold text-primary"
-            onClick={() => setMode("list")}
+            onClick={() => setPanel("list", null)}
           >
             ← بازگشت
           </button>
@@ -519,7 +666,7 @@ export function OrgStructureVersionsPanel({
           <label className="block text-sm font-medium text-text-primary">
             عنوان نسخه جدید
             <input
-              className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
               value={restoreTitle}
               onChange={(e) => setRestoreTitle(e.target.value)}
             />
@@ -527,7 +674,7 @@ export function OrgStructureVersionsPanel({
           <label className="block text-sm font-medium text-text-primary">
             توضیحات
             <textarea
-              className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
               rows={3}
               value={restoreDescription}
               onChange={(e) => setRestoreDescription(e.target.value)}
@@ -566,121 +713,6 @@ export function OrgStructureVersionsPanel({
         </section>
       ) : null}
     </div>
-  );
-}
-
-function VersionRow({
-  version,
-  publishedVersionId,
-  operationalVersionId,
-  canCreateFromBase,
-  onView,
-  onWorkflow,
-  onRestore,
-  onDraft,
-  baseVersionLabel,
-}: {
-  version: OrgStructureVersionMeta;
-  publishedVersionId: string | null;
-  operationalVersionId: string | null;
-  canCreateFromBase: boolean;
-  onView: () => void;
-  onWorkflow: () => void;
-  onRestore: () => void;
-  onDraft?: () => void;
-  baseVersionLabel?: OrgStructureVersionMeta;
-}) {
-  const companyRole = versionCompanyRoleBadgeLabel(
-    version,
-    publishedVersionId,
-    operationalVersionId,
-  );
-  return (
-    <tr className="border-b border-border/60 hover:bg-background/40">
-      <td className="px-3 py-2 font-semibold">
-        {toFarsiNumber(String(version.versionNumber))}
-        {companyRole ? (
-          <span
-            className={`mr-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-              companyRole === "عملیاتی جاری"
-                ? "bg-success/15 text-success"
-                : companyRole === "رسمی جاری"
-                  ? "bg-primary/15 text-primary"
-                  : "bg-background text-text-secondary"
-            }`}
-          >
-            {companyRole}
-          </span>
-        ) : null}
-      </td>
-      <td className="px-3 py-2 max-w-[14rem]">
-        <div className="font-medium">{version.title}</div>
-        {version.description ? (
-          <p className="mt-1 line-clamp-2 text-xs text-text-secondary">{version.description}</p>
-        ) : null}
-        <p className="mt-1 text-[10px] text-text-secondary">
-          {orgStructureVersionSourceLabel[version.source] ?? version.source}
-        </p>
-        {baseVersionLabel ? (
-          <p className="text-[10px] text-text-secondary">
-            مبنا: نسخه {toFarsiNumber(String(baseVersionLabel.versionNumber))}
-          </p>
-        ) : null}
-      </td>
-      <td className="px-3 py-2">
-        <span
-          className={`inline-flex text-xs font-semibold ${versionStatusClass(version.status)}`}
-        >
-          {orgStructureVersionStatusLabel[version.status] ?? version.status}
-        </span>
-      </td>
-      <td className="px-3 py-2 text-xs">
-        {formatPersianDate(version.createdAt.slice(0, 10))}
-        <br />
-        <span className="text-text-secondary">{version.createdByName ?? "—"}</span>
-      </td>
-      <td className="px-3 py-2 text-xs">
-        {version.publishedAt ? formatPersianDate(version.publishedAt.slice(0, 10)) : "—"}
-      </td>
-      <td className="px-3 py-2 text-xs">
-        {version.approvedAt ? formatPersianDate(version.approvedAt.slice(0, 10)) : "—"}
-        <br />
-        <span className="text-text-secondary">{version.approvedByName ?? ""}</span>
-      </td>
-      <td className="px-3 py-2 text-xs">
-        {version.validFrom ? formatPersianDate(version.validFrom) : "—"}
-        {version.validTo ? (
-          <>
-            <br />
-            <span className="text-text-secondary">تا {formatPersianDate(version.validTo)}</span>
-          </>
-        ) : null}
-      </td>
-      <td className="px-3 py-2">
-        <div className="flex flex-col gap-1">
-          <button type="button" className="text-xs font-semibold text-primary" onClick={onView}>
-            مشاهده
-          </button>
-          <button type="button" className="text-xs font-semibold text-primary" onClick={onWorkflow}>
-            جزئیات و تاریخچه
-          </button>
-          {onDraft ? (
-            <button type="button" className="text-xs font-semibold text-primary" onClick={onDraft}>
-              طراحی / ویرایش پیش‌نویس
-            </button>
-          ) : null}
-          {canCreateFromBase ? (
-            <button
-              type="button"
-              className="text-xs font-semibold text-primary"
-              onClick={onRestore}
-            >
-              مبنای نسخه جدید
-            </button>
-          ) : null}
-        </div>
-      </td>
-    </tr>
   );
 }
 

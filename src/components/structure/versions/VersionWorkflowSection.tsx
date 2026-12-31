@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { api, getApiErrorMessage } from "../../../lib/api";
@@ -28,6 +28,7 @@ import {
 import { formatPersianDate } from "../../../utils/persianDate";
 import { toFarsiNumber } from "../../../utils/TofarsiNumber";
 import { Button } from "../../ui/Button";
+import { PersianDatePicker } from "../../ui/PersianDatePicker";
 import { PublishPreflightDisplay } from "./PublishPreflightDisplay";
 import {
   canEnableActivateAction,
@@ -38,13 +39,19 @@ import {
 import {
   canEnableApproveAndPublishAction,
   primaryWorkflowActionLabel,
+  resolveApprovedPublishGateState,
   resolvePrimaryWorkflowAction,
   workflowNextStepHint,
   type PrimaryWorkflowAction,
 } from "../../../lib/versionWorkflowUx";
+import { VersionWorkflowNextActionCard } from "./VersionWorkflowNextActionCard";
 import { calendarTodayIso } from "../../../utils/calendarToday";
 import { VersionDraftMetaLifecycleSection } from "./draft/VersionDraftMetaLifecycleSection";
 import { VersionWorkflowOperationalDiff } from "./VersionWorkflowOperationalDiff";
+import { VersionLifecycleExplainer } from "./VersionLifecycleExplainer";
+import { ReturnForCorrectionDialog } from "./ReturnForCorrectionDialog";
+import { WorkflowActionDisabledHint } from "./WorkflowActionDisabledHint";
+import type { StructureStepId } from "../structureStepSearchParams";
 
 type ApprovePublishOutcome =
   | { kind: "published" }
@@ -64,6 +71,8 @@ export function VersionWorkflowSection({
   onBack,
   onViewSnapshot,
   onOpenDraft,
+  onCreateVersionFromThis,
+  onReturnedForCorrection,
   onVersionDeleted,
 }: {
   companyId: string;
@@ -78,10 +87,13 @@ export function VersionWorkflowSection({
   workflowCapabilitiesError: string | null;
   onBack: () => void;
   onViewSnapshot: () => void;
-  onOpenDraft?: () => void;
+  onOpenDraft?: (step?: StructureStepId) => void;
+  onCreateVersionFromThis?: () => void;
+  onReturnedForCorrection?: () => void;
   onVersionDeleted?: () => void;
 }) {
   const queryClient = useQueryClient();
+  const [returnForCorrectionOpen, setReturnForCorrectionOpen] = useState(false);
   const decreeTodayMax = calendarTodayIso();
   const [effectiveFrom, setEffectiveFrom] = useState(() =>
     version.validFrom ?? decreeTodayMax,
@@ -111,6 +123,13 @@ export function VersionWorkflowSection({
   const canPublish = Boolean(workflowCapabilitiesReady && capabilities?.canPublish);
   const canActivate = Boolean(workflowCapabilitiesReady && capabilities?.canActivate);
   const canManageDraft = Boolean(workflowCapabilitiesReady && capabilities?.canCreate);
+  const canReturnForCorrection = Boolean(
+    workflowCapabilitiesReady && capabilities?.canReturnForCorrection,
+  );
+  const returnForCorrectionEligible =
+    version.status === "APPROVED" &&
+    !version.publishedAt &&
+    version.status !== "ARCHIVED";
 
   const primaryAction: PrimaryWorkflowAction = workflowCapabilitiesReady
     ? resolvePrimaryWorkflowAction(version, {
@@ -120,13 +139,6 @@ export function VersionWorkflowSection({
       })
     : null;
   const primaryLabel = primaryWorkflowActionLabel(primaryAction);
-  const nextHint = workflowNextStepHint(version);
-
-  useEffect(() => {
-    if (approvePublishPartial) {
-      setActionPanelOpen(true);
-    }
-  }, [approvePublishPartial]);
 
   const statusHistoryQuery = useQuery({
     queryKey: ["company", companyId, "org-structure-status-history", version.id],
@@ -207,7 +219,7 @@ export function VersionWorkflowSection({
 
   const preflightQuery = useQuery({
     queryKey: ["company", companyId, "org-structure-publish-preflight", version.id],
-    enabled: version.status === "APPROVED" && (actionPanelOpen || Boolean(approvePublishPartial)),
+    enabled: version.status === "APPROVED",
     queryFn: async () =>
       (
         await api.get<{ success: true; data: OrgStructurePublishPreflight }>(
@@ -279,7 +291,7 @@ export function VersionWorkflowSection({
         setActionPanelOpen(false);
       } else {
         setApprovePublishPartial(outcome.detail);
-        setActionPanelOpen(true);
+        setActionPanelOpen(false);
         await queryClient.invalidateQueries({
           queryKey: ["company", companyId, "org-structure-publish-preflight", version.id],
         });
@@ -354,6 +366,39 @@ export function VersionWorkflowSection({
   const locked = version.status === "ARCHIVED";
 
   const publishPreflightBlocking = preflightQuery.data?.hasBlockingConflicts === true;
+
+  const publishGate = resolveApprovedPublishGateState({
+    versionStatus: version.status,
+    preflightLoading: preflightQuery.isLoading,
+    preflightError: preflightQuery.isError,
+    preflightSuccess: preflightQuery.isSuccess,
+    hasBlockingConflicts: publishPreflightBlocking,
+  });
+
+  const publishCriticalCount = preflightQuery.data?.critical.length ?? 0;
+  const publishWarningCount = preflightQuery.data?.warnings.length ?? 0;
+
+  const nextHint = workflowNextStepHint(version, publishGate, publishCriticalCount);
+
+  const showApprovedNextActionCard =
+    version.status === "APPROVED" && workflowCapabilitiesReady && (canPublish || canReturnForCorrection);
+
+  const showStandalonePublishPreflight =
+    version.status === "APPROVED" &&
+    (publishGate === "blocked" ||
+      publishGate === "error" ||
+      (publishGate === "ready" && actionPanelOpen));
+
+  const showLegacyPrimaryButton =
+    Boolean(primaryLabel) &&
+    !locked &&
+    !(version.status === "APPROVED" && primaryAction === "publish-only");
+
+  const openReturnForCorrection = () => setReturnForCorrectionOpen(true);
+  const retryPublishPreflight = () => {
+    void preflightQuery.refetch();
+  };
+
   const publishCheckboxDisabled = isPreflightCheckboxDisabled({
     preflightLoading: preflightQuery.isLoading,
     preflightError: preflightQuery.isError,
@@ -436,21 +481,139 @@ export function VersionWorkflowSection({
       panelMode === "activate" ||
       Boolean(approvePublishPartial));
 
-  const publishContinuationVisible =
-    Boolean(approvePublishPartial) && version.status === "APPROVED" && canPublish;
+  const publishDisabledReasons = useMemo(() => {
+    if (publishReady) {
+      return [];
+    }
+    const reasons: string[] = [];
+    if (publishMutation.isPending) {
+      reasons.push("در حال انتشار…");
+    }
+    if (preflightQuery.isLoading) {
+      reasons.push("منتظر پایان بررسی قبل از انتشار باشید.");
+    }
+    if (preflightQuery.isError) {
+      reasons.push("بررسی قبل از انتشار ناموفق بود؛ صفحه را نوسازی کنید.");
+    }
+    if (preflightQuery.isSuccess && publishPreflightBlocking) {
+      reasons.push("ابتدا مشکلات مانع انتشار را برطرف کنید.");
+    }
+    if (preflightQuery.isSuccess && !publishPreflightBlocking && !publishConfirm) {
+      reasons.push("تأیید نهایی انتشار را تیک بزنید.");
+    }
+    if (
+      preflightQuery.isSuccess &&
+      !publishPreflightBlocking &&
+      publishCheckboxDisabled &&
+      !publishConfirm
+    ) {
+      reasons.push("تا پایان بررسی، گزینهٔ تأیید انتشار غیرفعال است.");
+    }
+    return reasons;
+  }, [
+    publishReady,
+    publishMutation.isPending,
+    preflightQuery.isLoading,
+    preflightQuery.isError,
+    preflightQuery.isSuccess,
+    publishPreflightBlocking,
+    publishConfirm,
+    publishCheckboxDisabled,
+  ]);
+
+  const approvePublishDisabledReasons = useMemo(() => {
+    if (approvePublishReady) {
+      return [];
+    }
+    const reasons: string[] = [];
+    if (approveAndPublishMutation.isPending) {
+      reasons.push("در حال تأیید و انتشار…");
+    }
+    if (!effectiveFrom) {
+      reasons.push("تاریخ مصوبه را انتخاب کنید.");
+    }
+    if (approveDateInFuture) {
+      reasons.push("تاریخ مصوبه نمی‌تواند بعد از امروز باشد.");
+    }
+    if (!publishConfirm) {
+      reasons.push("تأیید نهایی انتشار را تیک بزنید.");
+    }
+    return reasons;
+  }, [
+    approvePublishReady,
+    approveAndPublishMutation.isPending,
+    effectiveFrom,
+    approveDateInFuture,
+    publishConfirm,
+  ]);
+
+  const activateDisabledReasons = useMemo(() => {
+    if (activateReady) {
+      return [];
+    }
+    const reasons: string[] = [];
+    if (activateMutation.isPending) {
+      reasons.push("در حال عملیاتی‌سازی…");
+    }
+    if (activatePreflightQuery.isLoading) {
+      reasons.push("منتظر پایان بررسی قبل از عملیاتی‌سازی باشید.");
+    }
+    if (activatePreflightQuery.isError) {
+      reasons.push("بررسی عملیاتی‌سازی ناموفق بود.");
+    }
+    if (activatePreflightQuery.isSuccess && activatePreflightBlocking) {
+      reasons.push("ابتدا مشکلات مانع عملیاتی‌سازی را برطرف کنید.");
+    }
+    if (activatePreflightQuery.isSuccess && !activateConfirm) {
+      reasons.push("تأیید نهایی عملیاتی‌سازی را تیک بزنید.");
+    }
+    return reasons;
+  }, [
+    activateReady,
+    activateMutation.isPending,
+    activatePreflightQuery.isLoading,
+    activatePreflightQuery.isError,
+    activatePreflightQuery.isSuccess,
+    activatePreflightBlocking,
+    activateConfirm,
+  ]);
+
+  const showApprovalHint =
+    version.status === "PROPOSED" &&
+    (panelMode === "approve-and-publish" || panelMode === "approve-only");
+  const showPublicationHint =
+    (version.status === "APPROVED" && publishGate === "ready") ||
+    panelMode === "publish-only" ||
+    (panelMode === "approve-and-publish" && version.status === "PROPOSED");
+  const showActivationHint =
+    version.status === "PUBLISHED" ||
+    version.status === "SUPERSEDED" ||
+    panelMode === "activate";
 
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="text-base font-bold text-text-primary">گردش کار نسخه</h3>
+    <section className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-text-secondary">تأیید و انتشار</p>
+          <h3 className="mt-1 text-lg font-bold text-text-primary">{version.title}</h3>
+          <p className="mt-1 text-xs text-text-secondary">
+            نسخه {toFarsiNumber(String(version.versionNumber))} ·{" "}
+            {orgStructureVersionStatusLabel[version.status] ?? version.status}
+          </p>
+        </div>
         <button type="button" className="text-sm font-semibold text-primary" onClick={onBack}>
-          ← بازگشت به فهرست
+          بازگشت به فهرست
         </button>
       </div>
 
-      <div className="space-y-3 rounded-xl border border-border bg-background/40 p-3">
-        <VersionWorkflowStepper version={version} />
-        <p className="text-sm text-text-secondary">{nextHint}</p>
+      <div className="space-y-3 border-b border-border pb-4">
+        <VersionWorkflowStepper version={version} publishGate={publishGate} />
+        <p className="text-sm leading-6 text-text-secondary">{nextHint}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {showApprovalHint ? <VersionLifecycleExplainer phase="approval" /> : null}
+          {showPublicationHint ? <VersionLifecycleExplainer phase="publication" /> : null}
+          {showActivationHint ? <VersionLifecycleExplainer phase="activation" /> : null}
+        </div>
       </div>
 
       {version.isOperationalForCompany ? (
@@ -462,37 +625,56 @@ export function VersionWorkflowSection({
           <p className="mt-1 text-xs text-text-primary">
             وضعیت انتشار: {orgStructureVersionStatusLabel[version.status] ?? version.status}
             {version.status === "SUPERSEDED"
-              ? " (نسخه رسمی جدیدتری منتشر شده؛ این نسخه هنوز روی Live نشسته است تا عملیاتی‌سازی نسخهٔ دیگر)"
+              ? " (نسخه رسمی جدیدتری منتشر شده؛ ساختار عملیاتی هنوز روی این نسخه است تا عملیاتی‌سازی نسخهٔ دیگر)"
               : null}
           </p>
         </div>
       ) : null}
 
-      {publishContinuationVisible ? (
-        <div
-          className="rounded-xl border border-warning/40 bg-warning/5 px-3 py-3 text-sm"
-          role="status"
-        >
-          <p className="font-bold text-text-primary">تأیید انجام شد — انتشار ناتمام مانده</p>
-          <p className="mt-1 text-text-secondary">{approvePublishPartial}</p>
-          <p className="mt-2 text-xs text-text-secondary">
-            نسخه اکنون در وضعیت «تأییدشده» است. پنل انتشار باز است؛ پس از رفع موارد، انتشار را
-            تکمیل کنید.
-          </p>
-          {!actionPanelOpen ? (
-            <Button
-              type="button"
-              variant="primary"
-              className="mt-3"
-              onClick={() => setActionPanelOpen(true)}
-            >
-              ادامه انتشار نسخه
-            </Button>
-          ) : null}
-        </div>
+      {showApprovedNextActionCard ? (
+        <VersionWorkflowNextActionCard
+          lifecycleLabel={orgStructureVersionStatusLabel[version.status] ?? version.status}
+          publishGate={publishGate}
+          criticalCount={publishCriticalCount}
+          warningCount={publishWarningCount}
+          canReturnForCorrection={canReturnForCorrection && returnForCorrectionEligible}
+          canPublish={canPublish}
+          onReturnForCorrection={openReturnForCorrection}
+          onOpenPublish={() => setActionPanelOpen(true)}
+          onViewSnapshot={onViewSnapshot}
+          onRetryPreflight={retryPublishPreflight}
+          partialApproveDetail={
+            approvePublishPartial && publishGate === "blocked" ? approvePublishPartial : null
+          }
+          publishPanelOpen={actionPanelOpen}
+          onClosePublishPanel={() => setActionPanelOpen(false)}
+          workflowCapabilitiesLoading={workflowCapabilitiesLoading}
+        />
       ) : null}
 
-      {primaryLabel && !locked ? (
+      {showStandalonePublishPreflight ? (
+        <PublishPreflightDisplay
+          preflight={preflightQuery.data ?? null}
+          loading={preflightQuery.isLoading}
+          error={preflightQuery.isError}
+          phase="PUBLISH"
+          versionStatus={version.status}
+          canCreateVersion={canManageDraft}
+          canReturnForCorrection={canReturnForCorrection}
+          suppressCorrectionCtas
+          enableConflictExplorer
+          onNavigateDraftStep={onOpenDraft ? (step) => onOpenDraft(step) : undefined}
+          onCreateVersionFromThis={onCreateVersionFromThis}
+          onViewSnapshot={onViewSnapshot}
+          onRetry={retryPublishPreflight}
+          errorMessage={getApiErrorMessage(
+            preflightQuery.error,
+            "بررسی قبل از انتشار ناموفق بود.",
+          )}
+        />
+      ) : null}
+
+      {showLegacyPrimaryButton ? (
         <div className="flex flex-wrap items-center gap-2">
           {!actionPanelOpen ? (
             <Button
@@ -521,7 +703,10 @@ export function VersionWorkflowSection({
         </div>
       ) : null}
 
-      {actionPanelOpen && panelMode && !locked ? (
+      {actionPanelOpen &&
+      panelMode &&
+      !locked &&
+      !(version.status === "APPROVED" && panelMode === "publish-only" && publishGate !== "ready") ? (
         <div className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3">
           <h4 className="text-sm font-bold text-text-primary">
             {primaryWorkflowActionLabel(panelMode)}
@@ -542,6 +727,7 @@ export function VersionWorkflowSection({
             operationalVersionNumber={operationalVersion?.versionNumber ?? null}
             operationalTitle={operationalVersion?.title ?? null}
             enabled={showOperationalDiff}
+            onViewDraftSnapshot={onViewSnapshot}
           />
 
           {panelMode === "approve-only" && canApprove && !canPublish ? (
@@ -583,47 +769,33 @@ export function VersionWorkflowSection({
 
           {(showPublishPanel && panelMode !== "activate") ||
           panelMode === "approve-and-publish" ? (
-            <p className="text-xs text-text-secondary">
-              انتشار Snapshot رسمی را قفل می‌کند و ساختار عملیاتی (Live) را تغییر{" "}
-              <strong className="font-semibold text-text-primary">نمی‌دهد</strong>.
-            </p>
-          ) : null}
-
-          {(version.status === "APPROVED" && actionPanelOpen) ||
-          approvePublishPartial != null ? (
-            <>
-              <PublishPreflightDisplay
-                preflight={preflightQuery.data ?? null}
-                loading={preflightQuery.isLoading}
-                phase="PUBLISH"
-              />
-              {preflightQuery.isError ? (
-                <p className="text-sm text-danger">
-                  {getApiErrorMessage(preflightQuery.error, "پیش‌پرواز ناموفق بود.")}
-                </p>
-              ) : null}
-              <label className="flex items-start gap-2 text-sm text-text-secondary">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={publishConfirm}
-                  onChange={(e) => setPublishConfirm(e.target.checked)}
-                  disabled={panelMode === "approve-and-publish" ? false : publishCheckboxDisabled}
-                />
-                <span>
-                  {panelMode === "approve-and-publish"
-                    ? "تأیید نهایی: ثبت مصوبه و انتشار رسمی این نسخه را می‌خواهم (هر دو مرحله پشت‌سرهم)."
-                    : "تأیید می‌کنم این نسخه رسماً منتشر شود (بدون تغییر ساختار عملیاتی)."}
+            <p className="text-xs leading-5 text-text-secondary">
+              با انتشار، نسخه رسمی ثبت و قفل می‌شود. ساختار عملیاتی شرکت تا مرحلهٔ
+              عملیاتی‌سازی عوض نمی‌شود.
+              {version.status === "PROPOSED" && panelMode === "approve-and-publish" ? (
+                <span className="mt-1 block">
+                  پس از تأیید، «بررسی قبل از انتشار» به‌صورت خودکار اجرا می‌شود.
                 </span>
-              </label>
-            </>
+              ) : null}
+            </p>
           ) : null}
 
-          {approvePublishPartial && actionPanelOpen ? (
-            <p className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-sm text-warning">
-              مرحله تأیید موفق بود. انتشار تکمیل نشد — جزئیات در بالا آمده است. پس از رفع موارد،
-              «اجرای انتشار» را بزنید.
-            </p>
+          {(panelMode === "approve-and-publish" && version.status === "PROPOSED") ||
+          (version.status === "APPROVED" && actionPanelOpen && publishGate === "ready") ? (
+            <label className="flex items-start gap-2 text-sm text-text-secondary">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={publishConfirm}
+                onChange={(e) => setPublishConfirm(e.target.checked)}
+                disabled={panelMode === "approve-and-publish" ? false : publishCheckboxDisabled}
+              />
+              <span>
+                {panelMode === "approve-and-publish"
+                  ? "تأیید نهایی: ثبت مصوبه و انتشار رسمی این نسخه را می‌خواهم (هر دو مرحله پشت‌سرهم)."
+                  : "تأیید می‌کنم این نسخه رسماً منتشر شود (بدون تغییر ساختار عملیاتی)."}
+              </span>
+            </label>
           ) : null}
 
           {panelMode === "activate" ? (
@@ -635,13 +807,21 @@ export function VersionWorkflowSection({
               <PublishPreflightDisplay
                 preflight={activatePreflightQuery.data ?? null}
                 loading={activatePreflightQuery.isLoading}
+                error={activatePreflightQuery.isError}
                 phase="ACTIVATE"
+                versionStatus={version.status}
+                canCreateVersion={canManageDraft}
+                onNavigateDraftStep={
+                  onOpenDraft ? (step) => onOpenDraft(step) : undefined
+                }
+                onCreateVersionFromThis={onCreateVersionFromThis}
+                onViewSnapshot={onViewSnapshot}
               />
               {activatePreflightQuery.isError ? (
-                <p className="text-sm text-danger">
+                <p className="sr-only">
                   {getApiErrorMessage(
                     activatePreflightQuery.error,
-                    "پیش‌پرواز عملیاتی‌سازی ناموفق بود.",
+                    "بررسی قبل از عملیاتی‌سازی ناموفق بود.",
                   )}
                 </p>
               ) : null}
@@ -667,16 +847,21 @@ export function VersionWorkflowSection({
 
           <div className="flex flex-wrap gap-2">
             {panelMode === "approve-and-publish" && canApprove && canPublish ? (
-              <Button
-                type="button"
-                variant="primary"
-                disabled={!approvePublishReady}
-                onClick={() => approveAndPublishMutation.mutate()}
-              >
-                {approveAndPublishMutation.isPending
-                  ? "در حال تأیید و انتشار…"
-                  : "اجرای تأیید و انتشار"}
-              </Button>
+              <div className="w-full space-y-1 sm:w-auto">
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={!approvePublishReady}
+                  onClick={() => approveAndPublishMutation.mutate()}
+                >
+                  {approveAndPublishMutation.isPending
+                    ? "در حال تأیید و انتشار…"
+                    : "اجرای تأیید و انتشار"}
+                </Button>
+                {!approvePublishReady ? (
+                  <WorkflowActionDisabledHint reasons={approvePublishDisabledReasons} />
+                ) : null}
+              </div>
             ) : null}
             {panelMode === "approve-only" && canApprove ? (
               <Button
@@ -688,27 +873,39 @@ export function VersionWorkflowSection({
                 {approveOnlyMutation.isPending ? "در حال تأیید…" : "اجرای تأیید نسخه"}
               </Button>
             ) : null}
-            {(panelMode === "publish-only" || showPublishPanel) &&
+            {panelMode === "publish-only" &&
             version.status === "APPROVED" &&
-            canPublish ? (
-              <Button
-                type="button"
-                variant="primary"
-                disabled={!publishReady}
-                onClick={() => publishMutation.mutate()}
-              >
-                {publishMutation.isPending ? "در حال انتشار…" : "اجرای انتشار"}
-              </Button>
+            canPublish &&
+            publishGate === "ready" &&
+            actionPanelOpen ? (
+              <div className="w-full space-y-1 sm:w-auto">
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={!publishReady}
+                  onClick={() => publishMutation.mutate()}
+                >
+                  {publishMutation.isPending ? "در حال انتشار…" : "اجرای انتشار"}
+                </Button>
+                {!publishReady ? (
+                  <WorkflowActionDisabledHint reasons={publishDisabledReasons} />
+                ) : null}
+              </div>
             ) : null}
             {panelMode === "activate" && canActivate ? (
-              <Button
-                type="button"
-                variant="primary"
-                disabled={!activateReady}
-                onClick={() => activateMutation.mutate()}
-              >
-                {activateMutation.isPending ? "در حال عملیاتی‌سازی…" : "اجرای عملیاتی‌سازی"}
-              </Button>
+              <div className="w-full space-y-1 sm:w-auto">
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={!activateReady}
+                  onClick={() => activateMutation.mutate()}
+                >
+                  {activateMutation.isPending ? "در حال عملیاتی‌سازی…" : "اجرای عملیاتی‌سازی"}
+                </Button>
+                {!activateReady ? (
+                  <WorkflowActionDisabledHint reasons={activateDisabledReasons} />
+                ) : null}
+              </div>
             ) : null}
           </div>
         </div>
@@ -728,7 +925,7 @@ export function VersionWorkflowSection({
           canApprove={canApprove}
           canPublish={canPublish}
           canActivate={canActivate}
-          hasPrimaryAction={Boolean(primaryLabel)}
+          hasPrimaryAction={showLegacyPrimaryButton}
         />
       ) : null}
 
@@ -739,12 +936,28 @@ export function VersionWorkflowSection({
         onOpenDraft={onOpenDraft}
       />
 
-      <VersionDraftMetaLifecycleSection
+      <ReturnForCorrectionDialog
         companyId={companyId}
         version={version}
-        canManage={canManageDraft}
-        onDeleted={onVersionDeleted}
+        open={returnForCorrectionOpen}
+        onClose={() => setReturnForCorrectionOpen(false)}
+        onSuccess={() => {
+          setActionPanelOpen(false);
+          setApprovePublishPartial(null);
+          onReturnedForCorrection?.();
+        }}
       />
+
+      {version.status === "PROPOSED" && canManageDraft ? (
+        <VersionDraftMetaLifecycleSection
+          companyId={companyId}
+          version={version}
+          canManage={canManageDraft}
+          showDeleteZone
+          layout="inline"
+          onDeleted={onVersionDeleted}
+        />
+      ) : null}
 
       <div className="space-y-3 rounded-xl border border-border bg-background/30 p-3">
         <h4 className="text-sm font-bold text-text-primary">خط زمانی نسخه</h4>
@@ -782,15 +995,16 @@ export function VersionWorkflowSection({
           onToggle={(e) => setShowReapply((e.target as HTMLDetailsElement).open)}
         >
           <summary className="cursor-pointer font-semibold text-text-primary">
-            بازاعمال Snapshot (پیشرفته)
+            بازاعمال نسخه (پیشرفته)
           </summary>
           <p className="mt-2 text-xs text-text-secondary">
-            همان نسخه عملیاتی را دوباره روی Live اعمال می‌کند — فقط در صورت نیاز فنی.
+            همان نسخه را دوباره روی ساختار عملیاتی اعمال می‌کند — فقط در صورت نیاز فنی.
           </p>
           <PublishPreflightDisplay
             preflight={activatePreflightQuery.data ?? null}
             loading={activatePreflightQuery.isLoading}
             phase="ACTIVATE"
+            versionStatus={version.status}
           />
           <label className="mt-2 flex items-start gap-2 text-sm text-text-secondary">
             <input
@@ -814,7 +1028,7 @@ export function VersionWorkflowSection({
             disabled={!reapplyReady}
             onClick={() => reapplyMutation.mutate()}
           >
-            {reapplyMutation.isPending ? "در حال بازاعمال…" : "بازاعمال Snapshot"}
+            {reapplyMutation.isPending ? "در حال بازاعمال…" : "بازاعمال روی ساختار عملیاتی"}
           </Button>
         </details>
       ) : null}
@@ -827,7 +1041,7 @@ export function VersionWorkflowSection({
 
       {version.status === "PUBLISHED" || version.status === "SUPERSEDED" ? (
         <p className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm text-text-secondary">
-          Snapshot این نسخه فقط‌خواندنی است.
+          محتوای ثبت‌شده این نسخه فقط‌خواندنی است.
         </p>
       ) : null}
     </section>
@@ -847,14 +1061,14 @@ function SnapshotSummaryStrip({
     return (
       <p className="flex items-center gap-2 text-xs text-text-secondary">
         <LoaderCircle className="size-3.5 animate-spin" />
-        در حال بارگذاری خلاصه Snapshot…
+        در حال بارگذاری خلاصه نسخه ثبت‌شده…
       </p>
     );
   }
   if (!content) {
     return (
       <button type="button" className="text-xs font-semibold text-primary" onClick={onViewSnapshot}>
-        مشاهده Snapshot برای مرور محتوا
+        مشاهده نسخه ثبت‌شده برای مرور محتوا
       </button>
     );
   }
@@ -867,7 +1081,7 @@ function SnapshotSummaryStrip({
         {toFarsiNumber(String(content.positionRelations.length))} رابطه
       </span>
       <button type="button" className="font-semibold text-primary" onClick={onViewSnapshot}>
-        جزئیات Snapshot
+        جزئیات نسخه ثبت‌شده
       </button>
     </div>
   );
@@ -895,28 +1109,32 @@ function ApproveFieldsBlock({
   return (
     <div className="space-y-2">
       <p className="text-xs text-text-secondary">
-        تاریخ مصوبه تاریخ رسمی نسخه است (می‌تواند در گذشته باشد). تغییر Live فقط پس از انتشار و
-        عملیاتی‌سازی انجام می‌شود.
+        تاریخ مصوبه تاریخ رسمی نسخه است (می‌تواند در گذشته باشد). تغییر ساختار عملیاتی شرکت فقط
+        پس از انتشار و عملیاتی‌سازی انجام می‌شود.
       </p>
       <label className="block text-sm font-medium">
         تاریخ مصوبه *
-        <input
-          type="date"
-          max={decreeTodayMax}
-          className="mt-1 w-full max-w-xs rounded-xl border border-border bg-background px-3 py-2 text-sm"
-          value={effectiveFrom}
-          onChange={(e) => setEffectiveFrom(e.target.value)}
-        />
+        <div className="mt-1 max-w-xs">
+          <PersianDatePicker
+            required
+            openOnFocus={false}
+            value={effectiveFrom}
+            onChange={setEffectiveFrom}
+            maxGregorianDate={decreeTodayMax}
+            invalid={approveDateInFuture}
+            className="rounded-xl border border-border bg-input px-3 py-2 text-sm"
+          />
+        </div>
       </label>
       {approveDateInFuture ? (
         <p className="text-sm text-danger">
-          تاریخ مصوبه نمی‌تواند بعد از امروز ({toFarsiNumber(decreeTodayMax)}) باشد.
+          تاریخ مصوبه نمی‌تواند بعد از امروز ({formatPersianDate(decreeTodayMax)}) باشد.
         </p>
       ) : null}
       <label className="block text-sm font-medium">
         مرجع مصوبه
         <input
-          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
           value={resolutionReference}
           onChange={(e) => setResolutionReference(e.target.value)}
         />
@@ -924,7 +1142,7 @@ function ApproveFieldsBlock({
       <label className="block text-sm font-medium">
         یادداشت تأیید
         <textarea
-          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
           rows={2}
           value={approvalNote}
           onChange={(e) => setApprovalNote(e.target.value)}
@@ -1110,7 +1328,7 @@ function VersionMetaSummary({
           className="text-right text-sm font-semibold text-primary"
           onClick={onViewSnapshot}
         >
-          مشاهده Snapshot (فقط‌خواندنی)
+          مشاهده نسخه ثبت‌شده (فقط‌خواندنی)
         </button>
       </div>
     </div>
@@ -1133,7 +1351,7 @@ function MetaFields({
           {v.createdByName ? ` — ${v.createdByName}` : ""}
         </div>
         <div>
-          <span className="text-text-secondary">Snapshot تاریخ: </span>
+          <span className="text-text-secondary">تاریخ ثبت نسخه: </span>
           {formatPersianDate(v.captureAsOfDate)}
         </div>
       </div>

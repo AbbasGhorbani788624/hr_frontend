@@ -963,6 +963,33 @@ export function evaluateeAssignmentsForHeroSwitcher(
   return inCycle.length > 0 ? inCycle : [hero];
 }
 
+const assignmentCloseReasonLabels: Record<string, string> = {
+  INITIAL_GOAL_AGREEMENT_EXPIRED: "پایان مهلت مرحله آغاز بدون توافق و قفل اهداف",
+  PHASE_TASKS_INCOMPLETE: "تکمیل‌نشدن کارهای مرحله نهایی (مثلاً ارسال نشدن فرم)",
+  ADMIN_CANCELLED: "لغو توسط مدیر شرکت",
+  OTHER: "سایر",
+};
+
+export function evaluationAssignmentCloseReasonLabel(
+  closeReason: string | null | undefined,
+) {
+  if (!closeReason) {
+    return "نامشخص";
+  }
+  return assignmentCloseReasonLabels[closeReason] ?? closeReason;
+}
+
+export function formatStoppedAssignmentCloseReason(
+  closeReason: string | null | undefined,
+  closeReasonDetail: string | null | undefined,
+) {
+  const detail = formatAssignmentCloseReasonDetail(closeReason, closeReasonDetail);
+  if (detail) {
+    return detail;
+  }
+  return evaluationAssignmentCloseReasonLabel(closeReason);
+}
+
 export function formatAssignmentCloseReasonDetail(
   closeReason: string | null | undefined,
   closeReasonDetail: string | null | undefined,

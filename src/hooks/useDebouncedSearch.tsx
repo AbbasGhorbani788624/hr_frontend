@@ -59,7 +59,7 @@ export type DebouncedSearchFieldProps = {
 };
 
 const defaultInputClass =
-  "h-10 w-full rounded-xl border border-border bg-background py-2 pr-10 pl-3 text-sm text-text-primary placeholder:text-text-secondary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "h-10 w-full rounded-xl border border-border bg-input py-2 pr-10 pl-3 text-sm text-text-primary placeholder:text-text-secondary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 /** فیلد جست‌وجو با آیکن — بدون دکمه ارسال جدا. */
 export function DebouncedSearchField({

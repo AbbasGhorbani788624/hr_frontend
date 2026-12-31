@@ -88,7 +88,7 @@ export function PerformanceGoalsGoalsList({
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="جستجو در عنوان، کد یا توضیحات…"
-              className="h-9 w-full rounded-lg border border-border bg-background pe-9 ps-3 text-sm"
+              className="h-9 w-full rounded-lg border border-border bg-input pe-9 ps-3 text-sm"
             />
           </div>
           {showAddButton && !loading ? (
@@ -145,7 +145,7 @@ export function PerformanceGoalsGoalsList({
         <>
           <div className="data-table-viewport rounded-xl border border-border">
             <table className={`min-w-[40rem] ${dataTableClassName}`}>
-              <thead className="border-b border-border bg-background text-xs text-text-secondary">
+              <thead className="border-b border-border bg-table-header text-xs text-text-secondary">
                 <tr>
                   <th className={dataTableHeadCellClassName}>کد</th>
                   <th className={dataTableHeadCellClassName}>عنوان</th>

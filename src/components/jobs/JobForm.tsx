@@ -47,7 +47,7 @@ export type JobRecord = JobReference & {
 type FieldErrors = Record<string, string | undefined>;
 
 const inputClassName =
-  "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 const emptyValues: JobFormValues = {
   title: "",
@@ -607,7 +607,7 @@ export function JobForm({
           type="button"
           disabled={isSaving}
           onClick={onCancel}
-          className="flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-60"
+          className="flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-60"
         >
           <X className="size-4" aria-hidden="true" />
           انصراف

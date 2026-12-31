@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { LoaderCircle, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { NotificationListItem } from "../components/notifications/NotificationListItem";
 import { Button } from "../components/ui/Button";
 import {
@@ -29,9 +30,18 @@ const FILTER_OPTIONS: { value: NotificationListFilter; label: string }[] = [
   { value: "action_required", label: "نیازمند اقدام" },
 ];
 
+const FILTER_FROM_URL: Record<string, NotificationListFilter> = {
+  all: "all",
+  unread: "unread",
+  action_required: "action_required",
+};
+
 export function NotificationsInboxPage() {
   const queryClient = useQueryClient();
-  const [filter, setFilter] = useState<NotificationListFilter>("all");
+  const [searchParams] = useSearchParams();
+  const initialFilter =
+    FILTER_FROM_URL[searchParams.get("filter") ?? ""] ?? "all";
+  const [filter, setFilter] = useState<NotificationListFilter>(initialFilter);
   const [markingReadId, setMarkingReadId] = useState<string | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 

@@ -376,7 +376,7 @@ export function CompetencyProfileWorkflow({
                     setSelectedCompetencyId(event.target.value);
                     setSelectedLevelId("");
                   }}
-                  className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
+                  className="h-10 rounded-xl border border-border bg-input px-3 text-sm"
                 >
                   <option value="">شایستگی…</option>
                   {(competenciesQuery.data ?? []).map((item) => (
@@ -389,7 +389,7 @@ export function CompetencyProfileWorkflow({
                   value={selectedLevelId}
                   disabled={!selectedCompetencyId}
                   onChange={(event) => setSelectedLevelId(event.target.value)}
-                  className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
+                  className="h-10 rounded-xl border border-border bg-input px-3 text-sm"
                 >
                   <option value="">سطح مورد انتظار…</option>
                   {(levelsQuery.data ?? []).map((level) => (
@@ -404,7 +404,7 @@ export function CompetencyProfileWorkflow({
                     <Select
                       value={importance}
                       onChange={(event) => setImportance(event.target.value)}
-                      className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
+                      className="h-10 rounded-xl border border-border bg-input px-3 text-sm"
                     >
                       {Object.entries(importanceLabel).map(([value, label]) => (
                         <option key={value} value={value}>
@@ -416,14 +416,14 @@ export function CompetencyProfileWorkflow({
                       value={weight}
                       onChange={(event) => setWeight(event.target.value)}
                       placeholder="وزن"
-                      className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
+                      className="h-10 rounded-xl border border-border bg-input px-3 text-sm"
                     />
                     <Select
                       value={assessmentMethod}
                       onChange={(event) =>
                         setAssessmentMethod(event.target.value)
                       }
-                      className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
+                      className="h-10 rounded-xl border border-border bg-input px-3 text-sm"
                     >
                       <option value="">روش ارزیابی (اختیاری)…</option>
                       {Object.entries(competencyAssessmentMethodLabel).map(
@@ -439,7 +439,7 @@ export function CompetencyProfileWorkflow({
                       onChange={(event) => setDescription(event.target.value)}
                       placeholder="توضیحات (اختیاری)"
                       rows={2}
-                      className="sm:col-span-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                      className="sm:col-span-2 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
                     />
                   </>
                 ) : null}

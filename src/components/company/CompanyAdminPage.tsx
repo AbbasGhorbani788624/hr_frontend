@@ -59,7 +59,7 @@ export function CompanyAdminPage({
         <Select
           value={companyId}
           onChange={(event) => setCompanyId(event.currentTarget.value)}
-          className="mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal text-text-primary"
+          className="mt-2 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm font-normal text-text-primary"
         >
           <option value="">انتخاب شرکت…</option>
           {adminCompanies.map((company) => (
@@ -100,7 +100,7 @@ export function CompanyAdminPage({
         />
       )}
       {guide ? (
-        <p className="rounded-xl border border-primary/20 bg-primary-light/30 px-3 py-2 text-xs leading-6 text-text-primary">
+        <p className="rounded-xl border border-primary/20 bg-surface-selected px-3 py-2 text-xs leading-6 text-text-primary">
           {guide}
         </p>
       ) : null}

@@ -5,7 +5,7 @@ export type PageHeaderVariant = "default" | "compact";
 type PageHeaderProps = {
   eyebrow?: string;
   title: string;
-  description?: string;
+  description?: ReactNode;
   actions?: ReactNode;
   variant?: PageHeaderVariant;
 };
@@ -42,13 +42,13 @@ export function PageHeader({
             {title}
           </h1>
           {description ? (
-            <p
+            <div
               className={`text-sm leading-6 text-text-secondary ${
                 isCompact ? "mt-1" : "mt-2"
               }`}
             >
               {description}
-            </p>
+            </div>
           ) : null}
         </div>
         {actions ? (

@@ -113,6 +113,29 @@ function pushStatusHistoryEvent(
     return;
   }
 
+  if (
+    row.fromStatus === "APPROVED" &&
+    row.toStatus === "PROPOSED" &&
+    meta?.eventType === "RETURNED_FOR_CORRECTION"
+  ) {
+    events.push({
+      id: row.id,
+      at: row.changedAt,
+      kind: "correction",
+      title: "بازگرداندن برای اصلاح",
+      actorName: actor,
+      outcome: "پیشنهادی — در انتظار تأیید مجدد",
+      details: [
+        row.note,
+        meta.correctionReason ? `دلیل: ${String(meta.correctionReason)}` : null,
+        meta.invalidatedApproval?.approvedAt
+          ? `تأیید قبلی (ابطال‌شده): ${String(meta.invalidatedApproval.approvedAt).slice(0, 10)}`
+          : null,
+      ].filter((line): line is string => Boolean(line)),
+    });
+    return;
+  }
+
   if (row.fromStatus === "PROPOSED" && row.toStatus === "APPROVED") {
     events.push({
       id: row.id,

@@ -6,8 +6,9 @@
 }
 
 .ai-studio .chat-message-assistant {
-  border: 1px solid color-mix(in srgb, var(--app-border) 90%, transparent);
-  background: color-mix(in srgb, var(--app-surface) 88%, var(--app-background));
+  border: 1px solid var(--app-border);
+  background: var(--app-surface-elevated);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--app-text-primary) 5%, transparent);
 }
 
 .ai-studio .gui-root,

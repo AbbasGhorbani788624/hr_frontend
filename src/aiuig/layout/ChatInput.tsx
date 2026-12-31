@@ -69,7 +69,7 @@ export function ChatInput({
   }
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background/95 to-transparent px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-10 sm:px-6 sm:pb-5">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 border-t border-border bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-5">
       <div className="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col gap-2">
         {showFormBuilderToggle ? (
           <AiChatFormBuilderPanel
@@ -94,7 +94,7 @@ export function ChatInput({
             </Button>
           ) : null}
         </div>
-        <div className="chat-composer-bar flex min-w-0 gap-1.5 rounded-[1.75rem] border border-border/80 bg-card/95 p-1.5 shadow-lg shadow-black/10 backdrop-blur transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
+        <div className="chat-composer-bar flex min-w-0 gap-1.5 rounded-[1.75rem] border border-border bg-surface-elevated p-1.5 shadow-md transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-focus-ring/25">
           <Textarea
             ref={textareaRef}
             value={value}

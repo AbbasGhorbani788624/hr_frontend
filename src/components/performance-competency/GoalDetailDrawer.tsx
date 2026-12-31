@@ -238,7 +238,7 @@ export function GoalDetailDrawer({
                 <Input
                   value={form.title ?? ""}
                   onChange={(e) => updateForm({ title: e.target.value })}
-                  className="h-10 w-full rounded-xl border border-border bg-background px-3"
+                  className="h-10 w-full rounded-xl border border-border bg-input px-3"
                 />
               </label>
               <label className="block space-y-1">
@@ -247,7 +247,7 @@ export function GoalDetailDrawer({
                   value={form.description ?? ""}
                   rows={3}
                   onChange={(e) => updateForm({ description: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2"
+                  className="w-full rounded-xl border border-border bg-input px-3 py-2"
                 />
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -258,7 +258,7 @@ export function GoalDetailDrawer({
                     onChange={(e) =>
                       updateForm({ measurementMethod: e.target.value })
                     }
-                    className="h-10 w-full rounded-xl border border-border bg-background px-3"
+                    className="h-10 w-full rounded-xl border border-border bg-input px-3"
                   />
                 </label>
                 <label className="block space-y-1">
@@ -268,7 +268,7 @@ export function GoalDetailDrawer({
                     decimal
                     value={form.targetValue ?? ""}
                     onValueChange={(value) => updateForm({ targetValue: value })}
-                    className="h-10 w-full rounded-xl border border-border bg-background px-3"
+                    className="h-10 w-full rounded-xl border border-border bg-input px-3"
                   />
                 </label>
                 <label className="block space-y-1">
@@ -276,7 +276,7 @@ export function GoalDetailDrawer({
                   <Input
                     value={form.unit ?? ""}
                     onChange={(e) => updateForm({ unit: e.target.value })}
-                    className="h-10 w-full rounded-xl border border-border bg-background px-3"
+                    className="h-10 w-full rounded-xl border border-border bg-input px-3"
                   />
                 </label>
                 <label className="block space-y-1">
@@ -286,7 +286,7 @@ export function GoalDetailDrawer({
                     decimal
                     value={form.weight ?? ""}
                     onValueChange={(value) => updateForm({ weight: value })}
-                    className="h-10 w-full rounded-xl border border-border bg-background px-3"
+                    className="h-10 w-full rounded-xl border border-border bg-input px-3"
                   />
                 </label>
                 <label className="block space-y-1">
@@ -297,7 +297,7 @@ export function GoalDetailDrawer({
                     onValueChange={(value) =>
                       updateForm({ priority: value ? Number(value) : null })
                     }
-                    className="h-10 w-full rounded-xl border border-border bg-background px-3"
+                    className="h-10 w-full rounded-xl border border-border bg-input px-3"
                   />
                 </label>
               </div>
@@ -315,7 +315,7 @@ export function GoalDetailDrawer({
                 {definition.qualitativeCriteria.map((row) => (
                   <li
                     key={row.id}
-                    className="rounded-lg border border-border bg-background px-3 py-2"
+                    className="rounded-lg border border-border bg-input px-3 py-2"
                   >
                     <p className="font-medium text-text-primary">{row.title}</p>
                     {row.description ? (
@@ -331,7 +331,7 @@ export function GoalDetailDrawer({
               </ul>
             </section>
           ) : isQualitativeGoal ? (
-            <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-text-primary">
+            <p className="rounded-xl border border-warning/40 bg-warning-subtle px-3 py-2 text-xs text-warning">
               این هدف «کیفی» است اما هنوز معیار تحقق کیفی ثبت نشده. از ویرایش کامل
               هدف در فهرست، حداقل یک معیار (مثلاً تحقق کامل / نسبی) اضافه کنید.
             </p>

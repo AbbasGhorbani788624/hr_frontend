@@ -28,7 +28,7 @@ type EmployeeFormFieldsProps = {
 };
 
 const inputClassName =
-  "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none transition-colors placeholder:text-text-secondary/70 focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none transition-colors placeholder:text-text-secondary/70 focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 function FieldGroup({
   title,
@@ -219,7 +219,7 @@ function TextAreaField({
         onChange={(event) => onChange(event.currentTarget.value)}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
-        className={`min-h-28 w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-text-primary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15 ${
+        className={`min-h-28 w-full resize-y rounded-xl border border-border bg-input px-3 py-2.5 text-sm text-text-primary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15 ${
           error ? "border-danger focus:border-danger focus:ring-danger/15" : ""
         }`}
       />

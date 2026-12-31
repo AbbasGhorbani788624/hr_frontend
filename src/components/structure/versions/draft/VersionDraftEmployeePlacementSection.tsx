@@ -15,7 +15,6 @@ import {
 import { DebouncedSearchField, useDebouncedSearch } from "../../../../hooks/useDebouncedSearch";
 import { PaginationControls } from "../../../ui/PaginationControls";
 import { formatPersianDate } from "../../../profile/profileTableUtils";
-import { VersionDraftImportWizard } from "./VersionDraftImportWizard";
 
 const pageSize = 10;
 
@@ -105,7 +104,7 @@ export function VersionDraftEmployeePlacementSection({
       setPlacementEmployeeId(null);
       await adapter.invalidateQueries();
       await onMutated();
-      await listQuery.refetch();
+      await Promise.all([listQuery.refetch(), catalogsQuery.refetch()]);
     },
     onError: (error) => toast.error(getApiErrorMessage(error, "ذخیره انتساب ناموفق بود")),
   });
@@ -192,7 +191,7 @@ export function VersionDraftEmployeePlacementSection({
           <label className="text-xs font-semibold text-text-secondary">
             فیلتر پست (Snapshot)
             <select
-              className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+              className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm"
               value={filterPositionId}
               onChange={(event) => setFilterPositionId(event.target.value)}
             >
@@ -208,7 +207,7 @@ export function VersionDraftEmployeePlacementSection({
           <label className="text-xs font-semibold text-text-secondary">
             فیلتر شغل (Snapshot)
             <select
-              className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+              className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm"
               value={filterJobId}
               onChange={(event) => setFilterJobId(event.target.value)}
             >
@@ -288,16 +287,6 @@ export function VersionDraftEmployeePlacementSection({
         />
       </section>
 
-      <VersionDraftImportWizard
-        companyId={companyId}
-        versionId={versionId}
-        onImported={async () => {
-          await adapter.invalidateQueries();
-          await onMutated();
-          await listQuery.refetch();
-        }}
-      />
-
       <Modal
         isOpen={Boolean(placementEmployeeId)}
         onClose={() => setPlacementEmployeeId(null)}
@@ -307,7 +296,7 @@ export function VersionDraftEmployeePlacementSection({
           <label className="block">
             <span className="text-text-secondary">پست</span>
             <select
-              className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3"
+              className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3"
               value={placementForm.positionEntityId}
               onChange={(event) =>
                 setPlacementForm((form) => ({ ...form, positionEntityId: event.target.value }))
@@ -325,7 +314,7 @@ export function VersionDraftEmployeePlacementSection({
           <label className="block">
             <span className="text-text-secondary">شغل</span>
             <select
-              className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3"
+              className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3"
               value={placementForm.jobEntityId}
               onChange={(event) =>
                 setPlacementForm((form) => ({ ...form, jobEntityId: event.target.value }))
@@ -342,7 +331,7 @@ export function VersionDraftEmployeePlacementSection({
           <label className="block">
             <span className="text-text-secondary">واحد کاری</span>
             <select
-              className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3"
+              className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3"
               value={placementForm.workDepartmentEntityId}
               onChange={(event) =>
                 setPlacementForm((form) => ({

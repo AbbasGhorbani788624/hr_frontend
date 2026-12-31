@@ -44,10 +44,10 @@ export function SidebarItem({
         <Button
           type="button"
           onClick={onClick}
-          className={`flex min-w-0 flex-1 flex-row items-center rounded-xl text-right text-sm font-medium transition-colors cursor-pointer ${
+          className={`flex min-w-0 flex-1 flex-row items-center rounded-xl text-right text-sm font-medium transition-colors cursor-pointer focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar ${
             isActive
-              ? "bg-primary text-white shadow-sm"
-              : "text-text-secondary hover:bg-primary hover:text-white hover:shadow-sm"
+              ? "bg-primary text-on-status shadow-sm"
+              : "text-text-secondary hover:bg-sidebar-hover hover:text-text-primary"
           } ${
             isCollapsed
               ? "size-10 shrink-0 justify-center"
@@ -70,8 +70,8 @@ export function SidebarItem({
             onClick={onExpand}
             className={`flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
               isActive
-                ? "text-white hover:bg-white/15"
-                : "text-text-secondary group-hover:text-white hover:bg-white/15 hover:text-white"
+                ? "text-on-status hover:bg-white/15"
+                : "text-text-secondary hover:bg-sidebar-hover hover:text-text-primary"
             }`}
             aria-label={`باز و بسته کردن زیرمنوی ${item.label}`}
             aria-expanded={isExpanded}
@@ -89,7 +89,7 @@ export function SidebarItem({
             <Button
               key={child.id}
               type="button"
-              className="block w-full rounded-lg px-3 py-2 text-right text-sm text-text-secondary transition-colors hover:bg-primary hover:text-white hover:shadow-sm"
+              className="block w-full rounded-lg px-3 py-2 text-right text-sm text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary"
             >
               {child.label}
             </Button>

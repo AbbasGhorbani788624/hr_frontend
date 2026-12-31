@@ -77,7 +77,7 @@ export function EvaluationEmployeeMultiSearchPanel({
           value={search}
           onChange={(e) => setSearch(e.currentTarget?.value ?? "")}
           placeholder="نام، نام خانوادگی یا کد پرسنلی…"
-          className="h-10 w-full rounded-xl border border-border bg-background py-1 pe-3 ps-10 text-sm"
+          className="h-10 w-full rounded-xl border border-border bg-input py-1 pe-3 ps-10 text-sm"
         />
       </div>
 
@@ -102,7 +102,7 @@ export function EvaluationEmployeeMultiSearchPanel({
                 }}
                 className={`w-full rounded-lg px-2.5 py-2 text-right text-xs leading-5 transition ${
                   selected
-                    ? "bg-primary-light/25 font-semibold text-primary"
+                    ? "bg-surface-selected font-semibold text-primary"
                     : "text-text-primary hover:bg-surface"
                 }`}
               >

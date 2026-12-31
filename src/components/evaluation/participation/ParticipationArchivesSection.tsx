@@ -341,7 +341,7 @@ function ParticipationArchiveOutcomeMeta({
                 assignment.id,
                 cartableView,
               )}
-              className="inline-flex h-8 items-center rounded-lg border border-border bg-background px-3 text-xs font-semibold text-primary hover:border-primary/40"
+              className="inline-flex h-8 items-center rounded-lg border border-border bg-input px-3 text-xs font-semibold text-primary hover:border-primary/40"
             >
               تحلیل خودارزیابی
             </Link>

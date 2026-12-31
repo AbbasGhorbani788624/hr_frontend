@@ -80,7 +80,7 @@ const trainingTableColumns: ProfileTableColumn<TrainingValues>[] = [
 ];
 
 const inputClassName =
-  "mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60";
+  "mt-2 h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60";
 
 function toValues(
   item: PersonProfileCollectionsResponse["data"]["trainings"][number],

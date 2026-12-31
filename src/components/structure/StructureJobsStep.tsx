@@ -4,16 +4,19 @@ import { JobsManagementSection } from "../jobs/JobsManagementSection";
 export function StructureJobsStep({
   companyId,
   draftVersionId,
+  draftFromBlank,
   onDraftMutated,
 }: {
   companyId: string;
   draftVersionId?: string;
+  draftFromBlank?: boolean;
   onDraftMutated?: () => Promise<void>;
 }) {
   return (
     <div className="space-y-4">
       <JobGradesSetupPanel
         draftVersionId={draftVersionId}
+        draftFromBlank={draftFromBlank}
         onDraftMutated={onDraftMutated}
       />
       {companyId ? (

@@ -23,7 +23,7 @@ function ReadOnlyValue({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-background p-4">
+    <div className="rounded-xl border border-border bg-input p-4">
       <dt className="text-xs font-medium text-text-secondary">{label}</dt>
       <dd className="mt-2 break-words text-sm font-semibold text-text-primary">
         {toFarsiNumber(value) || "ثبت نشده"}
@@ -119,7 +119,7 @@ export function PositionProfileSection() {
   return (
     <section className="space-y-5" dir="rtl">
       {activeAssignment ? (
-        <div className="rounded-2xl border border-primary/30 bg-primary-light/20 p-5">
+        <div className="rounded-2xl border border-primary/30 bg-surface-selected p-5">
           <p className="text-xs font-semibold text-primary">پست فعلی سازمانی</p>
           <p className="mt-1 text-lg font-bold text-text-primary">
             {activeAssignment.position.title}

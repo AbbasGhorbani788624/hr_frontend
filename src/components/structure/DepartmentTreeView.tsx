@@ -48,7 +48,7 @@ function TreeBranch({
           <li key={node.id}>
             <div
               className={`flex flex-wrap items-baseline gap-2 rounded-lg px-2 py-1.5 text-sm ${
-                interactive ? "cursor-pointer hover:bg-background" : ""
+                interactive ? "cursor-pointer hover:bg-surface-hover" : ""
               } ${isSelected ? "bg-primary/10 ring-1 ring-primary/30" : ""}`}
               role={interactive ? "button" : undefined}
               tabIndex={interactive ? 0 : undefined}

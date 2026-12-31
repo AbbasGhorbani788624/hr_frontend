@@ -39,6 +39,8 @@ type PersianDatePickerProps = {
   zIndex?: number;
   /** When false, calendar opens only on click (not focus). Helps avoid focus traps in dense forms. */
   openOnFocus?: boolean;
+  /** Upper bound (Gregorian ISO date YYYY-MM-DD, or datetime when includeTime). */
+  maxGregorianDate?: string;
 };
 
 function toPersianDate(value: string, includeTime: boolean) {
@@ -87,9 +89,13 @@ export function PersianDatePicker({
   portal = true,
   zIndex = portal ? 200 : 2,
   openOnFocus = true,
+  maxGregorianDate,
 }: PersianDatePickerProps) {
   const canClear = clearable ?? !required;
   const displayFormat = includeTime ? "YYYY/MM/DD HH:mm" : "YYYY/MM/DD";
+  const maxDate = maxGregorianDate
+    ? (toPersianDate(maxGregorianDate, includeTime) ?? undefined)
+    : undefined;
 
   return (
     <div className="relative w-full" dir="rtl">
@@ -98,6 +104,7 @@ export function PersianDatePicker({
         onChange={(date) =>
           onChange(date ? toGregorianDate(date, includeTime) : "")
         }
+        maxDate={maxDate}
         calendar={persian}
         locale={persian_fa}
         format={displayFormat}
@@ -127,9 +134,9 @@ export function PersianDatePicker({
             aria-describedby={describedBy}
             onFocus={openOnFocus ? openCalendar : undefined}
             onClick={openCalendar}
-            className={`${className} w-full cursor-pointer ${
+            className={`app-control w-full cursor-pointer ${
               canClear && value ? "pe-9" : ""
-            }`}
+            } ${className}`.trim()}
           />
         )}
       />
@@ -139,7 +146,7 @@ export function PersianDatePicker({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => onChange("")}
           aria-label="پاک کردن تاریخ"
-          className="absolute end-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-text-secondary hover:bg-background hover:text-text-primary"
+          className="absolute end-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-text-secondary hover:bg-surface-hover hover:text-text-primary"
         >
           <X className="size-4" aria-hidden="true" />
         </button>

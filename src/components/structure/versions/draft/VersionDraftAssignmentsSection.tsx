@@ -4,13 +4,7 @@ import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { api, getApiErrorMessage } from "../../../../lib/api";
 import type { OrgStructureVersionContent } from "../../../../lib/orgStructureVersionTypes";
-import {
-  applyDraftEmployeePlacement,
-  applyDraftImport,
-  fetchDraftImportCatalog,
-  fetchDraftImportSources,
-  previewDraftImport,
-} from "../../../../lib/orgStructureVersionDraftApi";
+import { applyDraftEmployeePlacement } from "../../../../lib/orgStructureVersionDraftApi";
 import { effectiveVersionPositionJobLinks } from "../../../../lib/deriveVersionPositionJobLinks";
 import { Button } from "../../../ui/Button";
 import { Modal } from "../../../ui/Modal";
@@ -151,7 +145,7 @@ export function VersionDraftAssignmentsSection({
             {employeesInSnapshot.length === 0 ? (
               <tr>
                 <td className={dataTableBodyCellClassName} colSpan={3}>
-                  هنوز انتسابی در این نسخه نیست؛ از Import یا ثبت دستی استفاده کنید.
+                  هنوز انتسابی در این نسخه نیست؛ با دکمهٔ بالا ثبت دستی کنید.
                 </td>
               </tr>
             ) : (
@@ -185,12 +179,6 @@ export function VersionDraftAssignmentsSection({
         </ul>
       </section>
 
-      <VersionDraftImportBlock
-        companyId={companyId}
-        versionId={versionId}
-        onMutated={onMutated}
-      />
-
       <Modal
         isOpen={placementOpen}
         onClose={() => setPlacementOpen(false)}
@@ -200,7 +188,7 @@ export function VersionDraftAssignmentsSection({
           <label className="block">
             <span className="text-text-secondary">جستجوی کارمند (حداقل ۲ حرف)</span>
             <input
-              className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3"
+              className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3"
               value={employeeSearch}
               onChange={(event) => setEmployeeSearch(event.target.value)}
             />
@@ -228,7 +216,7 @@ export function VersionDraftAssignmentsSection({
           <label className="block">
             <span className="text-text-secondary">پست</span>
             <select
-              className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3"
+              className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3"
               value={placementForm.positionEntityId}
               onChange={(event) =>
                 setPlacementForm((form) => ({ ...form, positionEntityId: event.target.value }))
@@ -246,7 +234,7 @@ export function VersionDraftAssignmentsSection({
           <label className="block">
             <span className="text-text-secondary">شغل</span>
             <select
-              className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3"
+              className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3"
               value={placementForm.jobEntityId}
               onChange={(event) =>
                 setPlacementForm((form) => ({ ...form, jobEntityId: event.target.value }))
@@ -264,7 +252,7 @@ export function VersionDraftAssignmentsSection({
           <label className="block">
             <span className="text-text-secondary">واحد کاری (اختیاری)</span>
             <select
-              className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3"
+              className="mt-1 h-10 w-full rounded-xl border border-border bg-input px-3"
               value={placementForm.workDepartmentEntityId}
               onChange={(event) =>
                 setPlacementForm((form) => ({
@@ -308,202 +296,6 @@ export function VersionDraftAssignmentsSection({
           </Button>
         </div>
       </Modal>
-    </div>
-  );
-}
-
-function VersionDraftImportBlock({
-  companyId,
-  versionId,
-  onMutated,
-}: {
-  companyId: string;
-  versionId: string;
-  onMutated: () => Promise<void>;
-}) {
-  const sourcesQuery = useQuery({
-    queryKey: ["company", companyId, versionId, "draft-import-sources"],
-    queryFn: () => fetchDraftImportSources(companyId, versionId),
-  });
-
-  const [sourceVersionId, setSourceVersionId] = useState<string>("");
-  const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof fetchDraftImportCatalog>> | null>(
-    null,
-  );
-  const [selectedDepts, setSelectedDepts] = useState<string[]>([]);
-  const [selectedPositions, setSelectedPositions] = useState<string[]>([]);
-  const [selectedPosAssignments, setSelectedPosAssignments] = useState<string[]>([]);
-  const [previewResult, setPreviewResult] = useState<Record<string, unknown> | null>(null);
-
-  const sourceKind = sourceVersionId ? ("VERSION" as const) : ("LIVE" as const);
-
-  const loadCatalogMutation = useMutation({
-    mutationFn: () =>
-      fetchDraftImportCatalog(companyId, versionId, {
-        source: sourceKind,
-        sourceVersionId: sourceVersionId || null,
-      }),
-    onSuccess: (data) => {
-      setCatalog(data);
-      setPreviewResult(null);
-    },
-    onError: (error) => toast.error(getApiErrorMessage(error, "بارگذاری فهرست Import ناموفق بود")),
-  });
-
-  const selectionBody = useMemo(
-    () => ({
-      source: sourceKind,
-      sourceVersionId: sourceVersionId || null,
-      departmentEntityIds: selectedDepts,
-      positionEntityIds: selectedPositions,
-      employeePositionAssignmentIds: selectedPosAssignments,
-      employeeJobAssignmentIds: [] as string[],
-      jobEntityIds: [] as string[],
-      includeAncestorDepartments: true,
-      includeJobDependencies: true,
-      includePositionRelations: true,
-    }),
-    [sourceKind, sourceVersionId, selectedDepts, selectedPositions, selectedPosAssignments],
-  );
-
-  const previewMutation = useMutation({
-    mutationFn: () => previewDraftImport(companyId, versionId, selectionBody),
-    onSuccess: (data) => setPreviewResult(data),
-    onError: (error) => toast.error(getApiErrorMessage(error, "پیش‌نمایش Import ناموفق بود")),
-  });
-
-  const applyMutation = useMutation({
-    mutationFn: () => applyDraftImport(companyId, versionId, selectionBody),
-    onSuccess: async () => {
-      toast.success("Import اعمال شد");
-      setPreviewResult(null);
-      await onMutated();
-    },
-    onError: (error) => toast.error(getApiErrorMessage(error, "Import ناموفق بود")),
-  });
-
-  const blockingIssues =
-    (previewResult?.issues as { level: string; message: string }[] | undefined)?.filter(
-      (row) => row.level === "BLOCKING",
-    ) ?? [];
-
-  return (
-    <section className="rounded-2xl border border-dashed border-border bg-background/40 p-4">
-      <h3 className="font-bold text-text-primary">Import انتخابی به پیش‌نویس</h3>
-      <p className="mt-1 text-xs text-text-secondary">
-        از Live یا نسخهٔ دیگر؛ واحد/پست/انتساب را انتخاب کنید. ظرفیت پست و پست مدیر واحد در
-        سرور اعتبارسنجی می‌شود.
-      </p>
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        <select
-          className="h-10 min-w-[12rem] rounded-xl border border-border bg-background px-3 text-sm"
-          value={sourceVersionId}
-          onChange={(event) => setSourceVersionId(event.target.value)}
-        >
-          <option value="">منبع: ساختار جاری (Live)</option>
-          {(sourcesQuery.data?.versions ?? []).map((row) => (
-            <option key={row.id} value={row.id}>
-              نسخه {row.versionNumber} — {row.title} ({row.status})
-            </option>
-          ))}
-        </select>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={loadCatalogMutation.isPending}
-          onClick={() => loadCatalogMutation.mutate()}
-        >
-          بارگذاری فهرست
-        </Button>
-      </div>
-
-      {catalog ? (
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <CheckboxList
-            title="واحدها"
-            items={catalog.departments.map((row) => ({ id: row.entityId, label: row.name }))}
-            selected={selectedDepts}
-            onChange={setSelectedDepts}
-          />
-          <CheckboxList
-            title="پست‌ها"
-            items={catalog.positions.map((row) => ({ id: row.entityId, label: row.title }))}
-            selected={selectedPositions}
-            onChange={setSelectedPositions}
-          />
-          <CheckboxList
-            title="انتساب پست"
-            items={catalog.employeePositionAssignments.map((row) => ({
-              id: row.id,
-              label: `${row.employeeDisplayName}`,
-            }))}
-            selected={selectedPosAssignments}
-            onChange={setSelectedPosAssignments}
-          />
-        </div>
-      ) : null}
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={!catalog || previewMutation.isPending}
-          onClick={() => previewMutation.mutate()}
-        >
-          پیش‌نمایش
-        </Button>
-        <Button
-          type="button"
-          disabled={!catalog || blockingIssues.length > 0 || applyMutation.isPending}
-          onClick={() => applyMutation.mutate()}
-        >
-          اعمال Import
-        </Button>
-      </div>
-
-      {previewResult ? (
-        <pre className="mt-3 max-h-40 overflow-auto rounded-lg bg-surface p-2 text-xs text-text-secondary">
-          {JSON.stringify(previewResult, null, 2)}
-        </pre>
-      ) : null}
-    </section>
-  );
-}
-
-function CheckboxList({
-  title,
-  items,
-  selected,
-  onChange,
-}: {
-  title: string;
-  items: { id: string; label: string }[];
-  selected: string[];
-  onChange: (ids: string[]) => void;
-}) {
-  const toggle = (id: string) => {
-    onChange(
-      selected.includes(id) ? selected.filter((row) => row !== id) : [...selected, id],
-    );
-  };
-  return (
-    <div className="rounded-xl border border-border p-2">
-      <p className="text-xs font-semibold text-text-primary">{title}</p>
-      <ul className="mt-2 max-h-48 space-y-1 overflow-auto text-xs">
-        {items.map((row) => (
-          <li key={row.id}>
-            <label className="flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={selected.includes(row.id)}
-                onChange={() => toggle(row.id)}
-              />
-              <span>{row.label}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

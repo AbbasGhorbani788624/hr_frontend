@@ -8,6 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Input } from "./Input";
+import { appControlTriggerClassName } from "./fieldControlStyles";
 
 export type SearchableListOption = { id: string; label: string };
 
@@ -144,14 +145,13 @@ export function SearchableListSelect({
       "انتخاب‌شده"
     : emptyLabel;
 
-  const triggerClassName =
-    "flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 text-right text-sm text-text-primary disabled:opacity-50";
+  const triggerClassName = `${appControlTriggerClassName} h-10 w-full disabled:opacity-50`;
 
   const panel = open
     ? createPortal(
         <div
           ref={panelRef}
-          className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface p-3 shadow-md"
+          className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface-elevated p-3 shadow-md"
           style={{
             position: "fixed",
             top: geometry?.top ?? 0,
@@ -172,7 +172,7 @@ export function SearchableListSelect({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={searchPlaceholder}
-              className="h-10 w-full rounded-xl border border-border bg-background py-1 pe-10 ps-3 text-sm"
+              className="h-10 w-full py-1 pe-10 ps-3"
               autoFocus
             />
           </div>
@@ -183,8 +183,8 @@ export function SearchableListSelect({
                   type="button"
                   className={`w-full rounded-lg px-2.5 py-2 text-right text-sm ${
                     !value
-                      ? "bg-primary-light/30 font-semibold text-primary"
-                      : "hover:bg-background"
+                      ? "bg-surface-selected font-semibold text-primary"
+                      : "hover:bg-surface-hover"
                   }`}
                   onClick={() => {
                     onChange("", undefined);
@@ -202,8 +202,8 @@ export function SearchableListSelect({
                   type="button"
                   className={`w-full rounded-lg px-2.5 py-2 text-right text-sm ${
                     value === item.id
-                      ? "bg-primary-light/30 font-semibold text-primary"
-                      : "hover:bg-background"
+                      ? "bg-surface-selected font-semibold text-primary"
+                      : "hover:bg-surface-hover"
                   }`}
                   onClick={() => {
                     onChange(item.id, item.label);

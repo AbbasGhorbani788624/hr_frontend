@@ -102,7 +102,7 @@ export function EntityProfileVersionPanel({
               <Select
                 value={workingProfile?.id ?? ""}
                 onChange={(event) => onProfileIdChange(event.target.value)}
-                className="h-10 w-full max-w-md rounded-xl border border-border bg-background px-3 text-sm"
+                className="h-10 w-full max-w-md rounded-xl border border-border bg-input px-3 text-sm"
               >
                 {profilesQuery.data.map((profile) => (
                   <option key={profile.id} value={profile.id}>

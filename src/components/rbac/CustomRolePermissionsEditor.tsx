@@ -70,7 +70,7 @@ export function CustomRolePermissionsEditor({
           <Input
             value={search}
             onChange={(event) => setSearch(event.currentTarget.value)}
-            className="mt-1 h-10 w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-sm"
+            className="mt-1 h-10 w-full rounded-xl border border-border bg-input py-2 pl-9 pr-3 text-sm"
             placeholder="نام مجوز یا ماژول…"
           />
         </label>

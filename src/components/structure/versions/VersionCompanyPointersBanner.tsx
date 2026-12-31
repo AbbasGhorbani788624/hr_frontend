@@ -24,10 +24,9 @@ export function VersionCompanyPointersBanner({
   return (
     <div className="space-y-2">
       <p className="text-xs text-text-secondary">
-        <strong className="font-semibold text-text-primary">نسخه رسمی</strong> آخرین Snapshot
-        منتشرشده است؛ <strong className="font-semibold text-text-primary">نسخه عملیاتی</strong>{" "}
-        ساختاری است که روی Live نشسته — ممکن است با رسمی جاری یکی نباشد تا عملیاتی‌سازی انجام
-        شود.
+        <span className="font-semibold text-text-primary">نسخه رسمی</span> آخرین نسخه منتشرشده
+        است؛ <span className="font-semibold text-text-primary">نسخه عملیاتی</span> همان ساختاری است
+        که امروز روی شرکت اجرا می‌شود — تا قبل از عملیاتی‌سازی ممکن است با رسمی فرق داشته باشند.
       </p>
       <div className="grid gap-2 rounded-2xl border border-border bg-surface p-3 text-sm sm:grid-cols-2">
         <div className="rounded-xl border border-border/70 bg-background/50 px-3 py-2">

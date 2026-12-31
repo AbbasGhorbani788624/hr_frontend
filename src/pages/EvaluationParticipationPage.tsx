@@ -143,6 +143,7 @@ export function EvaluationParticipationPage() {
 
   const roleForView =
     view === "evaluatee" || view === "evaluator" ? view : "evaluatee";
+  const showEvaluateeAnalysisTabs = roleForView === "evaluatee";
 
   useEffect(() => {
   const wantAdminGoalsQueue = searchParams.get("adminGoals") === "1";
@@ -169,7 +170,9 @@ export function EvaluationParticipationPage() {
     let tab = participationPageTabFromSearchParam(searchParams.get("tab"));
     if (
       effectiveLens !== "evaluatee" &&
-      (tab === "self-assessments" || tab === "final-analysis")
+      (tab === "self-assessments" ||
+        tab === "final-analysis" ||
+        tab === "development-plans")
     ) {
       tab = "work";
     }
@@ -186,7 +189,7 @@ export function EvaluationParticipationPage() {
   const developmentPlansQuery = useQuery({
     queryKey: ["evaluation", companyId, "development-plan-summaries"],
     queryFn: () => listDevelopmentPlanSummaries(companyId),
-    enabled: Boolean(companyId),
+    enabled: Boolean(companyId) && showEvaluateeAnalysisTabs,
   });
   const developmentPlanCount = developmentPlansQuery.data?.length ?? 0;
 
@@ -237,8 +240,6 @@ export function EvaluationParticipationPage() {
     () => filterEvaluateeFinalAnalysisHub(assignments),
     [assignments],
   );
-  const showEvaluateeAnalysisTabs = roleForView === "evaluatee";
-
   const showGlobalParticipationEmpty =
     Boolean(workbench) &&
     assignments.length === 0 &&
@@ -402,7 +403,7 @@ export function EvaluationParticipationPage() {
               showEvaluateeAnalysisTabs={showEvaluateeAnalysisTabs}
               selfAssessmentCount={evaluateeSelfHubList.length}
               finalAnalysisCount={evaluateeFinalHubList.length}
-              showDevelopmentPlansTab={Boolean(companyId)}
+              showDevelopmentPlansTab={showEvaluateeAnalysisTabs}
               developmentPlanCount={developmentPlanCount}
             />
 
@@ -413,7 +414,7 @@ export function EvaluationParticipationPage() {
                   id="participation-page-panel-work"
                   aria-labelledby="participation-page-tab-work"
                 >
-                  {companyId ? (
+                  {companyId && showEvaluateeAnalysisTabs ? (
                     <div className="mb-4">
                       <ParticipationEvaluateeAnalysisEntryCards
                         companyId={companyId}
@@ -451,7 +452,9 @@ export function EvaluationParticipationPage() {
                 </section>
               ) : null}
 
-              {pageTab === "development-plans" && companyId ? (
+              {showEvaluateeAnalysisTabs &&
+              pageTab === "development-plans" &&
+              companyId ? (
                 <section
                   role="tabpanel"
                   id="participation-page-panel-development-plans"

@@ -69,7 +69,7 @@ function HierarchyNode({
       <div
         className={`rounded-lg border px-3 py-2 text-xs ${
           active
-            ? "border-primary bg-primary-light/25 font-semibold text-text-primary"
+            ? "border-primary bg-surface-selected font-semibold text-text-primary"
             : "border-transparent bg-surface/80 text-text-secondary"
         }`}
         style={{ marginInlineStart: depth * 14 }}

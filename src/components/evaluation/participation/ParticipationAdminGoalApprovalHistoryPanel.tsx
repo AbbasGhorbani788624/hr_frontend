@@ -78,7 +78,7 @@ export function ParticipationAdminGoalApprovalHistoryPanel({
             setPage(1);
           }}
           placeholder="جستجو: نام ارزیابی‌شونده یا دوره…"
-          className="h-10 w-full rounded-xl border border-border bg-background py-2 pe-3 ps-10 text-sm"
+          className="h-10 w-full rounded-xl border border-border bg-input py-2 pe-3 ps-10 text-sm"
         />
       </label>
 
@@ -89,7 +89,7 @@ export function ParticipationAdminGoalApprovalHistoryPanel({
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="min-w-full text-start text-sm">
-            <thead className="border-b border-border bg-background/80 text-xs font-semibold text-text-secondary">
+            <thead className="border-b border-border bg-table-header text-xs font-semibold text-text-secondary">
               <tr>
                 <th className="px-3 py-2.5">ارزیابی‌شونده</th>
                 <th className="px-3 py-2.5">دوره مدیریت عملکرد</th>

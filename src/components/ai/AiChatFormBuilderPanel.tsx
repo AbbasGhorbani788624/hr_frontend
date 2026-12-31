@@ -3,7 +3,7 @@ import { Button } from "../ui/Button";
 import { Textarea } from "../ui/Textarea";
 
 const textareaClassName =
-  "mt-2 min-h-[9rem] w-full resize-y rounded-xl border border-border bg-background px-3 py-3 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "mt-2 min-h-[9rem] w-full resize-y rounded-xl border border-border bg-input px-3 py-3 text-sm leading-6 text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 type AiChatFormBuilderPanelProps = {
   open: boolean;
@@ -38,7 +38,7 @@ export function AiChatFormBuilderPanel({
 
   return (
     <section
-      className="mb-3 shrink-0 rounded-2xl border border-primary/30 bg-surface/90 p-4 shadow-lg shadow-primary/5 backdrop-blur-md"
+      className="mb-3 shrink-0 rounded-2xl border border-primary/30 bg-surface-elevated p-4 shadow-md"
       aria-label={title}
     >
       <div className="flex items-start justify-between gap-3">
@@ -56,7 +56,7 @@ export function AiChatFormBuilderPanel({
         <button
           type="button"
           onClick={onClose}
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-text-secondary hover:bg-background"
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-text-secondary hover:bg-surface-hover"
           aria-label="بستن پنل تولید فرم"
         >
           <X className="size-4" aria-hidden="true" />

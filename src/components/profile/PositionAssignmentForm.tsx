@@ -20,7 +20,7 @@ import {
 type FieldErrors = Partial<Record<keyof PositionAssignmentValues, string>>;
 
 const fieldClassName =
-  "mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
+  "mt-2 h-11 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
 
 const assignmentTypeLabels: Record<PositionAssignmentType, string> = {
   PRIMARY: "اصلی",
@@ -324,7 +324,7 @@ export function PositionAssignmentForm({
           )}
         </label>
 
-        <label className="flex items-center gap-3 self-end rounded-xl border border-border bg-background p-3 text-sm font-medium text-text-primary">
+        <label className="flex items-center gap-3 self-end rounded-xl border border-border bg-input p-3 text-sm font-medium text-text-primary">
           <Input
             type="checkbox"
             checked={values.isPrimary}
@@ -375,7 +375,7 @@ export function PositionAssignmentForm({
           type="button"
           disabled={isSaving}
           onClick={onCancel}
-          className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-background disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-hover disabled:opacity-60"
         >
           <X aria-hidden="true" className="size-4" />
           انصراف

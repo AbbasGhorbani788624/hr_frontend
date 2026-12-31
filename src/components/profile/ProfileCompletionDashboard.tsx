@@ -298,25 +298,25 @@ function CompletionRing({ percent }: { percent: number | null }) {
 
 const paletteStyles = {
   green: {
-    icon: "bg-emerald-100 text-emerald-700",
-    progress: "bg-emerald-500",
-    pill: "bg-emerald-100 text-emerald-800",
-    sectionIcon: "bg-emerald-100 text-emerald-700",
-    selected: "border-emerald-300",
+    icon: "bg-success-subtle text-success",
+    progress: "bg-success",
+    pill: "bg-success-subtle text-success",
+    sectionIcon: "bg-success-subtle text-success",
+    selected: "border-success/40",
   },
   blue: {
-    icon: "bg-blue-100 text-blue-700",
-    progress: "bg-blue-500",
-    pill: "bg-blue-100 text-blue-800",
-    sectionIcon: "bg-blue-100 text-blue-700",
-    selected: "border-blue-300",
+    icon: "bg-info-subtle text-info",
+    progress: "bg-info",
+    pill: "bg-info-subtle text-info",
+    sectionIcon: "bg-info-subtle text-info",
+    selected: "border-info/40",
   },
   violet: {
-    icon: "bg-violet-100 text-violet-700",
-    progress: "bg-violet-500",
-    pill: "bg-violet-100 text-violet-800",
-    sectionIcon: "bg-violet-100 text-violet-700",
-    selected: "border-violet-300",
+    icon: "bg-primary-light text-primary",
+    progress: "bg-primary",
+    pill: "bg-primary-light text-primary",
+    sectionIcon: "bg-primary-light text-primary",
+    selected: "border-primary/40",
   },
 } as const;
 
@@ -398,7 +398,7 @@ function ProgressTile({
     ) : percent === null ? (
       <Clock3 className="size-5 text-text-secondary" aria-hidden="true" />
     ) : percent > 0 ? (
-      <CircleAlert className="size-5 text-amber-500" aria-hidden="true" />
+      <CircleAlert className="size-5 text-warning" aria-hidden="true" />
     ) : (
       <Clock3 className="size-5 text-text-secondary" aria-hidden="true" />
     );
@@ -407,7 +407,7 @@ function ProgressTile({
     <Button
       type="button"
       onClick={onClick}
-      className="group flex min-h-20 items-center gap-3 rounded-xl border border-border bg-background px-3 py-3 text-right transition hover:border-primary/40 hover:bg-primary-light/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:px-4"
+      className="group flex min-h-20 items-center gap-3 rounded-xl border border-border bg-input px-3 py-3 text-right transition hover:border-primary/40 hover:bg-surface-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring sm:px-4"
     >
       {statusIcon}
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-light/60 text-primary">

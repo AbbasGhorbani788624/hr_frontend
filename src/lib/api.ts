@@ -40,13 +40,15 @@ export function resetSessionExpiry() {
 export function getApiErrorMessage(error: unknown, fallback: string) {
   if (axios.isAxiosError<{ message?: unknown }>(error)) {
     const message = error.response?.data?.message;
-    if (typeof message === "string") {
+    if (typeof message === "string" && message.trim()) {
       return toFarsiNumber(message);
     }
 
     if (!error.response) {
       return "ارتباط با سرور برقرار نشد. لطفاً اتصال شبکه را بررسی کنید.";
     }
+
+    return fallback;
   }
 
   return error instanceof Error ? toFarsiNumber(error.message) : fallback;

@@ -62,7 +62,7 @@ export function CompetencyExpectationSourceSelect({
               onClick={() => onScopeChange(source.value)}
               className={`rounded-xl border p-3 text-right transition-colors ${
                 selected
-                  ? "border-primary bg-primary-light/30 shadow-sm ring-1 ring-primary/20"
+                  ? "border-primary bg-surface-selected shadow-sm ring-1 ring-primary/20"
                   : "border-border bg-background hover:border-primary/40"
               }`}
             >

@@ -91,13 +91,13 @@ export function CompetencyExpectationsList({
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="جستجو در نام شایستگی…"
-              className="h-9 w-full rounded-lg border border-border bg-background pe-9 ps-3 text-sm"
+              className="h-9 w-full rounded-lg border border-border bg-input pe-9 ps-3 text-sm"
             />
           </div>
           <Select
             value={statusFilter}
             onChange={(e) => onStatusFilterChange(e.target.value)}
-            className="h-9 rounded-lg border border-border bg-background px-3 text-sm sm:min-w-[9.5rem]"
+            className="h-9 rounded-lg border border-border bg-input px-3 text-sm sm:min-w-[9.5rem]"
             aria-label="فیلتر وضعیت"
           >
             {adminExpectationStatusFilterOptions.map((o) => (

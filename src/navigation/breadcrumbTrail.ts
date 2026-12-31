@@ -274,6 +274,30 @@ function withStructureStepCrumbs(
   return base;
 }
 
+function withOrgStructureVersionsCrumbs(
+  pathname: string,
+  search: string,
+  crumbs: BreadcrumbCrumb[],
+): BreadcrumbCrumb[] {
+  if (pathname !== "/org-structure/versions") {
+    return crumbs;
+  }
+
+  const suffix = search ? `?${search}` : "";
+  return [
+    {
+      to: "/structure",
+      label: labelForBreadcrumbSegment("structure"),
+      isCurrent: false,
+    },
+    {
+      to: `/org-structure/versions${suffix}`,
+      label: labelForBreadcrumbSegment("org-structure"),
+      isCurrent: true,
+    },
+  ];
+}
+
 function withExpectationsScopeCrumbs(
   pathname: string,
   crumbs: BreadcrumbCrumb[],
@@ -329,6 +353,11 @@ export function buildBreadcrumbCrumbs(
   searchParams: URLSearchParams,
 ): BreadcrumbCrumb[] {
   let crumbs = buildCrumbs(pathname);
+  crumbs = withOrgStructureVersionsCrumbs(
+    pathname,
+    searchParams.toString(),
+    crumbs,
+  );
   crumbs = withEvaluationParticipationCycleCrumbs(pathname, crumbs);
   crumbs = withEvaluationParticipationAssignmentCrumbs(pathname, crumbs);
   crumbs = withEvaluationAssignmentCrumbs(pathname, crumbs);

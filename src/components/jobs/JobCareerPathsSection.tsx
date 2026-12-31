@@ -28,7 +28,7 @@ const pathTypeLabels: Record<JobCareerPathType, string> = {
 };
 
 const selectClass =
-  "mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm";
+  "mt-2 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm";
 
 type FormState = {
   fromJobId: string;
@@ -197,7 +197,7 @@ export function JobCareerPathsSection() {
             onChange={(event) =>
               setStatusFilter(event.target.value as typeof statusFilter)
             }
-            className="h-9 rounded-xl border border-border bg-background px-3 text-xs"
+            className="h-9 rounded-xl border border-border bg-input px-3 text-xs"
           >
             <option value="ACTIVE">فعال</option>
             <option value="INACTIVE">غیرفعال</option>
@@ -394,7 +394,7 @@ export function JobCareerPathsSection() {
                   description: event.target.value,
                 }))
               }
-              className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              className="mt-2 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
             />
           </label>
           <label className="block text-sm font-medium">
@@ -408,7 +408,7 @@ export function JobCareerPathsSection() {
                   transitionConditions: event.target.value,
                 }))
               }
-              className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              className="mt-2 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
             />
           </label>
           {formError ? (

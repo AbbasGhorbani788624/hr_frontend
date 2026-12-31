@@ -90,7 +90,7 @@ export function EvaluationGoalCriterionSidePanel({
               </span>
               <button
                 type="button"
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-background"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-hover"
                 onClick={() => setCollapsed(true)}
                 aria-label="جمع کردن فهرست اهداف"
               >
@@ -100,7 +100,7 @@ export function EvaluationGoalCriterionSidePanel({
           ) : (
             <button
               type="button"
-              className="mx-auto inline-flex size-8 items-center justify-center rounded-lg text-text-secondary hover:bg-background"
+              className="mx-auto inline-flex size-8 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-hover"
               onClick={() => setCollapsed(false)}
               aria-label="باز کردن فهرست اهداف"
             >

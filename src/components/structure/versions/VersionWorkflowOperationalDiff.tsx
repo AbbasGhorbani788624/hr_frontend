@@ -18,6 +18,7 @@ export function VersionWorkflowOperationalDiff({
   operationalVersionNumber,
   operationalTitle,
   enabled,
+  onViewDraftSnapshot,
 }: {
   companyId: string;
   draftVersionId: string;
@@ -27,6 +28,7 @@ export function VersionWorkflowOperationalDiff({
   operationalVersionNumber: number | null;
   operationalTitle: string | null;
   enabled: boolean;
+  onViewDraftSnapshot?: () => void;
 }) {
   const [showFullDiff, setShowFullDiff] = useState(false);
 
@@ -141,7 +143,11 @@ export function VersionWorkflowOperationalDiff({
 
       {showFullDiff && compareQuery.data ? (
         <div className="max-h-96 overflow-y-auto rounded-lg border border-border/60 bg-surface p-2">
-          <VersionDiffDisplay diff={compareQuery.data} />
+          <VersionDiffDisplay
+            diff={compareQuery.data}
+            newerVersionId={draftVersionId}
+            onOpenVersionSnapshot={onViewDraftSnapshot ? () => onViewDraftSnapshot() : undefined}
+          />
         </div>
       ) : null}
     </section>

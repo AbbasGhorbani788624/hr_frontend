@@ -84,6 +84,39 @@ export function primaryWorkflowActionLabel(action: PrimaryWorkflowAction): strin
   }
 }
 
+/** وضعیت نمایشی آمادگی انتشار (مشتق از preflight، بدون status دیتابیس). */
+export type ApprovedPublishGateState =
+  | "idle"
+  | "loading"
+  | "error"
+  | "blocked"
+  | "ready";
+
+export function resolveApprovedPublishGateState(input: {
+  versionStatus: string;
+  preflightLoading: boolean;
+  preflightError: boolean;
+  preflightSuccess: boolean;
+  hasBlockingConflicts: boolean;
+}): ApprovedPublishGateState {
+  if (input.versionStatus !== "APPROVED") {
+    return "idle";
+  }
+  if (input.preflightLoading) {
+    return "loading";
+  }
+  if (input.preflightError) {
+    return "error";
+  }
+  if (!input.preflightSuccess) {
+    return "loading";
+  }
+  if (input.hasBlockingConflicts) {
+    return "blocked";
+  }
+  return "ready";
+}
+
 export function workflowNextStepHint(
   version: Pick<
     OrgStructureVersionMeta,
@@ -92,15 +125,32 @@ export function workflowNextStepHint(
     | "isPendingOperationalActivation"
     | "isLatestPublishedForCompany"
   >,
+  publishGate?: ApprovedPublishGateState,
+  criticalCount?: number,
 ): string {
   if (version.isOperationalForCompany) {
     return "این نسخه اکنون ساختار عملیاتی شرکت است. برای تغییر ساختار عملیاتی، نسخه منتشرشدهٔ دیگری را عملیاتی کنید.";
   }
   if (version.status === "PROPOSED") {
-    return "اقدام بعدی: تأیید رسمی (ثبت مصوبه)؛ انتشار Snapshot جداگانه است و ساختار عملیاتی (Live) را تا زمان عملیاتی‌سازی تغییر نمی‌دهد.";
+    return "اقدام بعدی: تأیید رسمی (ثبت مصوبه)؛ انتشار نسخهٔ ثبت‌شده جدا از عملیاتی‌سازی است و ساختار عملیاتی شرکت را تا زمان اعمال نسخه تغییر نمی‌دهد.";
   }
   if (version.status === "APPROVED") {
-    return "نسخه تأیید شده است. اقدام بعدی: انتشار رسمی برای قفل شدن Snapshot.";
+    if (publishGate === "loading" || publishGate === "idle") {
+      return "نسخه تأیید شده است. در حال بررسی آمادگی انتشار…";
+    }
+    if (publishGate === "error") {
+      return "نسخه تأیید شده است؛ نتیجهٔ بررسی قبل از انتشار در دسترس نیست. لطفاً دوباره تلاش کنید.";
+    }
+    if (publishGate === "blocked") {
+      const n = criticalCount ?? 0;
+      return n > 0
+        ? `تأیید نسخه ثبت شده است، اما انتشار به دلیل وجود ${n} مانع ساختاری متوقف شده است.`
+        : "تأیید نسخه ثبت شده است، اما انتشار به دلیل موانع ساختاری متوقف شده است.";
+    }
+    if (publishGate === "ready") {
+      return "نسخه تأیید شده و برای انتشار رسمی آماده است. اقدام بعدی: انتشار نسخهٔ ثبت‌شده.";
+    }
+    return "نسخه تأیید شده است.";
   }
   if (version.status === "PUBLISHED" || version.status === "SUPERSEDED") {
     if (version.isPendingOperationalActivation) {

@@ -67,6 +67,14 @@ export type OrgStructureVersionWorkflowCapabilities = {
   canApprove: boolean;
   canPublish: boolean;
   canActivate: boolean;
+  canReturnForCorrection?: boolean;
+};
+
+export type OrgStructureVersionListMeta = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
 };
 
 export type OrgStructureVersionListResponse = {
@@ -75,6 +83,15 @@ export type OrgStructureVersionListResponse = {
   /** همان operationalVersionId — سازگاری با UI قدیمی */
   currentVersionId: string | null;
   versions: OrgStructureVersionMeta[];
+  meta?: OrgStructureVersionListMeta;
+};
+
+export type OrgStructureVersionListQuery = {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  status?: string;
+  companyRole?: "operational" | "published";
 };
 
 export type OrgStructureVersionPublishResult = OrgStructureVersionMeta & {

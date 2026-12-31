@@ -145,7 +145,7 @@ function ReadOnlyField({
   value: string | null;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-background p-3">
+    <div className="rounded-xl border border-border bg-input p-3">
       <dt className="text-xs font-medium text-text-secondary">{label}</dt>
       <dd className="mt-1 whitespace-pre-wrap text-sm text-text-primary">{value || "ثبت نشده"}</dd>
     </div>

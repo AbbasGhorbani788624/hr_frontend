@@ -51,7 +51,7 @@ type OperationResponse = {
 };
 
 const fieldClassName =
-  "mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60";
+  "mt-2 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60";
 
 function MenuItem({
   label,
@@ -76,7 +76,7 @@ function MenuItem({
       className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-right text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
         variant === "danger"
           ? "text-danger hover:bg-danger/10"
-          : "text-text-primary hover:bg-background"
+          : "text-text-primary hover:bg-surface-hover"
       }`}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -278,7 +278,7 @@ export function PositionAssignmentActions({
           <Button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
-            className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold text-text-primary hover:bg-surface"
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-input px-4 py-2 text-sm font-semibold text-text-primary hover:bg-surface"
           >
             <MoreVertical className="size-4" aria-hidden="true" />
             انتخاب عملیات
@@ -389,25 +389,25 @@ export function PositionAssignmentActions({
         <div className="space-y-4">
           <PositionAssignmentStatusBadge assignment={assignment} />
           <dl className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-border bg-background p-3">
+            <div className="rounded-xl border border-border bg-input p-3">
               <dt className="text-xs text-text-secondary">تاریخ شروع</dt>
               <dd className="mt-1 text-sm font-semibold">
                 {formatPersianDate(assignment.startDate)}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-background p-3">
+            <div className="rounded-xl border border-border bg-input p-3">
               <dt className="text-xs text-text-secondary">تاریخ پایان</dt>
               <dd className="mt-1 text-sm font-semibold">
                 {formatPersianDate(assignment.endDate) || "ثبت نشده"}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-background p-3">
+            <div className="rounded-xl border border-border bg-input p-3">
               <dt className="text-xs text-text-secondary">وضعیت فعالیت</dt>
               <dd className="mt-1 text-sm font-semibold">
                 {hasStarted ? "فعالیت در این پست آغاز شده" : "هنوز شروع نشده"}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-background p-3 sm:col-span-2">
+            <div className="rounded-xl border border-border bg-input p-3 sm:col-span-2">
               <dt className="text-xs text-text-secondary">سوابق ثبت‌شده</dt>
               <dd className="mt-1 text-sm leading-6">
                 {toFarsiNumber(assignment.performance.performances.length)} مورد عملکرد،{" "}

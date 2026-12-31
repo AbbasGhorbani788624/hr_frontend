@@ -23,19 +23,15 @@ import {
 } from "../../evaluation/evaluationAssignmentAiFormOwnership";
 import { Button } from "../ui/Button";
 import { EvaluationAiGenerativeUiContent } from "./EvaluationAiGenerativeUiContent";
+import {
+  evaluationChatRoleAvatarClass,
+  evaluationChatRoleBubbleClass,
+} from "../../evaluation/evaluationChatRoleChrome";
 
 const ROLE_LABEL: Record<string, string> = {
   EVALUATEE: "ارزیابی‌شونده",
   EVALUATOR: "ارزیاب",
   AI: "دستیار هوشمند",
-};
-
-const roleStyles: Record<string, string> = {
-  EVALUATEE:
-    "border-sky-200/80 bg-sky-50/90 dark:border-sky-900/50 dark:bg-sky-950/30",
-  EVALUATOR:
-    "border-teal-200/80 bg-teal-50/90 dark:border-teal-900/50 dark:bg-teal-950/30",
-  AI: "border-slate-200 bg-slate-50/90 dark:border-slate-700 dark:bg-slate-900/40",
 };
 
 type Props = {
@@ -68,8 +64,7 @@ function EvaluationAiChatMessageBubbleComponent({
 }: Props) {
   const isAi = message.senderRole === "AI";
   const roleLabel = ROLE_LABEL[message.senderRole] ?? message.senderRole;
-  const borderStyle =
-    roleStyles[message.senderRole] ?? "border-border bg-surface";
+  const borderStyle = evaluationChatRoleBubbleClass(message.senderRole);
   const displayContent = displayEvaluationAiMessageContent(
     message.content,
     message.senderRole,
@@ -154,13 +149,7 @@ function EvaluationAiChatMessageBubbleComponent({
     >
       <header className="flex flex-wrap items-center gap-2 gap-y-1">
         <span
-          className={`inline-flex size-8 items-center justify-center rounded-lg ${
-            isAi
-              ? "bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              : message.senderRole === "EVALUATEE"
-                ? "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-100"
-                : "bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-100"
-          }`}
+          className={`inline-flex size-8 items-center justify-center rounded-lg ${evaluationChatRoleAvatarClass(message.senderRole)}`}
           aria-hidden="true"
         >
           {isAi ? (
@@ -190,7 +179,7 @@ function EvaluationAiChatMessageBubbleComponent({
           <Button
             type="button"
             aria-label={copyStatus === "success" ? "کپی شد" : "کپی پیام"}
-            className="size-8 shrink-0 rounded-lg border border-transparent text-text-secondary opacity-100 transition-opacity hover:border-border hover:bg-background hover:text-text-primary sm:opacity-0 sm:group-hover/message:opacity-100 sm:group-focus-within/message:opacity-100"
+            className="size-8 shrink-0 rounded-lg border border-transparent text-text-secondary opacity-100 transition-opacity hover:border-border hover:bg-surface-hover hover:text-text-primary sm:opacity-0 sm:group-hover/message:opacity-100 sm:group-focus-within/message:opacity-100"
             onClick={() => void handleCopy()}
           >
             <Copy className="size-3.5" aria-hidden="true" />

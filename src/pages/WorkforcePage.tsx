@@ -44,7 +44,7 @@ export function WorkforcePage() {
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
               tab === item.id
                 ? "bg-primary text-white"
-                : "bg-surface text-text-secondary hover:bg-primary-light/30"
+                : "bg-surface text-text-secondary hover:bg-surface-selected"
             }`}
           >
             {item.label}

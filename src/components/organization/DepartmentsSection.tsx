@@ -32,14 +32,20 @@ import {
   formatManagerPerson,
 } from "./orgStructureLabels";
 import {
+  DEPARTMENT_SALES_UNIT_TYPE,
   DEPARTMENT_UNIT_ROLE_OPTIONS,
+  DEPARTMENT_UNIT_TYPE_FILTER_OPTIONS,
+  departmentMatchesUnitTypeFilter,
+  formatDepartmentUnitTypeLabel,
   type DepartmentUnitRole,
+  type DepartmentUnitType,
 } from "./departmentUnitRole";
 import { fetchDraftContent, createDraftDepartment, updateDraftDepartment, deleteDraftDepartment } from "../../lib/orgStructureVersionDraftApi";
 import {
   mapSnapshotDepartmentsToLiveList,
   mapSnapshotOrgLevelsToLive,
 } from "../../lib/structureDraftMappers";
+import { StructureEmptyState } from "../structure/StructureEmptyState";
 
 const MANAGER_POSITION_QUICK_CREATE = "__quick_create_manager_position__";
 
@@ -75,13 +81,12 @@ type DepartmentsResponse = {
 };
 
 const fieldClass =
-  "mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary placeholder:text-text-secondary";
+  "mt-2 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary placeholder:text-text-secondary";
 
 const filterSelectClass =
-  "h-10 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "h-10 w-full min-w-0 rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 type DepartmentStatusFilter = "" | "ACTIVE" | "INACTIVE";
-type SalesUnitFilter = "" | "yes" | "no";
 
 function collectDescendantIds(
   departments: Department[],
@@ -114,14 +119,19 @@ type DepartmentsSectionProps = {
   assignManagerPosition?: boolean;
   /** پیش‌نویس نسخه — همان UI، فقط APIی Snapshot */
   draftVersionId?: string;
+  /** نسخهٔ طراحی از صفر (BLANK) — بدون کپی رده/دسته/سطح از ساختار عملیاتی. */
+  draftFromBlank?: boolean;
   onDraftMutated?: () => Promise<void>;
+  structureWorkspaceContext?: "live" | "version-draft";
 };
 
 export function DepartmentsSection({
   companyId,
   assignManagerPosition = true,
   draftVersionId,
+  draftFromBlank = false,
   onDraftMutated,
+  structureWorkspaceContext = "live",
 }: DepartmentsSectionProps) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
@@ -163,9 +173,8 @@ export function DepartmentsSection({
   >([]);
 
   const [statusFilter, setStatusFilter] = useState<DepartmentStatusFilter>("");
-  const [salesFilter, setSalesFilter] = useState<SalesUnitFilter>("");
   const [levelFilterId, setLevelFilterId] = useState("");
-  const [unitRoleFilter, setUnitRoleFilter] = useState<DepartmentUnitRole | "">(
+  const [unitTypeFilter, setUnitTypeFilter] = useState<DepartmentUnitType | "">(
     "",
   );
   const [parentFilterId, setParentFilterId] = useState("");
@@ -178,6 +187,16 @@ export function DepartmentsSection({
     queryFn: () => fetchDraftContent(companyId, draftVersionId!),
   });
 
+  const draftParentDepartmentOptions = useMemo(() => {
+    if (!draftVersionId || !draftContentQuery.data) {
+      return undefined;
+    }
+    return draftContentQuery.data.departments.map((row) => ({
+      id: row.entityId,
+      name: row.name,
+    }));
+  }, [draftVersionId, draftContentQuery.data]);
+
   const listQuery = useQuery({
     queryKey: [
       "company",
@@ -187,9 +206,8 @@ export function DepartmentsSection({
       page,
       search,
       statusFilter,
-      salesFilter,
       levelFilterId,
-      unitRoleFilter,
+      unitTypeFilter,
       parentFilterId,
       rootOnlyFilter,
     ],
@@ -209,17 +227,13 @@ export function DepartmentsSection({
         if (statusFilter) {
           items = items.filter((row) => row.status === statusFilter);
         }
-        if (salesFilter === "yes") {
-          items = items.filter((row) => row.isSalesUnit);
-        }
-        if (salesFilter === "no") {
-          items = items.filter((row) => !row.isSalesUnit);
-        }
         if (levelFilterId) {
           items = items.filter((row) => row.organizationalLevelId === levelFilterId);
         }
-        if (unitRoleFilter) {
-          items = items.filter((row) => row.unitRole === unitRoleFilter);
+        if (unitTypeFilter) {
+          items = items.filter((row) =>
+            departmentMatchesUnitTypeFilter(row, unitTypeFilter),
+          );
         }
         if (rootOnlyFilter) {
           items = items.filter((row) => !row.parent);
@@ -247,10 +261,14 @@ export function DepartmentsSection({
               search: search || undefined,
               includeResolvedManager: assignManagerPosition,
               ...(statusFilter ? { status: statusFilter } : {}),
-              ...(salesFilter === "yes" ? { isSalesUnit: true } : {}),
-              ...(salesFilter === "no" ? { isSalesUnit: false } : {}),
+              ...(unitTypeFilter === DEPARTMENT_SALES_UNIT_TYPE
+                ? { isSalesUnit: true }
+                : {}),
+              ...(unitTypeFilter &&
+              unitTypeFilter !== DEPARTMENT_SALES_UNIT_TYPE
+                ? { unitRole: unitTypeFilter }
+                : {}),
               ...(levelFilterId ? { organizationalLevelId: levelFilterId } : {}),
-              ...(unitRoleFilter ? { unitRole: unitRoleFilter } : {}),
               ...(rootOnlyFilter ? { rootOnly: true } : {}),
               ...(!rootOnlyFilter && parentFilterId
                 ? { parentId: parentFilterId }
@@ -571,18 +589,16 @@ export function DepartmentsSection({
   const hasListFilters =
     Boolean(search.trim()) ||
     Boolean(statusFilter) ||
-    Boolean(salesFilter) ||
     Boolean(levelFilterId) ||
-    Boolean(unitRoleFilter) ||
+    Boolean(unitTypeFilter) ||
     Boolean(parentFilterId) ||
     rootOnlyFilter;
 
   const clearListFilters = () => {
     clearSearch();
     setStatusFilter("");
-    setSalesFilter("");
     setLevelFilterId("");
-    setUnitRoleFilter("");
+    setUnitTypeFilter("");
     setParentFilterId("");
     setParentFilterLabel("");
     setRootOnlyFilter(false);
@@ -683,10 +699,21 @@ export function DepartmentsSection({
     );
   }
 
+  const isDraftWorkspace = structureWorkspaceContext === "version-draft";
+  const showGuidedEmpty =
+    isDraftWorkspace && items.length === 0 && !hasListFilters && !listQuery.isLoading;
+
   return (
     <div className="space-y-4">
-      <OrganizationalLevelsPanel companyId={companyId} />
+      <OrganizationalLevelsPanel
+        companyId={companyId}
+        draftVersionId={draftVersionId}
+        draftFromBlank={draftFromBlank}
+        onDraftMutated={onDraftMutated}
+      />
       <div className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+        {!showGuidedEmpty ? (
+          <>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <DebouncedSearchField
             value={searchDraft}
@@ -704,7 +731,7 @@ export function DepartmentsSection({
             <span>واحد جدید</span>
           </Button>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <label className="block text-xs font-semibold text-text-secondary">
             وضعیت
             <Select
@@ -719,22 +746,6 @@ export function DepartmentsSection({
               <option value="">همه</option>
               <option value="ACTIVE">فعال</option>
               <option value="INACTIVE">غیرفعال</option>
-            </Select>
-          </label>
-          <label className="block text-xs font-semibold text-text-secondary">
-            واحد فروش
-            <Select
-              value={salesFilter}
-              onChange={(event) => {
-                setSalesFilter(event.target.value as SalesUnitFilter);
-                setPage(1);
-              }}
-              className={`${filterSelectClass} mt-1`}
-              aria-label="فیلتر واحد فروش"
-            >
-              <option value="">همه</option>
-              <option value="yes">فقط واحد فروش</option>
-              <option value="no">بدون واحد فروش</option>
             </Select>
           </label>
           <label className="block text-xs font-semibold text-text-secondary">
@@ -757,10 +768,10 @@ export function DepartmentsSection({
           <label className="block text-xs font-semibold text-text-secondary">
             نوع واحد
             <Select
-              value={unitRoleFilter}
+              value={unitTypeFilter}
               onChange={(event) => {
-                setUnitRoleFilter(
-                  event.target.value as DepartmentUnitRole | "",
+                setUnitTypeFilter(
+                  event.target.value as DepartmentUnitType | "",
                 );
                 setPage(1);
               }}
@@ -768,7 +779,7 @@ export function DepartmentsSection({
               aria-label="فیلتر نوع واحد"
             >
               <option value="">همه</option>
-              {DEPARTMENT_UNIT_ROLE_OPTIONS.map((option) => (
+              {DEPARTMENT_UNIT_TYPE_FILTER_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -789,6 +800,7 @@ export function DepartmentsSection({
                 selectedLabel={parentFilterLabel || undefined}
                 disabled={rootOnlyFilter}
                 className={filterSelectClass}
+                draftDepartmentOptions={draftParentDepartmentOptions}
               />
             </div>
           </label>
@@ -821,15 +833,26 @@ export function DepartmentsSection({
             <Button
               type="button"
               onClick={clearListFilters}
-              className="h-8 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-text-secondary hover:bg-surface"
+              className="h-8 rounded-lg border border-border bg-input px-3 text-xs font-semibold text-text-secondary hover:bg-surface"
             >
               پاک کردن فیلترها
             </Button>
           ) : null}
         </div>
+          </>
+        ) : (
+          <StructureEmptyState
+            title="ساختار سازمانی خود را شروع کنید"
+            description="ابتدا واحدهای سازمانی شرکت را تعریف کنید. سپس می‌توانید مشاغل و پست‌های سازمانی را در مراحل بعدی تکمیل کنید."
+            primaryAction={{
+              label: "ایجاد اولین واحد سازمانی",
+              onClick: openCreate,
+            }}
+          />
+        )}
       </div>
 
-      {listQuery.isLoading ? (
+      {showGuidedEmpty ? null : listQuery.isLoading ? (
         <div className="flex items-center gap-2 p-8 text-sm text-text-secondary">
           <LoaderCircle className="size-5 animate-spin" />
           در حال بارگذاری واحدها…
@@ -839,44 +862,49 @@ export function DepartmentsSection({
           {getApiErrorMessage(listQuery.error, "بارگذاری واحدها ناموفق بود.")}
         </p>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
-          <p className="text-sm font-semibold text-text-primary">
-            {hasListFilters
-              ? "واحدی با این جستجو و فیلترها پیدا نشد"
-              : "هنوز واحدی ندارید"}
-          </p>
-          <p className="mt-2 text-xs leading-5 text-text-secondary">
-            {hasListFilters
+        <StructureEmptyState
+          title={
+            hasListFilters
+              ? "واحدی با این جستجو پیدا نشد"
+              : isDraftWorkspace
+                ? "هنوز واحدی در پیش‌نویس ثبت نشده"
+                : "هنوز واحدی ندارید"
+          }
+          description={
+            hasListFilters
               ? "عبارت جستجو را تغییر دهید یا فیلترها را پاک کنید."
-              : "پس از ایجاد واحد، می‌توانید اهداف عملکرد و شایستگی‌های آن را در صفحه مدیریت عملکرد و شایستگی مدیریت کنید."}
-          </p>
-          {hasListFilters ? (
-            <Button
-              type="button"
-              onClick={clearListFilters}
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-semibold text-text-primary"
-            >
-              پاک کردن فیلترها
-            </Button>
-          ) : null}
-          {!hasListFilters ? (
-            <Button
-              type="button"
-              onClick={openCreate}
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm text-white"
-            >
-              ایجاد اولین واحد
-            </Button>
-          ) : null}
-        </div>
+              : isDraftWorkspace
+                ? "برای ادامه طراحی نسخه، حداقل یک واحد سازمانی تعریف کنید."
+                : "پس از ایجاد واحد، می‌توانید اهداف عملکرد و شایستگی‌های آن را در بخش‌های مرتبط مدیریت کنید."
+          }
+          primaryAction={
+            !hasListFilters
+              ? {
+                  label: isDraftWorkspace ? "ایجاد اولین واحد سازمانی" : "ایجاد اولین واحد",
+                  onClick: openCreate,
+                }
+              : undefined
+          }
+          secondaryAction={
+            hasListFilters ? (
+              <Button
+                type="button"
+                onClick={clearListFilters}
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-border bg-input px-4 text-sm font-semibold text-text-primary"
+              >
+                پاک کردن فیلترها
+              </Button>
+            ) : null
+          }
+        />
       ) : (
         <div className="data-table-viewport rounded-2xl border border-border bg-surface">
           <table className={dataTableClassName}>
-            <thead className="border-b border-border bg-background text-xs text-text-secondary">
+            <thead className="border-b border-border bg-table-header text-xs text-text-secondary">
               <tr>
                 <th className={dataTableHeadCellClassName}>کد</th>
                 <th className={dataTableHeadCellClassName}>نام واحد</th>
-                <th className={dataTableHeadCellClassName}>فروش</th>
+                <th className={dataTableHeadCellClassName}>نوع واحد</th>
                 <th className={dataTableHeadCellClassName}>رده</th>
                 <th className={dataTableHeadCellClassName}>والد</th>
                 {assignManagerPosition ? (
@@ -890,7 +918,9 @@ export function DepartmentsSection({
               </tr>
             </thead>
             <tbody>
-              {items.map((dept) => (
+              {items.map((dept) => {
+                const unitTypeLabel = formatDepartmentUnitTypeLabel(dept);
+                return (
                 <tr key={dept.id} className="border-b border-border last:border-0">
                   <td className={dataTableBodyCellClassName}>
                     <span
@@ -907,9 +937,9 @@ export function DepartmentsSection({
                     {dept.name}
                   </td>
                   <td className={`${dataTableBodyCellClassName} text-xs`}>
-                    {dept.isSalesUnit ? (
-                      <span className="rounded-full bg-primary-light/30 px-2 py-0.5 font-semibold text-primary">
-                        واحد فروش
+                    {unitTypeLabel ? (
+                      <span className="rounded-full bg-surface-selected px-2 py-0.5 font-semibold text-primary">
+                        {unitTypeLabel}
                       </span>
                     ) : (
                       <span className="text-text-secondary">—</span>
@@ -963,7 +993,8 @@ export function DepartmentsSection({
                     </div>
                   </td>
                 </tr>
-              ))}
+              );
+              })}
             </tbody>
           </table>
         </div>
@@ -1030,16 +1061,17 @@ export function DepartmentsSection({
               excludeIds={parentExcludeIds}
               selectedLabel={selectedParentLabel}
               className={fieldClass}
+              draftDepartmentOptions={draftParentDepartmentOptions}
             />
           </label>
-          <fieldset className="space-y-2 rounded-xl border border-border bg-background p-3">
+          <fieldset className="space-y-2 rounded-xl border border-border bg-input p-3">
             <legend className="px-1 text-sm font-medium text-text-primary">
               نوع واحد
             </legend>
             <p className="text-xs leading-5 text-text-secondary">
-              همه گزینه‌ها اختیاری‌اند. از میان «واحد عملیاتی»، «واحد پشتیبانی» و
-              «مرکز درآمد» فقط یکی را می‌توانید انتخاب کنید.
-            </p>
+  همه گزینه‌ها اختیاری‌اند. از میان «واحد عملیاتی»، «نماینده مشتری»، «واحد پشتیبانی» و
+  «مرکز درآمد» فقط یکی را می‌توانید انتخاب کنید.
+</p>
             <label className="flex cursor-pointer items-start gap-3 text-sm">
               <input
                 type="checkbox"

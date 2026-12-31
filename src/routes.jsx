@@ -671,6 +671,10 @@ const router = createBrowserRouter([
     element: <Navigate to="/org-structure/versions" replace />,
   },
   {
+    path: "/org-structure",
+    element: <Navigate to="/org-structure/versions" replace />,
+  },
+  {
     path: "/org-structure/versions",
     element: <OrgStructureVersionsRoute />,
   },

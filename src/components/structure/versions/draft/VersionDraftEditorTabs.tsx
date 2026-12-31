@@ -15,7 +15,7 @@ const tabs: { id: DraftEditorTabId; label: string }[] = [
   { id: "relations", label: "روابط مدیریتی" },
   { id: "jobCatalog", label: "خانواده و رده شغل" },
   { id: "jobs", label: "مشاغل" },
-  { id: "assignments", label: "انتساب‌ها و Import" },
+  { id: "assignments", label: "انتساب‌ها" },
   { id: "mapPreview", label: "پیش‌نمایش نقشه" },
 ];
 

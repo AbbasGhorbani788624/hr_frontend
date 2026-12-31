@@ -30,7 +30,7 @@ const features = [
 
 /** حساب‌های دمو — فقط در حالت توسعه (Vite dev) */
 const DEV_QUICK_USERS = [
-  { username: "ratoor.admin", label: "مدیر شرکت (admin)" },
+  { username: "Alice.rhn", label: "مدیر شرکت (admin)" },
   { username: "ratoor.hrmgr", label: "مدیر منابع انسانی" },
   { username: "ratoor.hrlead", label: "سرپرست منابع انسانی" },
 ] as const;
@@ -211,6 +211,12 @@ export function LoginPage({
                 aria-hidden="true"
               />
               <input
+               style={{
+                direction: "ltr",
+                textAlign: "left",
+                unicodeBidi: "isolate",
+              }}
+              dir="ltr"
                 id="login-password"
                 className="rator-login__input"
                 name="password"

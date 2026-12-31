@@ -52,6 +52,9 @@ type CompanyFormValues = {
   vision: string;
   kpi: string;
   description: string;
+  homeAlignmentPersonPercent: string;
+  homeAlignmentUnitPercent: string;
+  homeAlignmentOrganizationPercent: string;
 };
 
 type CompanyRecord = {
@@ -160,6 +163,9 @@ const createEmptyCompanyValues = (): CompanyFormValues => ({
   vision: "",
   kpi: "",
   description: "",
+  homeAlignmentPersonPercent: "0",
+  homeAlignmentUnitPercent: "0",
+  homeAlignmentOrganizationPercent: "0",
 });
 
 const createEmptyAdminValues = (): CompanyAdminFormValues => ({
@@ -203,10 +209,23 @@ const nullableCompanyFields: (keyof CompanyFormValues)[] = [
   "description",
 ];
 
+const parsePercentField = (raw: string) => {
+  const n = Number(raw.trim());
+  if (!Number.isFinite(n)) {
+    return 0;
+  }
+  return Math.min(100, Math.max(0, Math.round(n)));
+};
+
 const toCompanyPayload = (values: CompanyFormValues) => ({
   name: values.name.trim(),
   region: values.region,
   industry: values.industry.trim(),
+  homeAlignmentPersonPercent: parsePercentField(values.homeAlignmentPersonPercent),
+  homeAlignmentUnitPercent: parsePercentField(values.homeAlignmentUnitPercent),
+  homeAlignmentOrganizationPercent: parsePercentField(
+    values.homeAlignmentOrganizationPercent,
+  ),
   ...Object.fromEntries(
     nullableCompanyFields.map((field) => [
       field,
@@ -230,6 +249,11 @@ const toCompanyFormValues = (company: CompanyRecord): CompanyFormValues => ({
   vision: company.vision ?? "",
   kpi: company.kpi ?? "",
   description: company.description ?? "",
+  homeAlignmentPersonPercent: String(company.homeAlignmentPersonPercent ?? 0),
+  homeAlignmentUnitPercent: String(company.homeAlignmentUnitPercent ?? 0),
+  homeAlignmentOrganizationPercent: String(
+    company.homeAlignmentOrganizationPercent ?? 0,
+  ),
 });
 
 type TextFieldProps = {
@@ -270,7 +294,7 @@ function TextField({
         maxLength={maxLength}
         pattern={pattern}
         autoComplete={autoComplete}
-        className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+        className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
       />
     </label>
   );
@@ -300,7 +324,7 @@ function TextAreaField({
         onChange={(event) => onChange(event.currentTarget.value)}
         maxLength={maxLength}
         rows={3}
-        className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+        className="w-full rounded-xl border border-border bg-input px-3 py-2 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
       />
     </label>
   );
@@ -352,7 +376,7 @@ function CompanyFields({ values, onChange, isCreating }: CompanyFieldsProps) {
                   : "IRAN",
               )
             }
-            className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+            className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           >
             <option value="IRAN">ایران</option>
             <option value="INTERNATIONAL">بین‌المللی</option>
@@ -384,6 +408,38 @@ function CompanyFields({ values, onChange, isCreating }: CompanyFieldsProps) {
           </>
         ) : null}
       </div>
+      {!isCreating ? (
+        <div className="rounded-xl border border-border/80 bg-background/50 p-4">
+          <p className="mb-3 text-sm font-semibold text-text-primary">
+            شاخص‌های داشبورد خانه (۰–۱۰۰)
+          </p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <TextField
+              id="company-home-person-pct"
+              label="شاخص فرد"
+              value={values.homeAlignmentPersonPercent}
+              onChange={(value) => onChange("homeAlignmentPersonPercent", value)}
+              maxLength={3}
+            />
+            <TextField
+              id="company-home-unit-pct"
+              label="شاخص واحد"
+              value={values.homeAlignmentUnitPercent}
+              onChange={(value) => onChange("homeAlignmentUnitPercent", value)}
+              maxLength={3}
+            />
+            <TextField
+              id="company-home-org-pct"
+              label="شاخص سازمان"
+              value={values.homeAlignmentOrganizationPercent}
+              onChange={(value) =>
+                onChange("homeAlignmentOrganizationPercent", value)
+              }
+              maxLength={3}
+            />
+          </div>
+        </div>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextAreaField
           id="company-industry-strategic-goals"
@@ -818,7 +874,7 @@ export function SuperAdminCompaniesPage() {
                   );
                   setPage(1);
                 }}
-                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
               >
                 <option value="ACTIVE">فعال</option>
                 <option value="INACTIVE">غیرفعال</option>
@@ -839,7 +895,7 @@ export function SuperAdminCompaniesPage() {
                   );
                   setPage(1);
                 }}
-                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
               >
                 <option value="createdAt">تاریخ ایجاد</option>
                 <option value="updatedAt">آخرین به‌روزرسانی</option>
@@ -855,7 +911,7 @@ export function SuperAdminCompaniesPage() {
                   setSortOrder(event.currentTarget.value === "asc" ? "asc" : "desc");
                   setPage(1);
                 }}
-                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
               >
                 <option value="desc">نزولی</option>
                 <option value="asc">صعودی</option>
@@ -883,7 +939,7 @@ export function SuperAdminCompaniesPage() {
           <>
             <div className="data-table-viewport mt-5 rounded-xl border border-border">
               <table className={`min-w-[1120px] ${dataTableClassName}`}>
-                <thead className="bg-background text-text-secondary">
+                <thead className="bg-table-header text-text-secondary">
                   <tr>
                     <th scope="col" className={dataTableHeadCellClassName}>
                       شرکت
@@ -1087,7 +1143,7 @@ export function SuperAdminCompaniesPage() {
               <Button
                 type="button"
                 onClick={closeModal}
-                className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background"
+                className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover"
               >
                 بستن
               </Button>
@@ -1110,7 +1166,7 @@ export function SuperAdminCompaniesPage() {
                 type="button"
                 onClick={closeModal}
                 disabled={isChangingStatus}
-                className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+                className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
               >
                 انصراف
               </Button>
@@ -1132,7 +1188,7 @@ export function SuperAdminCompaniesPage() {
                 type="button"
                 onClick={closeModal}
                 disabled={isSaving}
-                className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-background disabled:opacity-50"
+                className="h-10 rounded-xl border border-border px-4 text-sm font-medium text-text-secondary hover:bg-surface-hover disabled:opacity-50"
               >
                 انصراف
               </Button>
@@ -1179,7 +1235,7 @@ export function SuperAdminCompaniesPage() {
             ) : (
               <div className="data-table-viewport rounded-xl border border-border">
                 <table className={`min-w-[640px] ${dataTableClassName}`}>
-                  <thead className="bg-background text-text-secondary">
+                  <thead className="bg-table-header text-text-secondary">
                     <tr>
                       <th scope="col" className={dataTableHeadCellClassName}>
                         نام
@@ -1282,7 +1338,7 @@ export function SuperAdminCompaniesPage() {
                             : "EMPLOYEE",
                       }))
                     }
-                    className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                    className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm"
                   >
                     <option value="EMPLOYEE">کاربر عادی</option>
                     <option value="COMPANY_ADMIN">ادمین شرکت</option>
@@ -1386,7 +1442,7 @@ export function SuperAdminCompaniesPage() {
                             : "EMPLOYEE",
                       }))
                     }
-                    className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    className="h-10 w-full rounded-xl border border-border bg-input px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                   >
                     <option value="EMPLOYEE">کاربر عادی</option>
                     <option value="COMPANY_ADMIN">ادمین شرکت</option>

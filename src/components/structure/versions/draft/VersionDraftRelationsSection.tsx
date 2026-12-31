@@ -134,7 +134,7 @@ export function VersionDraftRelationsSection({
         <label className="block text-sm">
           پست مدیر (بالادست)
           <select
-            className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
             value={parentPick}
             onChange={(e) => setParentPick(e.target.value)}
           >
@@ -150,7 +150,7 @@ export function VersionDraftRelationsSection({
         <label className="block text-sm">
           پست زیردست
           <select
-            className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm"
             value={childPick}
             onChange={(e) => setChildPick(e.target.value)}
           >

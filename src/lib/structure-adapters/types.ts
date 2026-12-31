@@ -26,6 +26,7 @@ export type EmployeePlacementRow = {
   activePositionTitle: string | null;
   activeJobId: string | null;
   activeJobTitle: string | null;
+  activeWorkDepartmentName?: string | null;
   positionStatus: string | null;
   jobStatus: string | null;
 };

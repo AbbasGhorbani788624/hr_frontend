@@ -272,7 +272,7 @@ function EvaluatorSearchDropdown({
               value={search}
               onChange={(e) => setSearch(e.currentTarget?.value ?? "")}
               placeholder={searchPlaceholder}
-              className="h-10 w-full rounded-xl border border-border bg-background py-1 pe-10 ps-3 text-sm"
+              className="h-10 w-full rounded-xl border border-border bg-input py-1 pe-10 ps-3 text-sm"
               autoFocus
             />
           </div>
@@ -290,8 +290,8 @@ function EvaluatorSearchDropdown({
                     onClick={() => pick(employee)}
                     className={`w-full rounded-lg px-2.5 py-2.5 text-right text-xs leading-5 transition ${
                       selected
-                        ? "bg-primary-light/30 font-semibold text-primary"
-                        : "text-text-primary hover:bg-background"
+                        ? "bg-surface-selected font-semibold text-primary"
+                        : "text-text-primary hover:bg-surface-hover"
                     }`}
                   >
                     {isCeo ? (

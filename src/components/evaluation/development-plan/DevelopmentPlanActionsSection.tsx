@@ -306,7 +306,7 @@ function ViewModeTabs({
 }) {
   return (
     <div
-      className="inline-flex rounded-xl border border-border bg-background p-1 text-sm"
+      className="inline-flex rounded-xl border border-border bg-input p-1 text-sm"
       role="tablist"
       aria-label="نمای اقدامات"
     >

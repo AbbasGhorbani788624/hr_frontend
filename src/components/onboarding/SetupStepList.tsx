@@ -23,7 +23,7 @@ export function SetupStepList({ steps, isLoading }: SetupStepListProps) {
   return (
     <div className="space-y-4">
       {nextStep ? (
-        <div className="rounded-2xl border border-primary/30 bg-primary-light/20 p-4">
+        <div className="rounded-2xl border border-primary/30 bg-surface-selected p-4">
           <p className="text-xs font-medium text-primary">قدم بعدی شما</p>
           <p className="mt-1 text-sm font-bold text-text-primary">{nextStep.title}</p>
           <p className="mt-1 text-xs leading-5 text-text-secondary">{nextStep.description}</p>

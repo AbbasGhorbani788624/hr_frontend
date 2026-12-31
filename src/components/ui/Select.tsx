@@ -20,6 +20,7 @@ import {
   computeListboxPanelGeometry,
   LISTBOX_PANEL_Z_INDEX,
 } from "./listboxPanelGeometry";
+import { appControlTriggerClassName } from "./fieldControlStyles";
 
 type OptionItem = { value: string; label: string; disabled?: boolean };
 
@@ -190,16 +191,15 @@ export const Select = forwardRef<HTMLInputElement, SelectProps>(function Select(
     };
   }, [open, onBlur, name, selectedValue]);
 
-  const triggerLayout =
-    "flex min-w-0 items-center justify-between gap-2 text-right outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-50";
-  const defaultTriggerClass = `${triggerLayout} h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-text-primary`;
+  const triggerLayout = `${appControlTriggerClassName} outline-none disabled:cursor-not-allowed disabled:opacity-50`;
+  const defaultTriggerClass = `${triggerLayout} h-10 w-full`;
 
   const panel = open
     ? createPortal(
         <div
           ref={panelRef}
           id={listboxId}
-          className="overflow-hidden rounded-xl border border-border bg-surface p-1 shadow-md"
+          className="overflow-hidden rounded-xl border border-border bg-surface-elevated p-1 shadow-md"
           style={{
             position: "fixed",
             top: geometry?.top ?? 0,
@@ -224,8 +224,8 @@ export const Select = forwardRef<HTMLInputElement, SelectProps>(function Select(
                     disabled={option.disabled}
                     className={`w-full rounded-lg px-3 py-2 text-right text-sm transition-colors disabled:opacity-40 ${
                       active
-                        ? "bg-primary-light/30 font-semibold text-primary"
-                        : "text-text-primary hover:bg-background"
+                        ? "bg-surface-selected font-semibold text-primary"
+                        : "text-text-primary hover:bg-surface-hover"
                     }`}
                     onClick={() => {
                       if (option.disabled) {

@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { Select } from "../components/ui/Select";
 import { PageHeader } from "../components/layout/PageHeader";
+import { CollapsibleHelpText } from "../components/structure/versions/ui/CollapsibleHelpText";
 import { OrgStructureVersionsPanel } from "../components/structure/OrgStructureVersionsPanel";
 import { RequireOrgStructureVersionRead } from "../components/auth/RequireOrgStructureVersionRead";
 import { useOrgStructureVersionsCompanyScope } from "../hooks/useOrgStructureVersionsCompanyScope";
@@ -19,7 +20,7 @@ export function OrgStructureVersionsPage() {
         <Select
           value={adminCompanyId}
           onChange={(event) => setCompanyId(event.currentTarget.value)}
-          className="mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal text-text-primary"
+          className="mt-2 h-10 w-full rounded-xl border border-border bg-input px-3 text-sm font-normal text-text-primary"
         >
           <option value="">انتخاب شرکت…</option>
           {adminCompanies.map((company) => (
@@ -53,11 +54,16 @@ export function OrgStructureVersionsPage() {
 
       <PageHeader
         eyebrow="ساختار سازمانی"
-        title="نسخه‌ها و گردش کار ساختار"
+        title="نسخه‌های ساختار"
         description={
-          scope.companyName
-            ? `شرکت: ${scope.companyName}`
-            : "مشاهده، مقایسه و — در صورت مجوز — پیش‌نویس، تصویب، انتشار و عملیاتی‌سازی"
+          <CollapsibleHelpText
+            summary="نسخه‌ها به شما امکان می‌دهند ساختار جدید را به‌صورت پیش‌نویس طراحی کنید، تأیید بگیرید و منتشر کنید — بدون تغییر فوری در ساختار عملیاتی شرکت."
+            defaultOpen={false}
+          >
+            پیش‌نویس روی Snapshot جدا کار می‌کند. پس از تأیید و انتشار، نسخه رسمی و غیرقابل‌ویرایش
+            ثبت می‌شود. اعمال روی ساختار عملیاتی فقط با عملیاتی‌سازی انجام می‌شود. از نسخه‌های
+            منتشرشده می‌توانید نسخه پیشنهادی جدید بسازید.
+          </CollapsibleHelpText>
         }
         actions={companySwitcher}
         variant="compact"
